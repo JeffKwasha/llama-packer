@@ -655,11 +655,14 @@ def test_solve_context_unestimable_falls_back_to_design(make_model, caplog):
     assert ctx == 32768
     assert model.vram.unestimated_reason is not None
     failed = [r.message for r in caplog.records if "probe failed" in r.message]
-    # Validates: SPEC.md 'Context calculation formula': one short line names
-    # the device, the model, the probe's exit code and the guess.
+    # Validates: SPEC.md 'Context calculation formula': the warning names the
+    # device, the model, the probe's exit code, the guess, and how to diagnose.
     assert len(failed) == 1
     assert failed[0] == (
-        "GPU0 probe failed [ue] fit-params -> 1: CUDA error: OOM | guessing 32k")
+        "GPU0 probe failed for ue: fit-params -> 1: CUDA error: OOM; "
+        "serving at 32k context (no VRAM estimate). Check fit-params logs in "
+        "~/.cache/llama-packer/fit-params-failures/ or run "
+        "`llama-packer --check -V`")
     # The warning is deduped: a repeat solve logs it once.
     model.vram.solve_context(32768, fit_bin="unused")
     assert sum("probe failed" in r.message for r in caplog.records) == 1

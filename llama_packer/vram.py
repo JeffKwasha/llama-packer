@@ -1492,7 +1492,10 @@ class VramBudget:
             else:
                 detail = "no estimate"
             self._warn_once(
-                "%s probe failed [%s] %s | guessing %s",
+                "%s probe failed for %s: %s; serving at %s context "
+                "(no VRAM estimate). Check fit-params logs in "
+                "~/.cache/llama-packer/fit-params-failures/ or run "
+                "`llama-packer --check -V`",
                 dev, self.model.stem, detail, ctx_short)
             return design
 

@@ -122,8 +122,10 @@ class LlamaServerBackend(BaseBackend):
             role_flags += f" -ub {ubatch}"
         cli = (model.frontmatter.get("cli_args") or "").strip()
         if "-ub" in cli.split():
-            msg = (f"{model.stem}: cli_args -ub ignored by VRAM probe; "
-                   f"set 'ubatch: N' instead")
+            msg = (f"{model.stem}: cli_args contains -ub, but the VRAM probe "
+                   f"uses the sidecar 'ubatch:' key; move -ub to "
+                   f"'ubatch: N' in the sidecar frontmatter (and -b to "
+                   f"'batch: N' if present)")
             if msg not in _warned_cli_batch:
                 _warned_cli_batch.add(msg)
                 logger.warning(msg)

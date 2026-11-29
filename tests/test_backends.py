@@ -556,10 +556,12 @@ def test_llama_server_cli_args_ub_warning_names_the_fix(make_model, caplog):
         be.build_cmd(make_model("w", cli_args="-ub 999"), 32768, 1, "q8_0",
                      _tvars(), batch=2048, ubatch=512)
     msgs = [r.message for r in caplog.records
-            if "cli_args -ub" in r.message]
+            if "cli_args contains -ub" in r.message]
     assert len(msgs) == 1
-    assert msgs[0] == ("w: cli_args -ub ignored by VRAM probe; "
-                       "set 'ubatch: N' instead")
+    assert msgs[0] == (
+        "w: cli_args contains -ub, but the VRAM probe uses the sidecar "
+        "'ubatch:' key; move -ub to 'ubatch: N' in the sidecar "
+        "frontmatter (and -b to 'batch: N' if present)")
 
 
 def test_llama_server_unset_batch_ubatch_renders_no_flag(make_model):

@@ -1800,9 +1800,11 @@ class Planner:
             if low and cap and mb > cap / 10:
                 label = "host RAM" if pool == "ram" else "GPU VRAM"
                 logger.warning(
-                    "matrix: role %r gets a fixed %d MiB on %s (share=%s, "
-                    "cannot grow), set by %s/%s — %d%% of the pool; give "
-                    "that model its own role if the reservation is unintended",
+                    "matrix: role %r reserves a fixed %d MiB on %s "
+                    "(share=%s; it cannot grow beyond its floor), set by "
+                    "%s/%s — %d%% of the pool. To change this, give that "
+                    "model its own role, or set the role share to a weight/%% "
+                    "or 'fill'",
                     role, mb, label, share.kind, stem, task or "fallback",
                     mb * 100 // cap)
         logger.info("matrix: role floors %s",

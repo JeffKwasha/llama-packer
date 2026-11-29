@@ -1238,7 +1238,8 @@ def test_fixed_role_floor_warning_names_the_model(profiles, caplog):
                           matrix_cfg={"sets": {"s": "small"}})
         with caplog.at_level(logging.WARNING, logger="llama_packer.writer"):
             planner._role_budgets()
-        msgs = [r.message for r in caplog.records if "gets a fixed" in r.message]
+        msgs = [r.message for r in caplog.records
+                if "reserves a fixed" in r.message]
         assert len(msgs) == 1
         assert "'small'" in msgs[0]
         assert "floor-model" in msgs[0]
