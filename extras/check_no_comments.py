@@ -6,7 +6,16 @@ directives (`# noqa`, `# type:`, `# pragma`, `# nosec`, `# fmt`, `# pylint`,
 `# mypy`, `# ruff`, `# flake8`, `# coding`, `# isort`, `# nocover`,
 `# pyright`, `# fmt:`, `# noqa:`), taxonomy citations
 (`# Validates: ID`, `(USER|ARCH|FLOW|DEPLOY)_...`, `SPEC §...`, `SPEC.md`,
-`docs/...`, `SPEC.md, 'Section'`, `docs/..., 'Section'`). Repo policy:
+`docs/...`, `SPEC.md, 'Section'`, `docs/..., 'Section'`).
+
+ALLOWING A SPECIFIC COMMENT: add `# comment-lint: allow` on that comment
+line (marker is matched on the comment; docstrings are never counted);
+or make it a docstring; or a taxonomy citation; or a tool directive; or
+run `python extras/check_no_comments.py --update-baseline` (raises the
+per-file baseline); or extend `allowed()`. See docs/development.md
+§Comments and .agents/skills/delete-comment/SKILL.md.
+
+Repo policy:
 comments for unexpected constraints/external quirks/invariants belong in an
 ADR (docs/adr/) or a taxonomy-cited docstring, not inline.
 
@@ -43,13 +52,17 @@ CITATION = re.compile(
 )
 
 
+ALLOW_MARK = re.compile(r"comment-lint:\s*allow", re.IGNORECASE)
+
+
 def allowed(text: str) -> bool:
-    """Tool directive or required taxonomy-citation comment."""
+    """Tool directive, required taxonomy citation, or `comment-lint: allow`."""
     return bool(
         SHEBANG.match(text)
         or DIRECTIVE.match(text)
         or TAXID.search(text)
         or CITATION.search(text)
+        or ALLOW_MARK.search(text)
     )
 
 

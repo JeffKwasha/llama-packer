@@ -39,7 +39,12 @@ implementation-level doc, or a git commit message — not mass ADRs;
 citations (`# Validates:`, `SPEC §…`, `SPEC.md`, `docs/…`, taxonomy IDs)
 are required, not banned. `extras/check_no_comments.py` enforces a ratchet
 (`extras/comment_baseline.json`); tool directives (`# noqa`, `# type:`,
-`# pragma`, …) and shebangs are allowlisted. Repeatable sweep:
+`# pragma`, …) and shebangs are allowlisted.
+
+Allowing a specific comment: put `# comment-lint: allow` on it; or make
+it a docstring; or a taxonomy citation; or `python
+extras/check_no_comments.py --update-baseline`; or extend `allowed()`
+in `extras/check_no_comments.py`. Repeatable sweep:
 `.agents/skills/delete-comment/SKILL.md`.
 
 ## Tests

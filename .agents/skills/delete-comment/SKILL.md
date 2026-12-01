@@ -83,7 +83,11 @@ git diff                            # only comment/docstring removals + pass + c
 non-allowlisted `#` count per file ≤ `extras/comment_baseline.json`; new
 file → 0; `--update-baseline` regenerates after a cleanup; reduction
 always passes. Docstrings aren't comments. On violation it prints every
-offending `file:line: text`, not just counts. Remember `git ls-files`:
+offending `file:line: text`, not just counts.
+
+**Allow a specific comment:** `# comment-lint: allow` on it; or docstring;
+or taxonomy citation; or `--update-baseline`; or extend `allowed()`.
+Remember `git ls-files`:
 commit new files first or `--update-baseline` before committing.
 
 ## Estimate shed
