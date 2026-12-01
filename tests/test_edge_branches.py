@@ -1,4 +1,3 @@
-# tests/test_edge_branches.py
 """Branch-focused tests for decision paths the happy-path suite never hit.
 
 These target error handling and fallbacks (where the two bugs found earlier
@@ -25,7 +24,6 @@ def _stub_vram(m):
     return m
 
 
-# ── role/backend guard ────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("role", ["t2s", "s2t", "image"])
 def test_filter_supported_rejects_audio_image_roles_on_llama_server(
@@ -46,7 +44,6 @@ def test_filter_supported_allows_role_on_matching_backend(make_model):
     assert writer._filter_supported([m], "q8_0") != []
 
 
-# ── audio-cpp config fallbacks ────────────────────────────────────────────
 
 def test_audio_cpp_invalid_backend_falls_back_to_cpu(make_model, caplog):
     # Validates: docs/backends/audio-cpp.md, 'Emitted entry': an invalid audio-cpp backend falls back to cpu, and says so.
@@ -69,7 +66,6 @@ def test_audio_cpp_non_mapping_block_is_ignored(make_model, caplog):
     assert caplog.text
 
 
-# ── vLLM container args override ──────────────────────────────────────────
 
 def test_vllm_explicit_container_args_replace_default_device_flags(make_model):
     # Validates: docs/backends/vllm.md, 'Container launch (docker/podman)': container_args replaces the device-flag set entirely
@@ -82,7 +78,6 @@ def test_vllm_explicit_container_args_replace_default_device_flags(make_model):
     assert "--shm-size" not in cmd        # default args fully replaced
 
 
-# ── macros / utils small branches ─────────────────────────────────────────
 
 def test_macros_root_models_yaml_named_after_root(tmp_path):
     # Validates: SPEC.md, 'Path Macros (`macros:` block and `config.env`)': a models.yaml at the models root is named after that root.

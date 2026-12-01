@@ -1,4 +1,3 @@
-# tests/test_model_registry.py
 """File-identity registry: from_file factory, Model[...] lookup, from_ref,
 subclass choice (incl. zero-IO test backends), and the single measured branch."""
 

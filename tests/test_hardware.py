@@ -1,4 +1,3 @@
-# tests/test_hardware.py
 """Contract tests for hardware detection and GpuProfile construction.
 
 These pin observable behavior: tool-output parsing (including unified-memory
@@ -23,7 +22,6 @@ from llama_packer.hardware import (
 )
 
 
-# ── Host RAM pool (`device: cpu` budget) ──────────────────────────────────
 
 _MEMINFO = ("MemTotal:       65536000 kB\n"   # 64000 MiB
             "MemFree:       10485760 kB\n"
@@ -175,7 +173,6 @@ def boom(*_a, **_k):
     raise AssertionError("auto-detection must not run when vram is explicit")
 
 
-# ── detect_gpu_vendor ─────────────────────────────────────────────────────
 
 def test_vendor_prefers_amd_smi(monkeypatch):
     # Validates: SPEC.md, 'Hardware Detection': Detect the GPU vendor: ``"amd"``.
@@ -216,7 +213,6 @@ def test_vendor_nothing_available_is_cpu(monkeypatch):
     assert hardware.detect_gpu_vendor() == "cpu"
 
 
-# ── detect_gpu_env_var ────────────────────────────────────────────────────
 
 def test_env_var_amd(monkeypatch):
     # Validates: SPEC.md, 'Hardware Detection': Return the vendor env var used to pin a process to a GPU device. ROCm uses ROCR_VISIBLE_DEVICES; NVIDIA uses CUDA_VISIBLE_DEVICES.
@@ -239,7 +235,6 @@ def test_env_var_inconclusive_defaults_to_rocm(monkeypatch):
     assert hardware.detect_gpu_env_var() == "ROCR_VISIBLE_DEVICES"
 
 
-# ── _detect_vram_nvidia sentinels ─────────────────────────────────────────
 @pytest.mark.parametrize("out,expected", [
     ("8192", 8192),
     ("N/A", None),
@@ -253,7 +248,6 @@ def test_nvidia_vram_sentinels(monkeypatch, out, expected):
     assert hardware._detect_vram_nvidia() == expected
 
 
-# ── _detect_vram_amd ──────────────────────────────────────────────────────
 
 def test_amd_vram_from_amd_smi_json(monkeypatch):
     # Validates: SPEC.md, 'Hardware Detection': Detect VRAM via AMD tools. Returns MiB or None.
@@ -263,7 +257,6 @@ def test_amd_vram_from_amd_smi_json(monkeypatch):
     assert hardware._detect_vram_amd() == 24576
 
 
-# ── detect_vram_baseline_mb ───────────────────────────────────────────────
 
 def test_baseline_from_amd_smi(monkeypatch):
     # Validates: SPEC.md, 'Hardware Detection': Detect baseline VRAM in MiB already consumed by the driver/compositor. This is the VRAM *used* before any model is loaded (kernel driver,.
@@ -295,7 +288,6 @@ def test_baseline_no_tools_is_zero(monkeypatch):
     assert hardware.detect_vram_baseline_mb() == 0
 
 
-# ── _detect_system_ram_mb / _detect_pool_mb ───────────────────────────────
 
 def test_system_ram_parsed_from_free(monkeypatch):
     # Validates: SPEC.md, 'Hardware Detection': Get total system RAM in MiB (for unified memory fallback).
@@ -356,7 +348,6 @@ def test_detect_vram_mb_returns_pool_total(monkeypatch):
     assert hardware.detect_vram_mb() == 12345
 
 
-# ── GpuProfile.from_args precedence ───────────────────────────────────────
 
 def test_from_args_explicit_vram_skips_detection(monkeypatch):
     # Validates: SPEC.md, 'Hardware Detection': Construct profile with precedence: explicit args > YAML > auto-detect.
@@ -423,7 +414,6 @@ def test_from_args_explicit_baseline_disables_unified_folding(monkeypatch):
     assert p.baseline_mb == 2 * 1024
 
 
-# ── GpuProfile.detect ─────────────────────────────────────────────────────
 
 def test_detect_discrete_keeps_measured_baseline(monkeypatch):
     # Validates: SPEC.md, 'Hardware Detection': Auto-detect local GPU hardware.

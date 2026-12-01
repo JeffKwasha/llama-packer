@@ -142,9 +142,8 @@ def _sample_gpu_processes_debugfs():
     except OSError:
         return _sample_gpu_processes_fallback()
 
-    # Map client id -> (pid, name)
     client_map = {}
-    for line in lines[1:]:  # skip header
+    for line in lines[1:]:
         parts = line.split()
         if len(parts) < 9:
             continue
@@ -174,7 +173,6 @@ def _sample_gpu_processes_debugfs():
         if usage is not None:
             procs.append({"pid": pid, "name": name, "vram_mib": usage})
 
-    # Sort by VRAM descending so the biggest user is first
     procs.sort(key=lambda p: p.get("vram_mib", 0), reverse=True)
     return procs
 
@@ -247,7 +245,6 @@ class Monitor:
             s = take_sample()
             with self.lock:
                 self.samples.append(s)
-                # trim to history window
                 cutoff = s["ts"] - self.history_seconds
                 self.samples = [x for x in self.samples if x["ts"] >= cutoff]
             self._stop.wait(self.interval)
@@ -293,7 +290,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(body, indent=2).encode())
 
     def log_message(self, *args):
-        pass  # quiet
+        pass
 
 
 def main():

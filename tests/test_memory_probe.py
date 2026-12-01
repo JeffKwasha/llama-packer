@@ -1,4 +1,3 @@
-# tests/test_memory_probe.py
 """VRAM probe: family representatives, serve-shaped grid totals, affine
 least-squares fit with residual degrees of freedom, FAIL-tolerant table
 output."""

@@ -1,4 +1,3 @@
-# tests/test_dirconfig.py
 """Directory-scoped models.yaml: frontmatter defaults, scoped overrides,
 precedence (inner > outer > global), and validation.
 
@@ -40,7 +39,6 @@ def _discover(root, profiles_cfg=None):
     return Model.from_dir(root, generate_stubs=False, stack=stack)
 
 
-# ── Frontmatter defaults inheritance ──────────────────────────────────────
 
 def test_defaults_inherit_inner_beats_outer_beats_sidecar(tmp_path):
     # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': a
@@ -74,7 +72,6 @@ def test_forbidden_default_keys_rejected(tmp_path):
         load_dir_config(d)
 
 
-# ── Scoped override rules ──────────────────────────────────────────────────
 
 def _pair_in(tmp_path, rel: str):
     """Write an <rel>.gguf + authored sidecar; return the sidecar path."""
@@ -170,7 +167,6 @@ def test_defaults_and_rules_both_support_mmproj_false(tmp_path):
     assert by_stem["r"].mmproj is None
 
 
-# ── Entry-id collision detection ───────────────────────────────────────────
 
 def test_emit_config_duplicate_id_raises(make_model):
     # Validates: SPEC.md, 'Entry ids name the task, not the solve': two

@@ -1,4 +1,3 @@
-# tests/test_utils_parsers.py
 """Memory string parsers, HF cache layout, header-only model-kind guard.
 
 The design parts these tests hold up:
@@ -61,7 +60,6 @@ def test_parse_context_length_bare():
     assert parse_context_length("65536") == 65536
 
 
-# ── HF cache grouping ─────────────────────────────────────────────────────
 
 
 def test_compute_env_prefixes_hf_grouping(tmp_path, monkeypatch):
@@ -117,7 +115,6 @@ def test_hf_home_override_is_root_not_hub(tmp_path):
 
 
 def test_hf_home_hub_dir_is_not_guessed(tmp_path, monkeypatch):
-    # The old code treated an override with no hub/ child as the hub itself.
     # Per the HF_HOME invariant that is wrong: the override is the root, so
     # the hub is <override>/hub and does not resolve.
     # Validates: SPEC.md, 'Path Macros and HF_HOME': the override is the
@@ -140,7 +137,6 @@ def test_hf_hub_cache_honours_huggingface_hub_cache(tmp_path, monkeypatch):
     assert hf_hub_cache() == tmp_path / "custom-hub"
 
 
-# ── Model-kind classification (header-only) ───────────────────────────────
 
 
 def test_classify_gguf_text_architecture(tmp_path):
@@ -293,7 +289,6 @@ def test_make_fast_storage_predicate(tmp_path):
     assert both(str(ai / "hub" / "big-link.gguf"))
 
 
-# ── safetensors header estimate ──────────────────────────────────────────
 
 
 def _safetensors_file(tmp_path, dtype: str):

@@ -1,4 +1,3 @@
-# tests/test_fit_telemetry.py
 """Fit-params failure evidence: the artifact a later diagnosis reads.
 
 A crash prints its cause to stderr and exits 1; a warning carrying only the

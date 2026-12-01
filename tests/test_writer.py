@@ -1,4 +1,3 @@
-# tests/test_writer.py
 """Command assembly: backends, cli_args, chat templates, role flags."""
 
 from __future__ import annotations
@@ -325,7 +324,6 @@ def test_cache_type_and_parallel_not_in_metadata(make_model):
     assert "parallel" not in entry["metadata"]
 
 
-# ── Directional modalities ────────────────────────────────────────────────
 # llama-swap derives badges from capabilities.in/out: image = image INPUT,
 # Image Gen = text→image OUT, Img→Img = image→image.  A VLM must therefore
 # never advertise image on the output side.  `vision` was removed: the
@@ -487,7 +485,6 @@ def test_dropped_mmproj_removes_image_input_not_output(make_model, tmp_path):
 
 
 
-# ── s2t (whisper-server) role ─────────────────────────────────────────────
 
 def test_s2t_role_is_audio_in_text_out(make_model):
     # Validates: SPEC.md, 'Audio Backend (whisper-server)': the s2t role is audio in, text out
@@ -514,7 +511,6 @@ def test_chat_models_still_have_no_proxy_fields(make_model):
     assert "checkEndpoint" not in entry
 
 
-# ── t2s role capabilities (serving backend: audio-cpp) ───────────────────
 
 def test_t2s_role_is_text_in_audio_out(make_model):
     # Validates: SPEC.md, 'Audio Backend (audio-cpp)': the t2s role is text in, audio out
@@ -543,7 +539,6 @@ def test_audio_cpp_entry_proxy_and_health(make_model):
     assert "\n" in entry["cmd"]  # heredoc newlines survive emit (_strip_repeat_ws)
 
 
-# ── config serialization contract ─────────────────────────────────────────
 
 def test_emitted_config_plain_is_a_plain_dict():
     # Validates: SPEC.md, 'Output Format': the emitted config is a plain dict, with no YAML tags in it
@@ -658,7 +653,6 @@ def test_overallocation_guard_is_quiet_when_the_plan_is_sane(make_model,
     assert config["models"], "a sane model was dropped"
 
 
-# ── the entry id reaches the engines that route on it ───────────────────────
 
 
 def test_audio_entry_id_matches_the_id_the_engine_validates(make_model):

@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Ban code comments (ratchet).
+
+Comments are banned except a small allowlist: shebangs, tool-parsable
+directives (`# noqa`, `# type:`, `# pragma`, `# nosec`, `# fmt`, `# pylint`,
+`# mypy`, `# ruff`, `# flake8`, `# coding`, `# isort`, `# nocover`,
+`# pyright`, `# fmt:`, `# noqa:`), taxonomy citations
+(`# Validates: ID`, `(USER|ARCH|FLOW|DEPLOY)_...`, `SPEC §...`, `SPEC.md`,
+`docs/...`, `SPEC.md, 'Section'`, `docs/..., 'Section'`). Repo policy:
+comments for unexpected constraints/external quirks/invariants belong in an
+ADR (docs/adr/) or a taxonomy-cited docstring, not inline.
+
+RATCHET: `extras/comment_baseline.json` records the current per-file count of
+non-allowlisted comments. A file may not exceed its baseline; a new file may
+not have any. Lower counts always pass. Regenerate with --update-baseline.
+Docstrings are not comments and are not counted.
+
+    python extras/check_no_comments.py [paths...] [--update-baseline]
+"""
+import io
+import json
+import re
+import subprocess
+import sys
+import tokenize
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BASELINE = ROOT / "extras" / "comment_baseline.json"
+
+SHEBANG = re.compile(r"^#!")
+DIRECTIVE = re.compile(
+    r"^\s*#\s*(noqa\b|type:|pragma\b|nosec\b|fmt\b|fmt:|pylint\b|mypy\b|"
+    r"ruff\b|flake8\b|coding[=:]|isort\b|nocover\b|pyright\b|noqa:|nosec:|"
+    r"pyre\b|noqa-file\b|noqa-all\b)",
+    re.IGNORECASE,
+)
+TAXID = re.compile(r"\b(?:USER|ARCH|FLOW|DEPLOY)_[A-Z0-9_]+\b")
+CITATION = re.compile(
+    r"Validates\s*:|SPEC\s*§|SPEC\.md\s*§|docs/\S*\s*§|SPEC\.md\s*,|"
+    r"docs/\S+\s*,|SPEC\s+§|SPEC\.md\b|docs/",
+    re.IGNORECASE,
+)
+
+
+def allowed(text: str) -> bool:
+    """Tool directive or required taxonomy-citation comment."""
+    return bool(
+        SHEBANG.match(text)
+        or DIRECTIVE.match(text)
+        or TAXID.search(text)
+        or CITATION.search(text)
+    )
+
+
+def count_comments(path: Path) -> list[tuple[int, str]]:
+    """Non-allowlisted comment tokens in a Python file: (line, text)."""
+    try:
+        src = path.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError):
+        return []
+    hits: list[tuple[int, str]] = []
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(src).readline):
+            if tok.type == tokenize.COMMENT and not allowed(tok.string):
+                hits.append((tok.start[0], tok.string))
+    except tokenize.TokenError:
+        pass
+    return hits
+
+
+def tracked_py_files() -> list[Path]:
+    out = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "*.py"],
+        capture_output=True, text=True, check=True,
+    ).stdout.split()
+    return [ROOT / f for f in out]
+
+
+def main(argv: list[str]) -> int:
+    update = "--update-baseline" in argv
+    argv = [a for a in argv if a != "--update-baseline"]
+    if argv:
+        files = [Path(a).resolve() for a in argv]
+    else:
+        files = tracked_py_files()
+    # never lint this file's own rule text or generated caches
+    files = [f for f in files if f.name != "check_no_comments.py"]
+
+    current: dict[str, int] = {}
+    violations: list[str] = []
+    for f in files:
+        hits = count_comments(f)
+        if not hits:
+            continue
+        try:
+            rel = str(f.relative_to(ROOT))
+        except ValueError:
+            rel = str(f)
+        current[rel] = len(hits)
+
+    if update:
+        BASELINE.write_text(json.dumps(dict(sorted(current.items())), indent=1) + "\n")
+        print(f"wrote {BASELINE.relative_to(ROOT)} ({sum(current.values())} comments, "
+              f"{len(current)} files)")
+        return 0
+
+    baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
+    for rel, n in sorted(current.items()):
+        allowed_n = baseline.get(rel, 0)
+        if n > allowed_n:
+            violations.append(
+                f"{rel}: {n} comments > baseline {allowed_n} (+{n - allowed_n})")
+    total_now = sum(current.values())
+    total_base = sum(baseline.values())
+    print(f"non-allowlisted comments: {total_now} (baseline {total_base})")
+    if violations:
+        print("comment ratchet violated (no new comments allowed; "
+              "use a docstring/ADR/taxonomy citation):", file=sys.stderr)
+        for v in violations:
+            print("  " + v, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

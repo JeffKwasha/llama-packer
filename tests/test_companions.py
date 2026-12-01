@@ -1,4 +1,3 @@
-# tests/test_companions.py
 """Companion (mmproj / MTP draft) VRAM folding via VramBudget.effective_static."""
 
 from __future__ import annotations
@@ -96,7 +95,6 @@ def test_effective_static_result_is_cached(tmp_path, make_model,
     assert calls["n"] == 1  # second call served from _effective_cache
 
 
-# ── baked-in MTP header gate (2026-09-08 GLM-4.7-Flash UD incident) ───────
 
 def _mini_gguf(path, tensor_names):
     """A parseable GGUF header with the given tensor names, no data."""

@@ -1,4 +1,3 @@
-# tests/test_macros.py
 """Contract tests for the flag-macro engine.
 
 Macros are an *observable* output: ``Macro.definitions()`` lands in the emitted
@@ -29,7 +28,6 @@ def _profiles(defaults=None, profiles=None) -> Profiles:
     return Profiles({"defaults": defaults or {}, "profiles": profiles or {}})
 
 
-# ── registry contract ─────────────────────────────────────────────────────
 
 def test_lookup_by_name_and_missing_returns_none():
     # Validates: SPEC.md, 'Path Macros (`macros:` block and `config.env`)': a macro is looked up by name; an unknown name is None.
@@ -69,7 +67,6 @@ def test_definitions_render_flags_and_preserve_order():
     assert defs["E"] == ""
 
 
-# ── apply(): command rewriting contract ───────────────────────────────────
 
 def test_apply_replaces_matching_subset_at_first_occurrence():
     # Validates: SPEC.md, 'Path Macros (`macros:` block and `config.env`)': Return *cmd* with longest matching macro flag subsets replaced. Parses *cmd* into ``(head, flag_dict)`` via :func:`utils._pair_flags`,.
@@ -147,7 +144,6 @@ def test_apply_empty_flag_macro_never_matches():
     assert Macro.apply("bin --a 1") == "bin --a 1"
 
 
-# ── apply_to_dict() contract ──────────────────────────────────────────────
 
 def test_apply_to_dict_reports_remaining_and_matched():
     # Validates: SPEC.md, 'Path Macros (`macros:` block and `config.env`)': the macro pass reports what it matched and what is left
@@ -165,7 +161,6 @@ def test_apply_to_dict_requires_exact_value():
     assert matched == []
 
 
-# ── Macros builder contract ───────────────────────────────────────────────
 
 def test_no_builtin_common_gpu():
     # llama-server defaults --n-gpu-layers to "auto" (offload all); there

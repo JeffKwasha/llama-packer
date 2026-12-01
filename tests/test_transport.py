@@ -1,4 +1,3 @@
-# tests/test_transport.py
 """Transport seam: pair registry, naming, gating, path mapping, wrapping.
 
 The vLLM container tests exercise these paths end-to-end; these unit tests
@@ -146,7 +145,6 @@ def test_container_wrap_shape():
     assert cmd.endswith(" img:1 vllm serve --port 8000")
 
 
-# ── backend-name validation contract ──────────────────────────────────────
 
 def test_validate_backend_names_accepts_registered_pairs():
     # Validates: SPEC.md, 'Backend Selection': every registered engine/transport pair is an accepted name.

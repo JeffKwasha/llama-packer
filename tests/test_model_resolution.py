@@ -1,4 +1,3 @@
-# tests/test_model_resolution.py
 """Contract tests for Model reference resolution, serialization and accessors.
 
 Focus: observable resolution semantics (absolute/anchor/hub/glob), the
@@ -46,7 +45,6 @@ class FakeFinder(WeightFinder):
         return (None, [])
 
 
-# ── from_ref resolution ───────────────────────────────────────────────────
 
 def test_from_ref_absolute_path(tmp_path):
     # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': an absolute path ref resolves to that file.
@@ -94,7 +92,6 @@ def test_from_ref_unresolvable_is_none():
     assert Model.from_ref("nope.gguf", finder=FakeFinder()) is None
 
 
-# ── canonical registry ────────────────────────────────────────────────────
 
 def test_find_by_gguf_returns_canonical_instance(tmp_path):
     # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': the weight file maps back to the one canonical model instance.
@@ -122,7 +119,6 @@ def test_get_or_create_companion_is_idempotent(tmp_path):
     assert Model._get_or_create_companion(f) is Model._get_or_create_companion(f)
 
 
-# ── _resolve_ref / _resolve_hub_ref wrappers ──────────────────────────────
 
 def test_resolve_ref_finds_file_beside_sidecar(make_model, tmp_path):
     # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': a bare file name resolves beside the sidecar that names it.
@@ -188,7 +184,6 @@ def test_resolve_hub_ref_hint_requires_repo(make_model, monkeypatch):
     assert seen == ["missing.bin"]
 
 
-# ── write_md ──────────────────────────────────────────────────────────────
 
 def test_write_md_round_trips_all_frontmatter(make_model):
     # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': the sidecar keeps every frontmatter key it was given.
@@ -206,7 +201,6 @@ def test_write_md_to_alternate_path(make_model, tmp_path):
     assert utils.parse_frontmatter(out) == m.frontmatter
 
 
-# ── value accessors ───────────────────────────────────────────────────────
 
 def test_context_length_override_and_default(make_model):
     # Validates: SPEC.md, 'Context Tiers': the sidecar's context_length is the design maximum; without one there is a default.
@@ -249,7 +243,6 @@ def test_mmproj_size_mb_zero_without_companion(make_model):
     assert make_model("m").mmproj_size_mb == 0
 
 
-# ── SafetensorsModel path ─────────────────────────────────────────────────
 
 def test_safetensors_kind_and_numeric_estimate(tmp_path, monkeypatch):
     # Validates: SPEC.md, 'vLLM Backend': a safetensors checkpoint yields a kind and a numeric estimate from its header

@@ -1,4 +1,3 @@
-# tests/test_ggufmeta.py
 """GGUF header walks: the on-disk tensor footprint.
 
 Design parts: docs/plans/estimation-functions-facts.md, 'The affine model' — the

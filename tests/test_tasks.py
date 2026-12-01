@@ -1,4 +1,3 @@
-# tests/test_usage.py
 """Demand-driven planning: the blessed ``tasks:`` catalogue and the
 capability/context ladder."""
 
@@ -15,7 +14,6 @@ from llama_packer.utils import parse_ctx_size as _parse_ctx_size
 from llama_packer.writer import KNOWN_CAPABILITIES, fallback_task
 
 
-# ── context size parsing ───────────────────────────────────────────────────
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -50,7 +48,6 @@ def test_task_declares_device_and_max_context():
     assert task.min_context == 2048
 
 
-# ── the catalogue ──────────────────────────────────────────────────────────
 
 
 def test_catalogue_parses_full_spec():
@@ -132,7 +129,6 @@ def test_known_capabilities_are_the_ladder_axes():
     assert KNOWN_CAPABILITIES == frozenset({"vision", "draft"})
 
 
-# ── tag resolution: only blessed tags count ────────────────────────────────
 
 
 def test_resolve_tasks_accepts_blessed_tags():
@@ -175,7 +171,6 @@ def test_resolve_tasks_no_tags_means_no_demands(caplog):
         assert resolve_tasks(42, cat) == ()
 
 
-# ── the ladder ─────────────────────────────────────────────────────────────
 
 
 def _cat(**specs) -> TaskCatalogue:
@@ -193,7 +188,6 @@ def _demands(cat: TaskCatalogue, *names: str) -> tuple[Task, ...]:
     return tuple(_d(cat, n) for n in names)
 
 
-# ── set-expression splitting ──────────────────────────────────────────────
 
 from llama_packer.writer import (  # noqa: E402
     Planner,
@@ -213,7 +207,6 @@ def test_split_top_respects_parentheses():
     assert _split_top("(a | b) & c", "|") == ["(a | b) & c"]
 
 
-# ── the id label ────────────────────────────────────────────────────────────
 
 from llama_packer.writer import ctx_label  # noqa: E402
 
@@ -248,7 +241,6 @@ def test_ctx_labels_below_the_mega_threshold_are_unique():
         seen[lbl] = ctx
 
 
-# ── auto-parallel respects demand floors ────────────────────────────────────
 
 
 def _auto_par(table, **kw):
@@ -306,7 +298,6 @@ def _profiles_stub(**kw):
                            default_parallel=1)
 
 
-# ── id grammar: a stable task name + served capability flags ────────────────
 
 
 from llama_packer.writer import (  # noqa: E402
@@ -577,7 +568,6 @@ def test_fallback_is_a_bare_minimum_category():
     assert fb.sacrifice == ()      # default order, floor-gated
 
 
-# ── keep vs require ───────────────────────────────────────────────────────
 
 
 def test_keep_protects_from_shedding_without_gating_existence():
@@ -638,7 +628,6 @@ def test_keep_is_parsed_from_profiles():
     assert d.require == frozenset()
 
 
-# ── the category is a declaration, and these prove each rule ──────────────
 
 
 def test_task_ids_resolve_to_declared_demands():
@@ -708,7 +697,6 @@ def test_audio_cpp_task_must_match_the_model_task(make_model, caplog):
     assert "audio_cpp.task 'tts' is a t2s task" in caplog.text
 
 
-# ── the catalogue is data, not a hardcoded list ────────────────────────────
 
 
 def test_a_declared_task_id_is_arbitrary(make_model, tmp_path):

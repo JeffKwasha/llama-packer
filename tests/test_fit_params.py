@@ -1,4 +1,3 @@
-# tests/test_fit_params.py
 """FitParams validation and (de)serialization."""
 
 from __future__ import annotations
@@ -124,7 +123,6 @@ def test_vram_mib_affine_prediction():
         18114 + 505 + 0.0332 * 262144 + 150)
 
 
-# ── invariant (shape-independent) terms ────────────────────────────────────
 
 def test_invariant_from_dict_ignores_shape():
     block = make_block(shape="--flash-attn on -ub 512", source="fit-estimate")
@@ -159,7 +157,6 @@ def test_from_dict_still_rejects_shape_mismatch():
                                shape="") is None
 
 
-# ── weight term from the GGUF header ────────────────────────────────────────
 
 def test_weight_mib_prefers_tensor_bytes(make_model):
     model = make_model("w", context_length=32768)
@@ -169,7 +166,6 @@ def test_weight_mib_prefers_tensor_bytes(make_model):
     assert model.vram._weight_mib(100) == 100   # header estimate is the floor
 
 
-# ── C7: reuse invariant terms across a shape change ─────────────────────────
 
 def test_fit_params_static_reuses_invariant_on_shape_change(
         make_model, monkeypatch):

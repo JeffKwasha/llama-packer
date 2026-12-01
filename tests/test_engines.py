@@ -1,4 +1,3 @@
-# tests/test_engines.py
 """Sidecar ``engines:``: declared compatibility, resolved to a bound backend.
 
 The list names engines (``vllm``), never transport pairs (``vllm-podman``);

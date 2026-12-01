@@ -29,6 +29,19 @@ softened.
 - **Cite the taxonomy, never a line number.** Section names, symbols and
   requirement ids survive refactors; `file.py:123` and PR numbers do not.
 
+## Comments
+
+No code comments. Carry information in code shape, a one-line docstring, a
+taxonomy citation, or `docs/`. A non-obvious invariant/quirk lives in a
+docstring, a taxonomy citation into `SPEC.md`/`docs/`, an
+implementation-level doc, or a git commit message — not mass ADRs;
+`docs/adr/` holds only curated, human-verified decisions. Taxonomy
+citations (`# Validates:`, `SPEC §…`, `SPEC.md`, `docs/…`, taxonomy IDs)
+are required, not banned. `extras/check_no_comments.py` enforces a ratchet
+(`extras/comment_baseline.json`); tool directives (`# noqa`, `# type:`,
+`# pragma`, …) and shebangs are allowlisted. Repeatable sweep:
+`.agents/skills/delete-comment/SKILL.md`.
+
 ## Tests
 
 - **A mutation anchor must be unique to the rule it names.** The mutation

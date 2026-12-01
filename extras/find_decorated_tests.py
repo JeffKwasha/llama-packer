@@ -234,7 +234,6 @@ def main() -> int:
             p for p in test_files if p.name == args.test]
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
-        # 1. which functions does each test file exercise?
         file_fns: dict[Path, list[tuple[str, str]]] = {}
         coverage: dict[str, float] = {}
         for i, tf in enumerate(test_files, 1):
@@ -247,7 +246,6 @@ def main() -> int:
                     coverage[rel] = max(coverage.get(rel, 0.0), pct)
             print(f"  coverage {i}/{len(test_files)} {tf.name}", flush=True)
 
-        # 2. mutate each function and see which tests notice.
         detected: dict[str, set[str]] = {}
         errored_files: set[str] = set()
         mutants = 0

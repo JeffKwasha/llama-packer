@@ -1,4 +1,3 @@
-# tests/test_logging.py
 """The log level a pack run sets — SPEC.md, 'Log Levels'."""
 
 from __future__ import annotations

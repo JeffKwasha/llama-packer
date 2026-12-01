@@ -1,4 +1,3 @@
-# tests/test_utils_paths.py
 """Contract tests for filesystem/version helpers in utils.
 
 Design parts: SPEC.md, 'llama.cpp Build Selection' — the tools/ layout (engines sit
@@ -28,7 +27,6 @@ class Completed:
         self.stderr = ""
 
 
-# ── get_available_versions / find_bin_dir ─────────────────────────────────
 
 def test_get_available_versions_lists_sorted_dirs_only(tmp_path):
     # Validates: SPEC.md, 'llama.cpp Build Selection': only llama-b#### directories count, and the list is sorted.
@@ -63,8 +61,6 @@ def test_find_bin_dir_unknown_version_exits(tmp_path, monkeypatch):
     assert "9" in str(exc.value) and "7" in str(exc.value)
 
 
-# ── the tools/ layout ──────────────────────────────────────────────────────
-#
 # A deployment keeps its engines in <run dir>/tools so the directory holding
 # config.yaml is not also a 400 MB binary dump. Everything that resolved a
 # binary from the run directory has to know that, and every layout installed
@@ -125,7 +121,6 @@ def test_find_bin_dir_latest_with_no_builds_exits(tmp_path, monkeypatch):
         utils.find_bin_dir("latest", tmp_path)
 
 
-# ── get_model_size_mb ─────────────────────────────────────────────────────
 
 def test_get_model_size_mb_rounds_down(tmp_path):
     f = tmp_path / "m.bin"
@@ -133,7 +128,6 @@ def test_get_model_size_mb_rounds_down(tmp_path):
     assert utils.get_model_size_mb(str(f)) == 2
 
 
-# ── _detect_drive_speed ───────────────────────────────────────────────────
 
 def _lsblk(mount_to_line: dict[str, str]):
     def run(cmd, **kw):

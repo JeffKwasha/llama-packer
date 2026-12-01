@@ -24,7 +24,7 @@ from pathlib import Path
 
 RELEASES_URL = "https://api.github.com/repos/ggml-org/llama.cpp/releases"
 LLAMA_SWAP_REPO = "https://api.github.com/repos/mostlygeek/llama-swap"
-KEEP_VERSIONS = 3             # llama.cpp build dirs: current + two previous
+KEEP_VERSIONS = 3
 DEFAULT_KEEP_SWAP_VERSIONS = 2
 DEFAULT_KEEP_ENGINE_VERSIONS = 2
 DEFAULT_VERSION = "latest-vulkan"
@@ -55,7 +55,6 @@ class ApiError(RuntimeError):
     """GitHub API call failed with a message worth showing the user."""
 
 
-# --- GitHub API ------------------------------------------------------------
 
 
 def _auth_headers() -> dict[str, str]:
@@ -269,7 +268,7 @@ ARCH_SD = {
 def arch_arg(value: str) -> str:
     """argparse type for --arch: accepted only if some resolver knows it."""
     if not value:
-        return value          # "" means detect from this machine
+        return value
     if value in ARCH_CPP or value in ARCH_SWAP or value in ARCH_SD:
         return value
     raise argparse.ArgumentTypeError(
@@ -311,7 +310,6 @@ def get_sd_arch(override: str = "") -> str:
     return "x86_64"
 
 
-# --- install location ------------------------------------------------------
 
 CPP_PRIMARY = "llama-server"
 
@@ -329,7 +327,7 @@ class InstallUnit:
 
     key: str
     primary: str                  # stable name; always a symlink after install
-    versioned: tuple[str, ...]    # globs for this engine's versioned entries
+    versioned: tuple[str, ...]
     env: str = ""                 # *_BIN_DIR, shared with llama-packer
 
     def _entries(self, directory: Path) -> list[Path]:
@@ -414,7 +412,7 @@ def tools_root() -> Path:
     cwd = Path.cwd()
     if cwd.name == "tools":
         return cwd          # already there; never tools/tools
-    return cwd / "tools"    # the install directory's tools/
+    return cwd / "tools"
 
 
 def install_root() -> Path:
@@ -511,7 +509,6 @@ def report_install_dirs(dirs: dict[str, tuple[Path, str]]) -> None:
               f"[{primary}] ({why})")
 
 
-# --- filesystem helpers ----------------------------------------------------
 
 
 def _can_prune(path: Path) -> bool:
@@ -735,7 +732,6 @@ def verify_archive(archive: Path, archive_name: str, payload, policy: str,
     return True
 
 
-# --- engines ---------------------------------------------------------------
 
 
 @dataclass
@@ -911,7 +907,6 @@ def engine_arch(engine: Engine, override: str = "") -> str:
     return ARCH_RESOLVERS[engine.arch](override)
 
 
-# --- target selection ------------------------------------------------------
 
 TARGET_GROUPS: dict[str, tuple[str, ...]] = {
     "llama": ("cpp", "swap"),
@@ -1115,7 +1110,6 @@ def resolve_engine_tag(engine: Engine, arch: str, requested: str = "",
     return release.get("tag_name", "") if release else ""
 
 
-# --- plan and install ------------------------------------------------------
 
 
 @dataclass
@@ -1475,11 +1469,10 @@ def _ensure_stable_primary(install_dir: Path, primary: str,
         print(f"Updating symlink {primary} -> {link_target} "
               f"(was {os.readlink(path)})")
     replace_symlink(path, link_target)
-    if not path.is_symlink():      # created rather than repointed
+    if not path.is_symlink():
         print(f"{primary} -> {link_target}")
 
 
-# --- pruning ---------------------------------------------------------------
 
 
 def normalize_link_target(target: str) -> str:
@@ -1550,7 +1543,6 @@ def prune_engine(engine: Engine, install_dir: Path, keep: int,
     _remove_leftovers(engine, install_dir, keep_backup)
 
 
-# --- reporting -------------------------------------------------------------
 
 
 def report_plan(plans: list[Plan]) -> None:
@@ -1580,7 +1572,6 @@ def report_summary(plans: list[Plan], results: list[bool]) -> None:
             print(f"  {plan.engine.label:<22} installed {plan.tag}")
 
 
-# --- argument parsing ------------------------------------------------------
 
 
 def positive_int(value: str) -> int:

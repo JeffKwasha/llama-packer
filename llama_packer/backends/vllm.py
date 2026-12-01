@@ -1,4 +1,3 @@
-# llama_packer/backends/vllm.py
 """vLLM engine: safetensors / HF-repo serving.
 
 Serves chat, embeddings (``--task embed``) and rerank (``--task score``)
@@ -224,14 +223,11 @@ class VllmBackend(BaseBackend):
         "vllm_quantization", "moe_backend", "mamba",
         "tool_call_parser", "reasoning_parser",
     })
-    #: One engine, three launchers.
     transports = frozenset({"host", "podman", "docker"})
     host_requires = frozenset({"vllm_bin"})
     container_requires = frozenset({"vllm_image"})
-    # Overridden at bind time; host is the standalone default.
     transport: Transport = HostTransport()
 
-    # Serving task per endpoint (mirrors llama-server's endpoint flags).
     _ENDPOINT_TASK = {
         eps.EMBEDDINGS: ["--task", "embed"],
         eps.RERANK: ["--task", "score"],
@@ -376,8 +372,6 @@ class VllmBackend(BaseBackend):
         if not is_container:
             return serve, _spec_meta(model)
 
-        # Container: hand the engine-specific bits to the transport, which
-        # owns the `docker run` / `podman run` wrapper, mounts and lifecycle.
         image = model.vllm_image or tvars.get("vllm_image", VLLM_DEFAULT_IMAGE)
         launch = Launch(
             image=image,

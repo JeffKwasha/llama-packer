@@ -1,4 +1,3 @@
-# tests/test_discovery.py
 """Multi-directory discovery, role-mapped subdirs, and link deduplication."""
 
 from __future__ import annotations
@@ -187,7 +186,6 @@ def test_usage_is_an_alien_sidecar_key(tmp_path, caplog):
 
 def test_unknown_device_value_warns(tmp_path, caplog):
     # Validates: FLOW_ROLE_KEY_AND_DEVICE_VOCABULARY — docs/profiles-authoring.md
-    # or a non-negative index; anything else used to place the model on the
     # default GPU as if the key were absent.
     import logging
     root = tmp_path / "models"
@@ -401,7 +399,6 @@ def test_text_gguf_media_like_name_still_served(tmp_path):
     assert [m.stem for m in models] == ["minimax-h3"]
 
 
-# ── s2t (whisper) discovery ───────────────────────────────────────────────
 
 def test_s2t_optin_serves_sidecar_bin_models(tmp_path):
     # A role owning s2t/ serves whisper .bin models; each needs an authored
@@ -467,10 +464,8 @@ def test_bin_model_is_classified_by_its_task(tmp_path):
     assert models[0].serves_endpoint(TRANSCRIPTIONS)
 
 
-# ── audio (t2s) discovery is exercised by the audio-cpp backend tests ─────
 
 
-# ── snapshot subdirectories ─────────────────────────────────────────────
 # Weight files nested below the snapshot top level resolve via explicit
 # relative paths, unique bare basenames, and single-model auto-detect.
 

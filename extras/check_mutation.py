@@ -21,8 +21,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TRACE = ROOT / "docs/plans/requirement-trace.md"
-# requirement -> (file, substring[, replacement]) whose removal/replacement
-# should break the tests
 MUTATIONS = {
     "test_every_category_gets_an_entry": ("llama_packer/writer.py", "for demand in (*self.demands_for(model), fallback):"),
     "test_untagged_gets_a_bare_id": (
@@ -64,7 +62,6 @@ MUTATIONS = {
         "llama_packer/__main__.py",
         "level = max(0, logging.WARNING - 10 * max(0, verbosity))",
         "level = logging.WARNING"),
-    # ── CPU-residency measurement ──
     "test_parse_host_buffers_reads_final_pass": (
         "llama_packer/vram.py",
         "    if final_pass:\n        log_text = _final_pass_scope(log_text)\n"),
@@ -159,7 +156,6 @@ MUTATIONS = {
         "llama_packer/vram.py",
         '        if getattr(self.model, "on_cpu", False) and not allow_cpu:',
         "        if False:"),
-    # ── set composition: pricing, worst set, per-role pin ──
     "test_unknown_device_value_warns": (
         "llama_packer/discover.py",
         "    if problem:",

@@ -1,4 +1,3 @@
-# tests/test_gpu_state.py
 """Measurement-window guardrails: llama-process detection, process-group kill,
 single-flight lock, journal — the 2026-09-07 contamination post-mortem."""
 
@@ -24,7 +23,6 @@ def cache(tmp_path, monkeypatch):
     return root
 
 
-# ── llama-process pre-flight ──────────────────────────────────────────────
 
 def test_llama_processes_matches(monkeypatch):
     out = subprocess.CompletedProcess([], 0, stdout="\n".join([
@@ -41,7 +39,6 @@ def test_llama_processes_matches(monkeypatch):
     assert found[0].startswith("101 ")
 
 
-# ── process-group kill ────────────────────────────────────────────────────
 
 def _proc_state(pid: int) -> str | None:
     """The state letter of *pid*, or None when the pid is gone.
@@ -87,7 +84,6 @@ def test_kill_process_group_kills_descendants(tmp_path):
     assert state in (None, "Z"), f"the grandchild is still {state}"
 
 
-# ── single-flight lock ────────────────────────────────────────────────────
 
 def test_measurement_lock_exclusive(cache):
     with gpu_state.measurement_lock("probe"):
@@ -102,7 +98,6 @@ def test_measurement_lock_steals_dead_owner(cache):
         assert (cache / "measure.lock").read_text() == str(os.getpid())
 
 
-# ── journal ───────────────────────────────────────────────────────────────
 
 def test_journal_appends_jsonl(cache):
     gpu_state.journal({"mode": "serve", "outcome": "ok"})

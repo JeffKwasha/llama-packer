@@ -1,4 +1,3 @@
-# tests/test_file_refs.py
 """File refs: dict ``{hf_repo:, file:[, pick:]}`` form for every file key.
 
 ``{file: x}`` ≡ bare string ``x``; ``{hf_repo:, file:}`` names a hub file;

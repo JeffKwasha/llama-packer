@@ -59,10 +59,10 @@ class SourceEngine:
     key: str
     label: str
     repo: str
-    script: str                  # upstream's own build wrapper
+    script: str
     primary: str                 # the binary this installs (stable symlink)
-    artifact_root: str           # where the built tree lands, under build/
-    backends: tuple[str, ...]    # what --backend accepts
+    artifact_root: str
+    backends: tuple[str, ...]
     default_backend: str
 
 
@@ -87,7 +87,6 @@ AUDIO = SourceEngine(
 ENGINES = {e.key: e for e in (AUDIO,)}
 
 
-# --- toolchain -------------------------------------------------------------
 
 
 def rocm_home() -> Path:
@@ -189,7 +188,6 @@ def detect_gpu_targets() -> str:
     return ""
 
 
-# --- the plan --------------------------------------------------------------
 
 
 def source_url(engine: SourceEngine, ref: str) -> str:
@@ -256,15 +254,12 @@ def collect_artifact(build_dir: Path, engine: SourceEngine) -> Path:
     return root
 
 
-# --- smoke test ------------------------------------------------------------
 
 #: ``--list-devices`` output differs by backend *and* by engine, and both
 #: spellings turn up in practice:
-#:
 #:     Vulkan0: AMD Radeon AI Pro R9700 (RADV GFX1201) (32624 MiB, ...)  llama-server
 #:     ROCm:0 "AMD Radeon AI PRO R9700" [GPU]                            audio.cpp, HIP
 #:     CPU:0 "AMD Ryzen 7 5700X3D" [CPU]
-#:
 #: so the separator can sit on either side of the index. Accepting only one
 #: form reported a working HIP build as seeing no devices — which is the
 #: failure this script exists to catch, produced by the check itself.
@@ -328,7 +323,6 @@ def check_backends(binary: Path, backend: str, found: set[str]) -> None:
         "no offload binary for recent gfx targets.")
 
 
-# --- patching the extracted source ----------------------------------------
 
 
 @dataclass(frozen=True)
@@ -356,7 +350,6 @@ class Patch:
 #: tolerates that; ROCm's clang++ treats it as an error, so a HIP build of the
 #: tag fails at ``parallel_runtime.cpp:2559`` with ``captured structured
 #: bindings are a C++20 extension``.
-#:
 #: Raising the standard instead — the obvious move, and the first thing tried
 #: here — is *worse*: the same tree compares ``std::string_view`` against ``u8``
 #: literals, and in C++20 those are ``const char8_t[]``, which no longer
@@ -364,7 +357,6 @@ class Patch:
 #: stays at 17 and the single diagnostic that flags the C++20-ism is disabled;
 #: the code is otherwise valid C++17, which is what every other compiler on
 #: this box already builds it as.
-#:
 #: Clang-only, and deliberately narrow: ``-Wno-c++20-extensions`` removes the
 #: warning that ``-Werror`` was tripping on, and nothing else.
 SOURCE_PATCHES = (
@@ -414,7 +406,6 @@ def apply_patches(source_dir: Path,
     return applied
 
 
-# --- fetch + build ---------------------------------------------------------
 
 
 def fetch_source(engine: SourceEngine, ref: str, dest: Path) -> Path:
@@ -474,7 +465,6 @@ def run_build(argv: list[str], log: Path, cwd: Path) -> int:
     return proc.returncode
 
 
-# --- install ---------------------------------------------------------------
 
 
 def install_built(engine: SourceEngine, install_dir: Path, ref: str,
@@ -567,7 +557,6 @@ def install_built(engine: SourceEngine, install_dir: Path, ref: str,
     return final
 
 
-# --- CLI -------------------------------------------------------------------
 
 
 def resolve_dir(args: argparse.Namespace) -> Path:

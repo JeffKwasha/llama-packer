@@ -1,4 +1,3 @@
-# tests/test_build_engine.py
 """Tests for extras/build_engine.py — compiling a serving engine from source.
 
 A source build has three ways to go wrong that a download cannot: it can
@@ -32,7 +31,6 @@ sys.modules[_spec.name] = bld
 _spec.loader.exec_module(bld)
 
 
-# --- helpers ---------------------------------------------------------------
 
 
 def make_binary(path: Path, text: str) -> Path:
@@ -72,7 +70,6 @@ def stub_download(monkeypatch, files: dict[str, bytes]):
     return blob
 
 
-# --- naming ----------------------------------------------------------------
 
 
 def test_a_built_engine_is_named_apart_from_a_downloaded_one():
@@ -98,7 +95,6 @@ def test_the_arch_is_in_the_name_only_when_there_is_one():
                                                    "hip", "gfx1201;gfx1100")
 
 
-# --- the plan --------------------------------------------------------------
 
 
 def test_the_plan_pins_the_arch_and_asks_for_a_deployment_build(tmp_path):
@@ -135,7 +131,6 @@ def test_source_url_is_the_codeload_endpoint():
     assert "github.com" in url and "codeload" in url
 
 
-# --- GPU detection ---------------------------------------------------------
 
 
 def test_targets_come_from_amdgpu_arch_when_present(tmp_path, monkeypatch):
@@ -172,7 +167,6 @@ def test_no_device_means_no_target_rather_than_a_guess(tmp_path, monkeypatch):
     assert bld.detect_gpu_targets() == ""
 
 
-# --- the smoke test that makes a build trustworthy --------------------------
 
 
 def test_probe_reads_the_backends_a_binary_enumerates(tmp_path):
@@ -216,7 +210,6 @@ def test_vulkan_and_hip_are_not_interchangeable(tmp_path):
     bld.check_backends(binary, "hip", {"hip"})
 
 
-# --- collecting the artifact ------------------------------------------------
 
 
 def test_a_build_tree_without_the_binary_is_an_error(tmp_path):
@@ -234,7 +227,6 @@ def test_the_whole_tree_is_collected_because_libs_must_travel(tmp_path):
     assert (artifact / "libggml-hip.so").is_file()
 
 
-# --- the install path ------------------------------------------------------
 
 
 def _stub_everything(monkeypatch, tmp_path, *, devices="HIP0: AMD Radeon",
@@ -349,7 +341,6 @@ def test_a_real_file_where_the_symlink_belongs_is_not_overwritten(tmp_path,
         install / "audiocpp_server").read_text()
 
 
-# --- toolchain gate and the CLI -------------------------------------------
 
 
 def test_the_toolchain_check_accepts_a_rocm_that_keeps_clang_under_llvm(
@@ -424,8 +415,6 @@ def test_a_build_that_cannot_succeed_does_not_start(tmp_path, monkeypatch):
                      "--gpu-targets", "gfx1201",
                      "--dir", str(tmp_path / "t")]) == 1
 
-# --- patching the source ---------------------------------------------------
-#
 # A patched tree is not upstream's tree. The rule these tests enforce is that
 # the edits are never invisible: announced, logged, and recorded beside the
 # installed engine.
@@ -502,7 +491,6 @@ def test_a_built_engine_says_it_was_patched_in_its_name(tmp_path):
     assert name.startswith("audiocpp_server-src-")
 
 
-# --- the device-probe spellings --------------------------------------------
 
 
 def test_both_device_line_spellings_are_recognised(tmp_path):

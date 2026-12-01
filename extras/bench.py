@@ -55,7 +55,6 @@ class BenchError(RuntimeError):
     """A measurement that could not be taken."""
 
 
-# --- where results live ----------------------------------------------------
 
 
 def history_path() -> Path:
@@ -95,7 +94,6 @@ def load_history(path: Path | None = None) -> list[dict]:
     return out
 
 
-# --- what to measure against ----------------------------------------------
 
 
 def measurement_key(record: dict) -> tuple:
@@ -126,7 +124,6 @@ def delta_pct(new: float, old: float) -> float | None:
     return (new - old) / old * 100.0
 
 
-# --- engines ---------------------------------------------------------------
 
 
 def engine_version(binary: Path, timeout: int = 60) -> str:
@@ -233,7 +230,6 @@ class VramSampler:
             self._thread.join(timeout=2)
 
 
-# --- isolated: llama-bench -------------------------------------------------
 
 
 def llama_bench_rows(bench: Path, model: Path, batch: int, ubatch: int,
@@ -300,7 +296,6 @@ def record_from_row(row: dict) -> dict:
     }
 
 
-# --- live: the audio engines ----------------------------------------------
 
 
 def _post(url: str, payload: dict, out: Path, timeout: int = 300,
@@ -399,7 +394,6 @@ def shutil_copy(dest: Path, src: Path) -> Path:
     return dest
 
 
-# --- report ----------------------------------------------------------------
 
 
 def metric_unit(metric: str) -> tuple[str, str]:
@@ -459,7 +453,6 @@ def print_report(history: list[dict], limit: int = 40) -> None:
               f"{str(record.get('metric', '?')):<10} {value}")
 
 
-# --- CLI -------------------------------------------------------------------
 
 DEFAULT_GRID = [(256, 256), (512, 512), (1024, 1024)]
 QUICK_GRID = [(512, 512)]

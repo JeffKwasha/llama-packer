@@ -1,4 +1,3 @@
-# tests/test_merge.py
 """The single merge rule: dicts merge, lists append, None deletes.
 
 Covers utils.merge_layer, its wiring through ScopeStack/profiles, sidecar
@@ -12,7 +11,6 @@ from llama_packer import utils
 from llama_packer.writer import _build_mode_params
 
 
-# ── merge_layer ───────────────────────────────────────────────────────────
 
 def test_merge_scalars_upper_wins():
     # Validates: SPEC.md, 'Layer merge rule': scalars are replaced by the upper value
@@ -104,7 +102,6 @@ def test_resolve_params_none_deletes():
         "temperature": 0.2}
 
 
-# ── ScopeStack wiring ─────────────────────────────────────────────────────
 
 def test_scope_defaults_lists_append():
     # Validates: SPEC.md, 'Override Rules': defaults from scopes stack by appending to their lists.
@@ -134,7 +131,6 @@ def test_scope_rules_append_and_delete(make_model):
     stack.pop()
 
 
-# ── sidecar mode layering (partial-mode inheritance fix) ──────────────────
 
 def test_sidecar_mode_inherits_profile_keys(make_model):
     # The bug: a partial sidecar mode dropped every uninherited profile key.
@@ -170,7 +166,6 @@ def test_sidecar_mode_none_deletes_profile_key(make_model):
     assert "min_p" not in params["${MODEL_ID}"]
 
 
-# ── intrinsics warnings ───────────────────────────────────────────────────
 
 def test_scope_defaults_intrinsic_warns(caplog):
     # Validates: SPEC.md, 'Layer merge rule': a scope's defaults setting an intrinsic key warns
@@ -202,7 +197,6 @@ def test_sidecar_capability_removal_warns(tmp_path, caplog):
     assert any("add capabilities" in r.message for r in caplog.records)
 
 
-# ── companion blocks ──────────────────────────────────────────────────────
 
 def test_block_resolves_and_views_split(make_model, tmp_path):
     # Validates: SPEC.md, 'Companion (mmproj / MTP) VRAM accounting': a companion block's overlay applies only to the serving that has the companion.

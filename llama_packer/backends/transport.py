@@ -1,4 +1,3 @@
-# llama_packer/backends/transport.py
 """Transport — how a backend's server process is launched.
 
 A *backend* (engine) decides **what** to serve and composes its command line.

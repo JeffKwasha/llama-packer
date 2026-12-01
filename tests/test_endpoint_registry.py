@@ -1,4 +1,3 @@
-# tests/test_endpoint_registry.py
 """The endpoint registry: closed ids, one table, and docs that agree."""
 
 from __future__ import annotations

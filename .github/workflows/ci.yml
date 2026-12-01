@@ -27,6 +27,8 @@ jobs:
         run: python -m pytest tests/ -q
       - name: Requirement trace is complete
         run: python extras/check_trace.py
+      - name: No new code comments (ratchet)
+        run: python extras/check_no_comments.py
       - name: Every traced requirement fails without its code
         # Copies the tree once per sampled rule and shells out to pytest, so
         # it runs on one interpreter only.

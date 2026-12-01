@@ -31,7 +31,6 @@ CHECKSUMS_URL = "https://example.com/checksums.txt"
 CPP_URL = "https://example.com/llama-b11539-bin-ubuntu-vulkan-x64.tar.gz"
 
 
-# --- helpers ---------------------------------------------------------------
 
 
 def make_swap_tarball(text: str = "version: v262 (fake), built at 2026-10-03\n") -> bytes:
@@ -154,7 +153,6 @@ def _stub_plans(monkeypatch, calls, directories=None):
     monkeypatch.setattr(upd, "plan_engine", _engine)
 
 
-# --- version discovery / bookkeeping ---------------------------------------
 
 
 def test_highest_installed_ignores_non_numeric_suffix(tmp_path):
@@ -247,7 +245,6 @@ def test_prune_swap_bogus_keep_defaults_to_one(tmp_path):
     assert not (tmp_path / "llama-swap-v261").exists()
 
 
-# --- stable names ----------------------------------------------------------
 # The link is derived from the tree, not from the plan, so a run that died
 # between the promote and the link is finished by the next one.
 
@@ -379,7 +376,6 @@ def test_ensure_links_with_nothing_intact_changes_nothing(tmp_path):
     assert not (tmp_path / "llama-server").exists()
 
 
-# --- argument parsing ------------------------------------------------------
 
 
 def test_help_exits_zero(capsys):
@@ -458,7 +454,6 @@ def test_main_rejects_mutually_exclusive(tmp_path, monkeypatch, capsys):
     assert "mutually exclusive" in capsys.readouterr().err
 
 
-# --- GitHub API ------------------------------------------------------------
 
 
 def test_gh_api_parses_status_line(monkeypatch):
@@ -543,7 +538,6 @@ def test_find_asset_matches_regex():
     assert upd.find_asset([], "x64") == ""  # error payload
 
 
-# --- llama-swap install ----------------------------------------------------
 
 
 def install_swap(tmp_path, monkeypatch, *, tag="v262", blob=None, checksum=None,
@@ -732,7 +726,6 @@ def test_sha256_file(tmp_path):
     assert upd.sha256_file(path) == hashlib.sha256(blob).hexdigest()
 
 
-# --- llama.cpp install -----------------------------------------------------
 
 
 def install_cpp(tmp_path, monkeypatch, *, version=None, blob=None, url=CPP_URL,
@@ -899,7 +892,6 @@ def test_extract_tar_gz_processes_plain_tarball(tmp_path):
     assert (tmp_path / "llama-b11539" / "llama-server").is_file()
 
 
-# --- architecture detection ------------------------------------------------
 
 
 def test_cpp_arch_detection(monkeypatch):
@@ -947,7 +939,6 @@ def test_swap_arch_override_aliases():
 
 
 
-# --- single-binary engines (audio.cpp, whisper.cpp) -------------------------
 
 
 AUDIO_URL = "https://example.com/audio-v0.9.2-bin-ubuntu-x64-vulkan-portable.tar.gz"
@@ -1227,7 +1218,6 @@ def test_bare_run_plans_every_engine(monkeypatch, tmp_path):
     assert set(seen) == set(upd.ALL_TARGETS)
 
 
-# --- target selection ------------------------------------------------------
 
 
 def _sel(token):
@@ -1330,7 +1320,6 @@ def test_main_rejects_selector_plus_legacy_only_flag(tmp_path, monkeypatch,
     assert "alternatives" in capsys.readouterr().err
 
 
-# --- stable-diffusion specifics --------------------------------------------
 
 
 def test_sd_asset_patterns_are_backend_specific():
@@ -1428,7 +1417,6 @@ def test_latest_cpp_tag_returns_empty_when_nothing_matches(monkeypatch):
     assert upd.latest_llama_cpp_tag("ubuntu-vulkan-x64") == ""
 
 
-# --- pruning: the guard that silently did nothing for bundles --------------
 
 
 def _bundle(install_dir, name):
@@ -1490,7 +1478,6 @@ def test_version_sort_key_orders_mixed_naming_schemes():
     assert ordered.index("audiocpp_server-v0.10.0") < ordered.index("audiocpp_server-v0.9.2")
 
 
-# --- one backend table, and no silent fallback to Vulkan -------------------
 
 
 def test_cpu_backend_does_not_install_vulkan(tmp_path, monkeypatch):
@@ -1576,7 +1563,6 @@ def test_already_latest_does_not_claim_an_install(tmp_path, monkeypatch):
     assert not list(tmp_path.glob(".stage-*"))
 
 
-# --- a bad --arch is refused, not interpolated into a regex ----------------
 
 
 @pytest.mark.parametrize("bad", ["x64.*", "(a+)+$", "nonsense"])
@@ -1641,24 +1627,12 @@ def test_arch_tables_are_consistent():
 
 
 def test_ambiguous_target_selector_is_refused(monkeypatch, capsys):
-    """An unresolvable selector stops the run; it does not fall through.
-
-    `resolve_positionals` used to append the error to `notes`, which left
-    `selected` empty and fell through to the default targets — so
-    `update.py s` printed "ambiguous: matches sd, swap" and then went ahead
-    and installed several gigabytes, exiting 0.
-
-    Validates: docs/plans/requirement-trace.md #39 -- an ambiguous target
-    selector exits non-zero.
-    """
     monkeypatch.setattr(upd, "gh_api", lambda _u: {"assets": []})
     rc = upd.main(["s"])
     assert rc == 1, "an ambiguous selector must not install anything"
     assert "ambiguous" in capsys.readouterr().err
 
 
-# --- install-location resolution -------------------------------------------
-#
 # The rule these tests defend: running `update.py` from anywhere on the box
 # updates the engine that is already installed, in the directory it is
 # already in. Before this, the install directory was `Path.cwd()`, so the only
@@ -1819,7 +1793,6 @@ def test_fallback_without_env_is_the_run_directorys_tools(tmp_path, monkeypatch)
                                                 "run directory")
 
 
-# --- CLI surface ------------------------------------------------------------
 
 
 def test_dir_override_must_be_engine_equals_path():
@@ -2008,7 +1981,6 @@ def test_bad_dir_stops_before_any_download(tmp_path, monkeypatch, capsys):
     assert "--dir expects" in capsys.readouterr().err
 
 
-# --- the stable llama-server name ------------------------------------------
 
 
 def test_cpp_install_creates_the_stable_server_link(tmp_path, monkeypatch):
@@ -2058,7 +2030,6 @@ def test_a_real_llama_server_file_is_never_replaced(tmp_path, capsys):
     assert "is a real file" in capsys.readouterr().err
 
 
-# --- unified release selection and pruning ---------------------------------
 
 
 def test_release_selection_is_by_channel_word_and_date(monkeypatch):

@@ -1,4 +1,3 @@
-# tests/test_main.py
 """CLI-level helpers: health-check timeout, path-macro substitution."""
 
 from __future__ import annotations
@@ -151,7 +150,6 @@ def test_parse_args_spare_and_baseline():
 
 
 
-# --- host binary resolution ------------------------------------------------
 
 
 def _bin(path, name="engine", text="#!/bin/sh\n"):
@@ -247,7 +245,6 @@ def test_every_backend_uses_the_same_chain():
         assert tier in body
 
 
-# ── role-wide placement ──────────────────────────────────────────────────
 
 
 def test_role_device_places_every_model_of_the_role(tmp_path):

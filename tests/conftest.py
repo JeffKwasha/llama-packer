@@ -1,4 +1,3 @@
-# tests/conftest.py
 """Shared fixtures for llama-packer unit tests."""
 
 from __future__ import annotations
@@ -110,8 +109,6 @@ def _hf_tree(tmp_path, repo="org/repo", revs=("abc123",),
     return tmp_path / "hf"
 
 
-# ── entry-id helpers ────────────────────────────────────────────────────────
-#
 # Entry ids are ``<template_id>.<category|ctx>.<flags>`` and deliberately do
 # not carry the exact context, so a test that wants "the vision entry" or
 # "the text-only entry" locates it by the capability block, not the id.

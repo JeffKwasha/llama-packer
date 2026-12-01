@@ -1,4 +1,3 @@
-# tests/test_backends.py
 """Backend support matrix and command composition."""
 
 from __future__ import annotations
@@ -376,7 +375,6 @@ def test_filter_supported_warn_unhandled(make_model, caplog):
     assert any("loras" in r.message for r in caplog.records)
 
 
-# ── backend inference (format + availability) ──────────────────────────────
 
 
 def test_infer_backend_gguf_prefers_llama_server(make_model):
@@ -435,7 +433,6 @@ def test_docker_cmd_in_tree_template_maps_under_models(make_model, tmp_path):
     assert "--chat-template /models/qwen.jinja" in cmd
 
 
-# ── vllm podman pair (one engine, container transport) ────────────────────
 
 def test_vllm_podman_pair_cmd(make_model):
     # Validates: docs/transports/podman.md, 'Transport: podman': the podman pair is the same engine with podman's device flags and lifecycle
@@ -465,7 +462,6 @@ def test_vllm_container_runtime_gating(make_model):
     assert not b.is_available({"podman": True})            # no image
 
 
-# ── reasoning flags + duplicate-free command composition ───────────────────
 
 
 def test_llama_server_reasoning_format(make_model):
@@ -502,7 +498,6 @@ def test_cli_args_duplicate_flag_collapses(make_model):
     assert "deepseek" not in cmd
 
 
-# ── global backend args (profiles.yaml `<section>.args`) ─────────────────
 
 def test_llama_server_global_args_chat(make_model):
     # Chat models get the fleet-wide performance flags as-is.
@@ -727,7 +722,6 @@ def test_sd_global_args_per_model_cli_args_win(make_model):
     assert "--diffusion-fa" in cmd
 
 
-# ── render_command precedence (builtin < global < role < cli) ─────────────
 
 def test_render_command_precedence_order():
     # Later sources overwrite earlier ones per flag; each flag emitted once.
@@ -767,7 +761,6 @@ def test_llama_server_multiple_loras_comma_joined(make_model):
     assert "--lora /a/x.gguf,/a/y.gguf" in cmd
 
 
-# ── image token flags (vision sidecar declarations) ───────────────────────
 
 def test_llama_server_image_token_flags(make_model, tmp_path):
     # Declared image token bounds on a vision model are emitted as CLI flags.
@@ -916,7 +909,6 @@ def test_unsupported_reason_accepts_vllm_rerank(make_model):
     assert infer_backend(m, {"vllm_image": "img"}) == "vllm-podman"
 
 
-# ── vLLM recipe keys (C1-C5) ─────────────────────────────────────────────
 
 def _safetensors_model(tmp_path, stem="st", **fm):
     """A vLLM Model whose local file is a real .safetensors under tmp_path."""
@@ -1017,7 +1009,6 @@ def test_vllm_reasoning_parser(make_model):
     assert "--reasoning-parser" not in rcmd
 
 
-# ── vLLM docker path mapping + mounts (C6) ───────────────────────────────
 
 def _hf_snapshot(tmp_path, repo_dir="models--org--draft", snap="d1"):
     """Fake HF hub layout; returns (hf_root, snapshot_dir)."""
@@ -1127,7 +1118,6 @@ def test_vllm_docker_local_file_no_hf_warning(make_model, tmp_path, caplog):
     assert "--model /models/st.safetensors" in cmd
 
 
-# ── whisper-server backend ────────────────────────────────────────────────
 
 def test_whisper_server_registered():
     # Validates: SPEC.md, 'Backend Selection': Return the bound backend for *name* (raises KeyError if unknown).
@@ -1183,7 +1173,6 @@ def test_fixed_overhead_backends_include_whisper():
     assert FIXED_OVERHEAD_BACKENDS == {"sd-server", "whisper-server", "audio-cpp"}
 
 
-# ── audio-cpp backend (audio.cpp TTS/ASR) ─────────────────────────────────
 
 def test_audio_cpp_registered():
     # Validates: SPEC.md, 'Backend Selection': Return the bound backend for *name* (raises KeyError if unknown).
@@ -1278,7 +1267,6 @@ def test_infer_backend_audio_cpp_vs_whisper(make_model):
             == "audio-cpp")
 
 
-# ── audio-cpp rework: layering, voice mapping, probes (0.8.0 facts) ──────
 
 def _audio_cmd(m, tvars):
     return get_backend("audio-cpp").build_cmd(m, 0, 1, "q8_0", tvars)

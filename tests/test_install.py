@@ -35,7 +35,6 @@ def _args(**kw):
     return type("Args", (), base)
 
 
-# --- discovery -------------------------------------------------------------
 
 
 def test_gpu_nodes_skips_drm_connectors(tmp_path):
@@ -85,7 +84,6 @@ def test_newest_build_none_without_builds(tmp_path):
     assert ins.newest_build(tmp_path) is None
 
 
-# --- unit rendering --------------------------------------------------------
 
 
 def test_render_unit_substitutes_directives_only(monkeypatch):
@@ -135,7 +133,6 @@ def test_render_unit_lists_only_present_hidden_dirs(monkeypatch):
     # /efi is absent on a box without a separate ESP, and a missing path in
     # InaccessiblePaths= is a fatal namespace error (226/NAMESPACE) — the
     # service never starts. Only what exists may be listed.
-    #
     # Validates: DEPLOY_INACCESSIBLE_PATHS_EXIST_ONLY — docs/install.md
     # Validates: DEPLOY_INACCESSIBLE_PATHS_EXIST_ONLY — docs/install.md
     monkeypatch.setattr(ins, "gpu_vendor", lambda: "amd")
@@ -160,7 +157,6 @@ def test_inaccessible_paths_omits_absent(tmp_path):
 def test_unit_is_enableable():
     # Without [Install] WantedBy=, `systemctl enable` fails and the service
     # never comes back after a reboot.
-    #
     # Validates: DEPLOY_UNIT_IS_ENABLEABLE — docs/install.md
     # Validates: DEPLOY_UNIT_IS_ENABLEABLE — docs/install.md
     body = ins.TEMPLATE.read_text()
@@ -192,7 +188,6 @@ def test_no_trailing_comments_on_directives():
         assert "#" not in ln, f"inline comment in directive: {ln!r}"
 
 
-# --- verification ----------------------------------------------------------
 
 
 def _fake_verify(monkeypatch, stderr, returncode):
@@ -223,7 +218,6 @@ def test_verify_unit_ignores_unrelated_unit_failures(monkeypatch):
     ins.verify_unit(Path("/etc/systemd/system/llama-swap.service"))
 
 
-# --- account ---------------------------------------------------------------
 
 
 def test_user_supplementary_reports_memberships(monkeypatch):
@@ -252,7 +246,6 @@ def test_dry_run_prints_without_executing(tmp_path, capsys):
     assert str(marker) in capsys.readouterr().out
 
 
-# --- binaries and backups --------------------------------------------------
 
 
 def test_require_binaries_fails_when_config_would_point_nowhere(tmp_path):
@@ -466,7 +459,6 @@ def test_config_is_generated_from_the_run_directory(tmp_path, monkeypatch):
     assert seen["cwd"] == opt
 
 
-# --- hf_home resolution ----------------------------------------------------
 
 
 def test_install_does_not_invent_hf_home(monkeypatch, tmp_path):
@@ -563,7 +555,6 @@ def test_report_resolved_warns_when_hf_home_is_unreadable(tmp_path, monkeypatch,
     assert any("does not exist" in r.getMessage() for r in caplog.records)
 
 
-# --- the unit is verified before it becomes the unit systemd reads --------
 
 
 def _install_unit(monkeypatch, unit, dir_, verify):
@@ -719,7 +710,6 @@ def test_repack_does_not_repoint_home(tmp_path, monkeypatch):
     assert env.get("HOME") == os.environ.get("HOME")
 
 
-# --- a typo'd group must stop before anything is created -------------------
 
 
 def test_missing_group_is_fatal_and_creates_nothing(tmp_path, monkeypatch):
@@ -757,7 +747,6 @@ def test_existing_group_proceeds(tmp_path, monkeypatch):
     assert set(added) == set(ins._GPU_GROUPS), added
 
 
-# --- finding llama-packer --------------------------------------------------
 
 
 class _Completed:
@@ -831,7 +820,6 @@ def test_find_packer_refuses_when_nothing_resolves(tmp_path, monkeypatch):
         ins.find_packer(None, tmp_path)
 
 
-# --- installed profiles.yaml ----------------------------------------------
 
 
 def test_install_creates_profiles_from_source_and_never_overwrites(

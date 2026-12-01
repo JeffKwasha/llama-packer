@@ -1,4 +1,3 @@
-# tests/test_mem_tag.py
 """Memory-allocation description tags: formatting, entry emission, planning."""
 
 from __future__ import annotations
@@ -33,7 +32,6 @@ def _entry(make_model, stem="m", mem_vram=None, mem_ram=None, **frontmatter):
     )
 
 
-# ── units ──
 
 
 def test_fmt_mib_gb_and_mb():
@@ -46,7 +44,6 @@ def test_fmt_mib_gb_and_mb():
     assert _fmt_mib(1.2 * 1024) == "1.2GB"
 
 
-# ── tag grammar ──
 
 
 def test_format_gpu_fit():
@@ -72,7 +69,6 @@ def test_format_reserved_spill_ssd_grammar():
     assert tag == "[VRAM 22.0GB + 1.2GB RAM 512MB SSD 50.0GB]"
 
 
-# ── description composition ──
 
 
 def test_with_mem_tag_appends_and_idempotent():
@@ -93,7 +89,6 @@ def test_with_mem_tag_none_passthrough():
     assert _with_mem_tag(None, None) is None
 
 
-# ── entry emission ──
 
 
 def test_entry_description_gets_tag(make_model):
@@ -190,7 +185,6 @@ def test_entry_vram_note_without_mem_tag_or_description(make_model):
     assert entry["description"] == "(over configured VRAM limits)"
 
 
-# ── planner → emit end to end ──
 
 
 def _scripted(model, ctx, quad_by_mmproj, ctx_by_mmproj=None):

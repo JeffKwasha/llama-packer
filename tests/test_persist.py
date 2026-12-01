@@ -1,4 +1,3 @@
-# tests/test_persist.py
 """Sidecar fit-params persistence preserves comments and body.
 
 Design parts: SPEC.md, 'Measured-Block Persistence' — the measured constants land

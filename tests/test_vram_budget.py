@@ -1,4 +1,3 @@
-# tests/test_vram_budget.py
 """solve_context budget math under the affine VRAM law:
 
     VRAM(C, p) = model_mib + compute_mib + c*C + p*D
@@ -24,7 +23,6 @@ from llama_packer.vram import (FitParams, parse_device_buffers,
                                parse_spill_mib)
 
 
-# ── serve-shaped log parsing ──────────────────────────────────────────────
 
 def test_parse_device_buffers_sums_device_only():
     """Real Dirk (-text) numbers: weights max, both contexts' KV/RS/compute,
@@ -54,7 +52,6 @@ def test_parse_device_buffers_empty_log():
         "weights": 0.0, "kv": 0.0, "rs": 0.0, "compute": 0.0, "output": 0.0}
 
 
-# ── final-pass buffer window + host bucket (cpu-residency-budget) ─────────
 
 #: Real Qwen3-Reranker-0.6B CPU-shaped serve log (2026-10-23 probe): the
 #: projection pass (`load_mode = none`) prints real compute sizes, so a
@@ -283,7 +280,6 @@ def _stub_fit_run(tmp_path):
 
 
 
-# ── spill validity check (2026-09-07 post-mortem) ─────────────────────────
 
 def test_parse_spill_mib_host_kv_is_spill():
     """Host KV = the capacity-spill signature; structural CPU-mapped
@@ -320,7 +316,6 @@ def test_parse_spill_mib_clean_log_is_zero():
     assert parse_spill_mib(text) == 0.0
 
 
-# ── guarded serve measurement lifecycle ───────────────────────────────────
 
 def _stub_server(tmp_path, body: str) -> str:
     path = tmp_path / "stub-measure-server.sh"
@@ -407,7 +402,6 @@ def test_run_measure_server_exit_detected(make_model, tmp_path, guard_env):
     assert entry["outcome"] == "exited"
 
 
-# ── solve_context ──────────────────────────────────────────────────────────────
 
 
 def test_solve_context_fits_design(make_model, fit_params_block):
@@ -522,7 +516,6 @@ def test_solve_context_applies_spare(make_model, fit_params_block):
     assert ctx == 32768
 
 
-# ── over-budget / squeeze gating flags ───────────────────────────────────
 
 
 def test_solve_context_over_budget_when_available_nonpositive(make_model, caplog):
@@ -591,7 +584,6 @@ def test_solve_context_memory_margin_shrinks_ctx(make_model):
     assert margined == 20480
 
 
-# ── shape stamp: logging flags do not invalidate derived blocks ──────────
 
 
 def test_shape_key_strips_only_known_logging_flags():
@@ -638,7 +630,6 @@ def test_derived_block_reused_when_only_logging_flag_changes(
     assert len(seen) == 2
 
 
-# ── unestimable fallback (no estimate source works) ──────────────────────
 
 
 def test_solve_context_unestimable_falls_back_to_design(make_model, caplog):
@@ -698,7 +689,6 @@ def test_solve_context_vllm_no_estimate_returns_design(make_model):
     assert ctx == 65536
 
 
-# ── affine pair measurement ───────────────────────────────────────────────
 
 
 def test_fit_params_static_derives_affine_pair(make_model, monkeypatch):
@@ -763,7 +753,6 @@ def test_fit_params_static_pair_failure_falls_back(make_model, monkeypatch):
     assert model.vram.fit_params_static("/bin/fit") is None
 
 
-# ── legacy blocks ─────────────────────────────────────────────────────────
 
 
 def test_legacy_block_stale_and_rewritten(make_model, fit_params_block):
@@ -786,7 +775,6 @@ def test_fit_params_static_cache_type_mismatch_remeasures(
     assert model.vram.fit_params_static("unused", cache_type="f16") is None
 
 
-# ── image token floor ─────────────────────────────────────────────────────
 
 def _vision(make_model, tmp_path, stem, fit, **extra):
     """Vision model (mmproj companion) with a fit-params block."""
@@ -953,7 +941,6 @@ def test_min_image_megapixels_zero_allows_shedding(make_model, tmp_path, caplog)
     assert any("vision is not required" in r.message for r in caplog.records)
 
 
-# ── _measure_affine_trio: the (C, C/2) derivation ─────────────────────────
 
 
 def test_measure_affine_trio_small_design_exact(make_model):
@@ -1014,7 +1001,6 @@ def test_design_context_sub4k_text_warns(make_model, caplog):
                 and "emb" in r.message]
 
 
-# ── fixed-overhead backends ───────────────────────────────────────────────
 
 
 def test_vram_mb_pin_is_authoritative(make_model):

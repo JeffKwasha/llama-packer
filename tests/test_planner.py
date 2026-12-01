@@ -1,4 +1,3 @@
-# tests/test_planner.py
 """Planner / Profiles / emit_config seams: vision variants, grouping, clamps."""
 
 from __future__ import annotations
@@ -222,7 +221,6 @@ def test_bounded_ctx_clamps_design_then_cli(make_model, profiles):
 FP_PARAMS = (1000.0, 0.5, 0.0, 100.0)
 
 
-# ── matrix knobs ──────────────────────────────────────────────────────────
 
 
 def test_matrix_knobs_defaults_and_overrides():
@@ -279,7 +277,6 @@ def test_plan_llama_parallel_zero_warns_and_defaults(make_model, profiles,
     assert any("parallel 0 is invalid" in r.message for r in caplog.records)
 
 
-# ── VRAM gating: disable / squeeze-note ──────────────────────────────────
 
 
 def test_plan_disables_over_budget_model(make_model, profiles, caplog):
@@ -420,7 +417,6 @@ def test_plan_no_vram_note_when_served_equals_design(make_model, profiles):
     assert variants[0].vram_note is None
 
 
-# ── vision over-budget: text-only fallback, companion suppression ─────────
 
 
 def test_plan_vision_over_budget_falls_back_to_text(tmp_path, make_model,
@@ -521,7 +517,6 @@ def test_matrix_knobs_invalid_values_warn_and_default(caplog):
     assert "auto_parallel_max" in caplog.text
 
 
-# ── opportunistic co-load pass ────────────────────────────────────────────
 
 
 def _fake_vram(m, params):
@@ -532,7 +527,6 @@ def _fake_vram(m, params):
         compute_mib=compute, source="fit-params")
 
 
-# ── a fixed-overhead serving's context ────────────────────────────────────
 
 def test_served_ctx_caps_the_task_context(profiles):
     # Validates: FLOW_FIXED_SERVING_TASK_CONTEXT_CAP — docs/allocation.md §The auction
@@ -566,7 +560,6 @@ def make(stem, **fm):
     return m
 
 
-# ── plan(): demotion, squeeze clamp, coload flags ─────────────────────────
 
 
 def test_plan_demotes_tools_below_the_threshold_without_a_matrix(profiles):
@@ -610,7 +603,6 @@ def test_plan_keeps_tools_when_the_context_clears_the_threshold(profiles):
     assert "tools_demoted" not in only_entry(config)["metadata"]
 
 
-# ── unestimable models: conservative bound, never a crash ─────────────────
 
 
 def test_plan_unestimable_chat_floor_and_metadata(make_model, profiles):
@@ -655,7 +647,6 @@ def test_planner_skips_text_variant_that_gains_nothing(make_model, profiles,
     assert variants[0].include_mmproj is True
 
 
-# ── solve_rung: most context that fits, vision kept only when free ───────
 
 
 def _affording(model, by_shed):
@@ -825,7 +816,6 @@ def test_keep_draft_is_enforced_now_that_the_axis_exists(make_model):
     assert rung.shed == frozenset({"vision"})
 
 
-# ── one entry per category; the fallback is the floor on that ─────────────
 
 
 def test_every_category_gets_an_entry(make_model, profiles):
@@ -990,7 +980,6 @@ def test_ties_go_to_more_slots(make_model):
     assert variants[0].parallel == 2, "tie must not fall to parallel 1"
 
 
-# ── fixed-overhead roles: fixed context, single slot ─────────────────────
 
 
 def test_served_ctx_uses_the_task_context(make_model, profiles):
@@ -1039,7 +1028,6 @@ def test_fixed_role_parallelism_is_ignored(make_model, profiles, caplog):
     assert [v.parallel for v in variants] == [1], "fixed role took 8 slots"
 
 
-# ── min_image_megapixels: resolution budget keeps vision ─────────────────
 
 def _mp_profiles():
     return Profiles({"defaults": {"cache_type": "q8_0", "parallel": 1},
@@ -1093,7 +1081,6 @@ def test_zero_budget_drops_the_vision_requirement(make_model, tmp_path):
     assert demands and all("vision" not in d.keep for d in demands)
 
 
-# ── host budget (`device: cpu`) ───────────────────────────────────────────
 
 
 def test_cpu_variant_refused_on_small_pool(profiles, caplog):
@@ -1296,7 +1283,6 @@ def test_cpu_solve_measures_through_allow_cpu(profiles):
     assert seen.get("allow_cpu") is True
     assert "e" in plan
 
-# ── metadata.packing ──────────────────────────────────────────────────────
 
 
 def test_metadata_packing_cpu_entry(profiles):
@@ -1425,7 +1411,6 @@ def test_unestimated_chat_respects_task_max_context(make_model):
     assert [v.ctx_size for v in variants] == [8192]
 
 
-# ── authored matrix sets: approval, rejection, unknown leaves ─────────────
 
 
 def _set_planner(sets, models, profiles):

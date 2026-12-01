@@ -1,4 +1,3 @@
-# tests/test_throughput.py
 """throughput_factor heuristic and its helpers.
 
 Design parts: SPEC.md, 'Derived fields (computed, not authored)' — throughput_factor is a

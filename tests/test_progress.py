@@ -1,4 +1,3 @@
-# tests/test_progress.py
 """Progress bar no-op behavior + slow-op logging guards.
 
 Design parts: SPEC.md, 'Measured-Block Persistence' — the measurement the bar

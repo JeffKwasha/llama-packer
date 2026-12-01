@@ -1,4 +1,3 @@
-# tests/test_overrides.py
 """Pattern-scoped override rules: matching, last-wins, path resolution."""
 
 from __future__ import annotations

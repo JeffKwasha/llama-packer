@@ -105,7 +105,6 @@ class Runner:
         return res
 
 
-# ── discovery ───────────────────────────────────────────────────────────
 
 
 def gpu_nodes(dri: Path = Path("/dev/dri"),
@@ -201,7 +200,6 @@ def user_supplementary(user: str) -> set[str]:
         return set()
 
 
-# ── steps ───────────────────────────────────────────────────────────────
 
 
 def preflight(r: Runner) -> None:
@@ -778,7 +776,6 @@ def probe(r: Runner, listen: str, timeout_s: float = _PROBE_TIMEOUT_S) -> None:
         print(f"    ... and {len(models) - 5} more")
 
 
-# ── entry point ─────────────────────────────────────────────────────────
 
 
 def find_packer(explicit: str | None, dir_: Path | None = None) -> str:

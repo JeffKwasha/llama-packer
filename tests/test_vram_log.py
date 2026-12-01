@@ -111,7 +111,6 @@ def test_report_weights_by_count(tmp_path):
     assert "floor=1700" in txt and "p50=1700" in txt   # plateau not outvoted
 
 
-# ── the accumulator: run-length counts + deferred idle writes ──────────────
 
 
 def test_accumulator_compresses_within_threshold(tmp_path):

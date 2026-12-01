@@ -1,4 +1,3 @@
-# tests/test_bench.py
 """Tests for extras/bench.py — performance history for serving engines.
 
 A benchmark tool has one failure mode worse than being wrong: it produces a
@@ -26,7 +25,6 @@ sys.modules[_spec.name] = bench
 _spec.loader.exec_module(bench)
 
 
-# --- history ---------------------------------------------------------------
 
 
 def test_history_is_appended_and_read_back(tmp_path):
@@ -66,7 +64,6 @@ def test_missing_history_reads_as_empty_not_an_error(tmp_path):
     assert bench.load_history(tmp_path / "nope.jsonl") == []
 
 
-# --- what counts as comparable ---------------------------------------------
 
 
 def _rec(**kw):
@@ -119,7 +116,6 @@ def test_the_most_recent_previous_run_is_the_one_compared():
                               [first, second, third]) is third
 
 
-# --- engine identity -------------------------------------------------------
 
 
 def test_device_lines_keep_the_card_name(tmp_path):
@@ -156,7 +152,6 @@ def test_version_is_read_from_the_build_number(tmp_path):
     assert bench.engine_version(binary) == "b11717"
 
 
-# --- picking the right row out of llama-bench ------------------------------
 
 
 def test_a_prompt_row_is_never_reported_as_a_generation_row():
@@ -194,7 +189,6 @@ def test_empty_bench_output_is_an_error():
                                512, 512, 512, 64, 1)
 
 
-# --- finding something to measure ------------------------------------------
 
 
 def test_old_builds_are_found_so_versions_can_be_compared(tmp_path):
@@ -292,7 +286,6 @@ def test_the_audio_backend_is_read_out_of_the_emitted_payload(tmp_path):
     assert bench.audio_backend(str(config)) == "cpu"
 
 
-# --- the report ------------------------------------------------------------
 
 
 def test_the_report_says_so_when_there_is_no_history(tmp_path, capsys):

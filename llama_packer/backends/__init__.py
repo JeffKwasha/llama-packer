@@ -1,4 +1,3 @@
-# llama_packer/backends/__init__.py
 """Backend registry: engines × transports.
 
 A *backend* (engine) is a serving engine that renders a resolved ``Model``

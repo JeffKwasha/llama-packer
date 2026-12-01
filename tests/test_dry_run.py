@@ -76,7 +76,6 @@ def _bound_model(dir_: Path) -> Model:
     return model
 
 
-# --- 1. stub sidecars ------------------------------------------------------
 
 
 def test_discovery_creates_no_stub_when_stubs_disabled(tmp_path):
@@ -91,7 +90,6 @@ def test_discovery_creates_no_stub_when_stubs_disabled(tmp_path):
     assert not (d / "lonely.md").exists()
 
 
-# --- 2. the derived: block -------------------------------------------------
 
 
 def test_discovery_writes_no_file_fingerprint_when_cache_disabled(tmp_path):
@@ -158,7 +156,6 @@ def test_dry_run_creates_no_stub_via_the_cli_gate(tmp_path):
     assert _tree(tmp_path) == snapshot
 
 
-# --- 3. the CLI's own switches ---------------------------------------------
 
 
 def test_dry_run_previews_agents_instead_of_writing_it(tmp_path, caplog):
@@ -183,7 +180,6 @@ def test_dry_run_parses_and_defaults_off():
     assert parse_args(["llama-packer"]).dry_run is False
 
 
-# --- 4. the preview reports what it withheld -------------------------------
 
 
 def test_dry_run_reports_each_withheld_write(tmp_path, caplog):

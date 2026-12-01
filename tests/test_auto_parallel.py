@@ -1,4 +1,3 @@
-# tests/test_auto_parallel.py
 """Auto-parallel: value-function (ctx, slots) solve, floor cascade, knobs."""
 
 from __future__ import annotations
@@ -49,7 +48,6 @@ def _view(stem="m", **fm):
                            design_context=fm.get("design_context", 262144))
 
 
-# ── score function: the doc's worked examples ─────────────────────────────
 
 def test_value_two_slots_beat_one_stretched():
     assert (parallel_value(131072, 131072, 2, 0.75)
@@ -69,7 +67,6 @@ def test_value_big_stretch_beats_slots():
             > parallel_value(131072, 131072, 2, 0.75))
 
 
-# ── floor cascade ─────────────────────────────────────────────────────────
 
 def test_floor_explicit_min_context_wins():
     # Validates: SPEC.md, 'Context Tiers': Per-model minimum useful context: the hard floor of the (ctx, slots).
@@ -126,7 +123,6 @@ def test_floor_garbage_min_context_ignored(caplog):
     assert any("not a positive integer" in r.message for r in caplog.records)
 
 
-# ── knobs parsing ─────────────────────────────────────────────────────────
 
 def test_knobs_auto_parallel_defaults_on():
     k = MatrixKnobs.from_cfg({})
@@ -159,7 +155,6 @@ def test_knobs_auto_parallel_garbage_warns_and_defaults(caplog):
     assert len([r for r in caplog.records if "matrix:" in r.message]) == 3
 
 
-# ── Planner integration ───────────────────────────────────────────────────
 
 def _planner(model, matrix_extra=None):
     cfg = {"auto_parallel": True}
@@ -396,7 +391,6 @@ def test_agentic_floor_default_unchanged():
     assert _MIN_AGENTIC_CTX == 131072
 
 
-# ── pools config + ledger ───────────────────────────────────────────────
 
 def test_pools_cfg_parsing():
     p = Profiles({"defaults": {}, "profiles": {},
@@ -459,7 +453,6 @@ def test_plan_pools_spare_override_applies(make_model):
     assert v.ctx_size == 40000 - 4096 * 2
 
 
-# ── serving pin guards ────────────────────────────────────────────────────
 
 def test_serving_pin_rejects_non_positive():
     # a 0/negative pin previously crashed auto-parallel (ZeroDivisionError
@@ -490,7 +483,6 @@ def test_serving_pin_ignores_the_design_max():
     assert p._serving_pin(_view(context_length=4096)) == 8192
 
 
-# ── a declared category outranks the heuristics below it ──────────────────
 
 
 def test_category_floor_beats_the_tools_heuristic():

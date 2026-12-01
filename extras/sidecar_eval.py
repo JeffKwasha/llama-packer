@@ -39,7 +39,6 @@ class Strategy:
     min_chats: int = 0
     #: Roles to place on the host, None = leave the base profile alone.
     host_roles: list[str] | None = None
-    #: pool id -> extra pool keys merged into the base ``pools:`` section.
     pools: dict[str, dict] = field(default_factory=dict)
 
 

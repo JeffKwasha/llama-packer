@@ -1,4 +1,3 @@
-# llama_packer/backends/whisper_server.py
 """whisper-server backend: whisper.cpp speech-to-text serving.
 
 Runs the whisper.cpp HTTP server (examples/server — the long-lived analog of
@@ -28,7 +27,7 @@ class WhisperServerBackend(BaseBackend):
     name = "whisper-server"
     formats = frozenset({".bin"})
     endpoints = ENGINE_ENDPOINTS["whisper-server"]
-    handles = frozenset({"cli_args"})  # --language, --threads, etc.
+    handles = frozenset({"cli_args"})
     proxied = True
     host_requires = frozenset({"whisper_bin"})
 
