@@ -133,7 +133,6 @@ def test_scope_rules_append_and_delete(make_model):
 
 
 def test_sidecar_mode_inherits_profile_keys(make_model):
-    # The bug: a partial sidecar mode dropped every uninherited profile key.
     # (Single declared mode becomes the default → bare ${MODEL_ID} key.)
     # Validates: SPEC.md, 'Sampling Modes': a partial sidecar mode keeps the profile keys it does not mention.
     m = make_model("m", modes={"coding": {"temperature": 0.2}})

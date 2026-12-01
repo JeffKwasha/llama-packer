@@ -1046,14 +1046,6 @@ def test_resolve_engine_tag_no_match_returns_empty(monkeypatch):
 
 def test_audio_cpp_asset_pattern_picks_the_portable_build():
     # Validates: docs/backends/audio-cpp.md, 'Build / install': Pattern for *backend*, falling back to the only one there is.
-    """The portable build is the one that works on this fleet.
-
-    Measured on the R9700/radv host: the plain ``-vulkan`` build of the same
-    tag answers /health and then dies with SIGILL on the first synthesis
-    request; ``-vulkan-portable`` returns a valid WAV. The pattern used to be
-    anchored to exclude ``-portable``, so this tool installed the build that
-    crashes while the deployment ran a hand-copied portable one.
-    """
     payload = {"assets": [
         {"browser_download_url": AUDIO_URL},
         {"browser_download_url": AUDIO_PLAIN_URL},
@@ -1367,7 +1359,6 @@ def test_sd_tag_pattern_matches_and_rejects():
 
 
 def test_llama_swap_honours_arch_override(tmp_path, monkeypatch):
-    # --arch used to be silently dropped here, while every other target
     # honoured it -- so `update.py all --arch arm64` installed an x86
     # llama-swap next to arm64 everything else.
     # Validates: docs/install.md, 'The updater installs the engines': Check latest (or requested) release, verify sha256, atomically replace.
@@ -1395,7 +1386,6 @@ def test_single_backend_engine_says_it_ignored_the_request(capsys):
 def test_latest_cpp_tag_skips_the_assetless_semver_tag(monkeypatch):
     # llama.cpp publishes v0.7.0 (source only) and b11669 (36 assets) on the
     # same day. Taking the newest tag outright returned v0.7.0 and then
-    # failed with "Could not find Vulkan asset" — so `update.py` was unable
     # to update llama.cpp at all.
     # Validates: docs/install.md, 'The updater installs the engines': Newest llama.cpp tag that actually carries a prebuilt Linux asset.
     releases = [
@@ -1442,7 +1432,6 @@ def test_prune_never_removes_the_bundle_a_symlink_points_at(tmp_path):
     # A newer bundle, so the referenced one is NOT the newest: with keep=1
     # it survives only because the guard protects it, not because it is
     # inside the keep count. Without the third bundle the test stayed green
-    # with the guard removed.
     _bundle(tmp_path, "sd-server-v1001")
     os.symlink("sd-server-v1000/sd-server", tmp_path / "sd-server")
 
@@ -1454,11 +1443,6 @@ def test_prune_never_removes_the_bundle_a_symlink_points_at(tmp_path):
 
 def test_prune_keeps_the_newest_by_number_not_by_spelling(tmp_path):
     # Validates: docs/install.md, 'The updater command line': the newest is kept by number, not by spelling
-    """master-999 must not outrank master-1000.
-
-    Sorted as text, '9' > '1', so the pruner kept the older build and
-    deleted the newer one.
-    """
     for tag in ("sd-server-v9", "sd-server-v10", "sd-server-v11"):
         _bundle(tmp_path, tag)
     os.symlink("sd-server-v11/sd-server", tmp_path / "sd-server")
@@ -1544,12 +1528,6 @@ def test_cpu_pattern_does_not_match_a_vulkan_asset():
 
 def test_already_latest_does_not_claim_an_install(tmp_path, monkeypatch):
     # Validates: docs/install.md, 'The updater installs the engines': llama.cpp half of the run. Returns (ok.
-    """A no-op run must not report a tag, or main prunes and rewires anyway.
-
-    The latest-build path used to discard install_llama_cpp's "installed"
-    flag and return the tag regardless, so a run that found b11539 already
-    present still counted as an install.
-    """
     d = tmp_path / "llama-b11539"
     d.mkdir()
     (d / "llama-server").write_bytes(b"bin")
@@ -1568,12 +1546,6 @@ def test_already_latest_does_not_claim_an_install(tmp_path, monkeypatch):
 @pytest.mark.parametrize("bad", ["x64.*", "(a+)+$", "nonsense"])
 def test_unknown_arch_is_refused(bad):
     # Validates: docs/install.md, 'The updater command line': an architecture the tool does not know is refused rather than guessed
-    """It used to flow verbatim into re.search.
-
-    Not a trust boundary -- the operator supplies it -- but it failed open:
-    an unrecognised spelling became a successful lookup of a different
-    tarball, which is the one outcome a wrong --arch must never have.
-    """
     for fn in (upd.get_llama_cpp_arch, upd.get_llama_swap_arch):
         with pytest.raises(upd.ArchError) as exc:
             fn(bad)
@@ -1591,10 +1563,6 @@ def test_known_arch_aliases_still_resolve():
 
 def test_keep_engine_versions_env_var_is_reachable(monkeypatch):
     # Validates: docs/install.md, 'The updater command line': KEEP_SWAP_VERSIONS and KEEP_ENGINE_VERSIONS are the environment equivalents
-    """default=2 made `if not keep_engines` permanently False.
-
-    So KEEP_ENGINE_VERSIONS was documented in --help and never read.
-    """
     p = upd.build_parser()
     assert p.parse_args([]).keep_engine_versions is None
     assert p.parse_args(["--keep-engine-versions", "4"]).keep_engine_versions == 4
@@ -1605,12 +1573,6 @@ def test_keep_engine_versions_env_var_is_reachable(monkeypatch):
 
 def test_bad_arch_is_rejected_at_parse_time():
     # Validates: docs/install.md, 'The updater command line': a bad value is refused at parse time
-    """It used to survive every early return.
-
-    `update.py swap --arch 'x64.*'` against a current version printed
-    "already up-to-date" and exited 0 — the value was never looked at,
-    because the download it would have poisoned had been skipped.
-    """
     with pytest.raises(SystemExit):
         upd.build_parser().parse_args(["--arch", "x64.*"])
     assert upd.build_parser().parse_args(["--arch", "aarch64"]).arch == "aarch64"
@@ -1635,9 +1597,6 @@ def test_ambiguous_target_selector_is_refused(monkeypatch, capsys):
 
 # The rule these tests defend: running `update.py` from anywhere on the box
 # updates the engine that is already installed, in the directory it is
-# already in. Before this, the install directory was `Path.cwd()`, so the only
-# way to update audio.cpp was to cd into its directory first -- and running it
-# from the wrong place installed a second copy of an engine that was already
 # there.
 
 

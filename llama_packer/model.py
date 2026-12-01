@@ -580,7 +580,6 @@ class Model:
 
     # Frontmatter keys this Model consumes (not passed through to metadata).
     # Every entry here is read somewhere — accepted-but-unread keys were
-    # removed (2026-09-16: attention, kv_cache, tool_args, targets, and
     # sidecar-level spare, which only ever lived in profiles/pools scope),
     # so a sidecar using one warns instead of silently doing nothing.
     FIELDS: ClassVar[frozenset[str]] = frozenset({
@@ -1931,7 +1930,6 @@ class Model:
         # Baked-in MTP (no companion GGUF): the target must actually
         # carry nextn layers.  Conversions sometimes strip them while
         # the sidecar keeps ``mtp:`` — llama-server then aborts on
-        # draft-mtp at load (GLM-4.7-Flash UD quant, 2026-09-08).  One
         # gate feeds emission, measurement and throughput alike.
         if self.mtp is None and not self._gguf_has_real_mtp():
             return False, 0

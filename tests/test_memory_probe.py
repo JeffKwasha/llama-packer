@@ -272,7 +272,6 @@ def test_probe_does_not_file_companion_draft_as_baked_in(tmp_path, monkeypatch):
     # weights/KV in its delta, and the packer adds those separately via
     # effective_static.  Filing it under the table's mtp dimension would
     # double-count companion models and over-reserve every baked-in model
-    # of the same arch.  Regression (2026-09-26): a DSpark companion probe
     # wrote qwen35|q8_0|1, a row the packer never reads for that model.
     monkeypatch.setattr("llama_packer.gpu_state.llama_processes", lambda: [])
 

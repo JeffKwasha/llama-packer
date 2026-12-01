@@ -665,8 +665,6 @@ def install_unit(r: Runner, args: argparse.Namespace, dir_: Path) -> Path:
     backup(unit, r.dry_run)
     unit.parent.mkdir(parents=True, exist_ok=True)
     # Verify the candidate before it becomes the unit systemd reads. The
-    # previous order wrote in place and then verified, so a rejected unit
-    # was left on disk: not running, but re-read on the next daemon-reload
     # or reboot. A tmp file in the same directory makes the swap the rename
     # it should be, and keeps the failure mode "old unit still installed".
     # A valid unit name, not "x.service.tmp": systemd-analyze refuses to

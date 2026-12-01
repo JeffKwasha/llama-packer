@@ -136,6 +136,5 @@ def test_capacity_unmeasured_cpu_charges_ram():
 
 
 def test_int_spare_is_mib_not_gigabytes():
-    # Regression: a resolved spare passed as an int was re-parsed as GB.
     p = Planner([], Profiles({}), "fit", 24576, spare=64)
     assert p.capacity_pools["default"] == 24576 - 2048 - 64

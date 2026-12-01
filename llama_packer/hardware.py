@@ -24,7 +24,6 @@ from llama_packer import utils
 from llama_packer.consts import _RESERVE_SYSTEM
 
 logger = logging.getLogger(__name__)
-# ── VRAM detection (moved from utils.py) ──────────────────────────────────
 
 
 def _detect_vram_amd() -> int | None:

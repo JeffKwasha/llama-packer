@@ -662,8 +662,6 @@ def test_solve_context_unestimable_falls_back_to_design(make_model, caplog):
 def test_fit_params_undecodable_output_returns_none(make_model, monkeypatch,
                                                     caplog):
     # Validates: SPEC.md, 'Measurement via `llama-fit-params`': Run llama-fit-params and parse its buffer report. Returns a dict with ``model``/``context``/``compute`` (the report.
-    """fit-params logs can carry non-UTF-8 bytes; strict decoding must not
-    blow up inside subprocess (LFM2.5-VL regression: UnicodeDecodeError)."""
     import logging
     import subprocess
 
@@ -944,9 +942,6 @@ def test_min_image_megapixels_zero_allows_shedding(make_model, tmp_path, caplog)
 
 
 def test_measure_affine_trio_small_design_exact(make_model):
-    """The pool difference divides by the ACTUAL ctx delta: designs below
-    8192 (the former r3 floor at 4096) previously mis-derived c by ~1.5x
-    and persisted it as a trusted fit-estimate block."""
     model = make_model("t", context_length=6144)
     pools = {6144: 400.0, 3072: 220.0}  # 180 MiB linear over 3072 tokens
 

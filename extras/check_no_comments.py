@@ -88,7 +88,7 @@ def main(argv: list[str]) -> int:
     files = [f for f in files if f.name != "check_no_comments.py"]
 
     current: dict[str, int] = {}
-    violations: list[str] = []
+    hits_by_file: dict[str, list[tuple[int, str]]] = {}
     for f in files:
         hits = count_comments(f)
         if not hits:
@@ -98,6 +98,7 @@ def main(argv: list[str]) -> int:
         except ValueError:
             rel = str(f)
         current[rel] = len(hits)
+        hits_by_file[rel] = hits
 
     if update:
         BASELINE.write_text(json.dumps(dict(sorted(current.items())), indent=1) + "\n")
@@ -106,19 +107,27 @@ def main(argv: list[str]) -> int:
         return 0
 
     baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
-    for rel, n in sorted(current.items()):
-        allowed_n = baseline.get(rel, 0)
-        if n > allowed_n:
-            violations.append(
-                f"{rel}: {n} comments > baseline {allowed_n} (+{n - allowed_n})")
     total_now = sum(current.values())
     total_base = sum(baseline.values())
     print(f"non-allowlisted comments: {total_now} (baseline {total_base})")
+    violations = [
+        rel for rel, n in sorted(current.items())
+        if n > baseline.get(rel, 0)
+    ]
     if violations:
-        print("comment ratchet violated (no new comments allowed; "
-              "use a docstring/ADR/taxonomy citation):", file=sys.stderr)
-        for v in violations:
-            print("  " + v, file=sys.stderr)
+        print("comment ratchet violated: these files have comments above "
+              "baseline; new comments are not allowed (use a docstring, "
+              "ADR, or taxonomy citation). Offending lines:", file=sys.stderr)
+        for rel in violations:
+            n = current[rel]
+            allowed_n = baseline.get(rel, 0)
+            print(f"\n  {rel}: {n} comments > baseline {allowed_n} "
+                  f"(+{n - allowed_n})", file=sys.stderr)
+            for line, text in sorted(hits_by_file[rel]):
+                shown = " ".join(text.split())
+                if len(shown) > 160:
+                    shown = shown[:157] + "..."
+                print(f"    {rel}:{line}: {shown}", file=sys.stderr)
         return 1
     return 0
 

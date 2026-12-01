@@ -630,8 +630,6 @@ def test_plan_unestimable_chat_floor_and_metadata(make_model, profiles):
 def test_planner_skips_text_variant_that_gains_nothing(make_model, profiles,
                                                        tmp_path):
     # A model already at its design cap cannot reclaim context by shedding
-    # the projection, so the text rung earns no entry. Regression: ten
-    # models shipped a -text twin at identical context (2026-09-26).
     # Validates: SPEC.md, 'Context Management': Plan serving variants for every model.
     (tmp_path / "vis-mmproj.gguf").write_bytes(b"x" * 3 * 1024 * 1024)
     m = make_model("vis", mmproj={"file": "vis-mmproj.gguf",

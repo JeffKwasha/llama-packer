@@ -1007,32 +1007,6 @@ class VramBudget:
         source: str,
         fit_bin: str,
     ) -> FitParams | None:
-        """The (C, p) measurement trio from llama-fit-params — exact.
-
-        Three header-only runs (~0.6 s each: no tensor data, no server,
-        no meaningful VRAM use) with the exact serve flags pin the affine
-        constants from the KV/recurrent-state pool lines alone:
-
-            c = (pool(C) - pool(C/2)) / (C - C/2)   # ring/cells cancel
-            D = pool(C, p=2) - pool(C, p=1)         # per-slot fixed cost
-
-        where *pool* sums every KV pool and recurrent-state cache the
-        ``-lv 5`` log reports (for SWA models that includes the
-        fixed-size per-slot sliding ring, which the difference cancels).
-        The divisor is the *actual* ctx delta between the two runs, so
-        any design context works (the former ``max(C/2, 4096)`` floor
-        silently mis-derived ``c`` for designs below 8192 — and sub-4k
-        text designs are an error or a testcase anyway).
-        The shape stamped on the result filters logging flags through
-        :func:`shape_key`; the measurement itself keeps them (harmless).
-
-        The compute row is *not* part of the fit — under serve batch
-        flags it is not affine in (C, p) (deepseek2: −64 MiB per ctx
-        halving, −168 per extra slot) — so its max over the trio is the
-        constant term, and the per-arch serve correction measured by
-        ``--probe-memory`` closes the remaining fit-params-vs-serve gap
-        (allocator overhead, MTP draft, compute shaping).
-        """
         r1 = self.fit_params(fit_bin=fit_bin, fit_ctx=design,
                              cache_type=cache_type, parallel=1,
                              llama_args=llama_args)

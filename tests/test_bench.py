@@ -211,15 +211,6 @@ def test_the_stable_name_is_found_when_there_is_no_build_dir(tmp_path):
 
 def test_the_default_is_the_model_the_fleet_actually_runs(tmp_path):
     # Validates: docs/bench.md, 'Picking what to measure': the default is the model the fleet actually runs
-    """Largest, not smallest.
-
-    The default used to take the first small model in the config, which on
-    this box is a 0.6B embedder. Measurements there do not survive contact
-    with the fleet: batch depth is worth 2x on a 4B model and nothing at all
-    on the 27B that real work runs on, because decode there is bound by
-    streaming weights. A default that answers a different question than the
-    fleet is worse than no default.
-    """
     config = tmp_path / "config.yaml"
     tiny = tmp_path / "tiny.gguf"
     tiny.write_bytes(b"x")

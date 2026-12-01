@@ -1317,17 +1317,6 @@ class Planner:
     # ── auto-parallel: value-function (ctx, slots) solve ──
 
     def can_meet(self, model, demand: "Task") -> bool:
-        """Whether *model* has what the category ``require``s.
-
-        ``require`` gates existence, which is a different thing from
-        ``keep``: a model lacking a required capability does not satisfy the
-        category at all, so no entry may be named for it. ``keep`` only
-        forbids shedding.
-
-        This gate used to be in ``met_demands``, which left a text-only
-        model free to claim ``require: [vision]`` -- an id that promised a
-        capability the entry did not advertise.
-        """
         have_vision = (model.mmproj is not None
                        and model.mmproj.gguf_path is not None)
         have_draft = model.mtp is not None or model.mtp_baked_in
@@ -1394,7 +1383,6 @@ class Planner:
                 # rung may still shed down to something that does -- but if
                 # none does, the category emits nothing rather than a config
                 # that cannot load. This is the per-category form of the
-                # fleet-wide over-budget gate, and was lost with it.
                 logger.info("%s: %s (%s)", view.stem,
                             demand.id or "fallback", over)
                 continue
@@ -1434,22 +1422,6 @@ class Planner:
         return max(demand.min_context or 0, floor)
 
     def _serving_pin(self, view) -> int | None:
-        """Explicitly pinned serving ctx, or None.
-
-        Only ``--max-context`` pins. A sidecar ``context_length:`` does
-        *not*: it declares what the model was **designed** for -- the ceiling
-        on what may be served -- while the served size is worked out from the
-        VRAM budget, the usage category and the parallel/context bias.
-
-        Treating it as a pin instead made the two indistinguishable, and the
-        cost was concrete: a 262144 design max became an unreachable floor,
-        so the solve fell back to parallel 1 and a model tagged for two
-        slots could never satisfy its own category. Worse, the only way to
-        fix it was to edit the sidecar -- rewriting a capability claim about
-        the model in order to express an operating decision. `min_context:`
-        is the key that means "serve at least this", and it was already
-        separate.
-        """
         pins = []
         if self.max_context is not None:
             if self.max_context > 0:
@@ -2250,29 +2222,6 @@ def emit_config(models: list[Model], plan: dict,
                 pp_tps: float = 1000.0,
                 memory_margin: float = _MEMORY_MARGIN,
                 task_ttl: dict[str, int] | None = None) -> EmittedConfig:
-    """Render planned :class:`Variant`s into the llama-swap config dict.
-
-    Pure transformation — no VRAM math, no I/O. Each variant becomes one
-    entry.  Entry ids are **stable across repacks**: they name the task, not
-    the solved context.  Grammar ``<template_id>.<category>.<flags>`` where
-
-    - ``<category>`` is the ``usage:`` category this entry serves; omitted
-      for an untagged model or one that meets no category, which then gets
-      the bare stem;
-    - ``<flags>`` is the served capability segment (:func:`flags_label`),
-      omitted entirely for a plain text-in/text-out serving.
-
-    Capability/value detail lives in the display ``name`` and in
-    ``metadata`` (``ctx_size``, ``usage``), never in the id. The id used to
-    carry the solved context, and opencode/hermes cache it at startup -- so
-    182k -> 180k renamed the model out from under every client that had
-    cached it. The context is not part of a serving's identity.
-
-    Raises ValueError on duplicate entry ids (two models slugging to the same
-    id); callers surface it as a fatal configuration error.  Returns an
-    :class:`EmittedConfig` whose ``entry_ids_by_stem`` maps each model stem to
-    the ids it produced.
-    """
     entries: dict[str, dict] = {}
     owner: dict[str, str] = {}  # entry id → model stem (collision detection)
     ids_by_stem: dict[str, list[str]] = {}
@@ -2283,18 +2232,6 @@ def emit_config(models: list[Model], plan: dict,
     used_tails: dict[str, set[str]] = {}
 
     def unique_tail(stem: str, tail: str, key: str) -> str:
-        """Disambiguate two servings of one stem that share a tail.
-
-        *key* must describe the serving, never the solve. It used to be the
-        context label, which this module's own docstring rules out: a
-        context-derived suffix changes whenever VRAM changes, and
-        opencode/hermes cache entry ids at startup, so a repack silently
-        repoints a cached id at a different physical serving -- and where
-        two entries of a stem can swap emission order between packs, the
-        bare tail changes which serving it names. Cache type and whether the
-        mmproj is attached are operator-declared and do not move with the
-        solve, which is exactly the property an id needs.
-        """
         taken = used_tails.setdefault(stem, set())
         cand = tail
         n = 1

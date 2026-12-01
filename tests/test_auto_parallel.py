@@ -455,7 +455,6 @@ def test_plan_pools_spare_override_applies(make_model):
 
 
 def test_serving_pin_rejects_non_positive():
-    # a 0/negative pin previously crashed auto-parallel (ZeroDivisionError
     # in parallel_value); treat it as absent instead
     # Validates: SPEC.md, 'Context Tiers': Explicitly pinned serving ctx.
     p = Planner.__new__(Planner)

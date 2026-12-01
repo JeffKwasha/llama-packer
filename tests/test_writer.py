@@ -23,7 +23,6 @@ def _entry(make_model, stem="m", backend="llama-server", **frontmatter):
 
 
 def test_cli_args_emitted_once(make_model):
-    # Regression: cli_args used to be injected twice (template `extra` hole
     # plus the trailing frontmatter append).
     # Validates: SPEC.md, 'Output Format': cli_args appear once in the command, never twice.
     _, entry = _entry(make_model, cli_args="--seed 42")
@@ -345,7 +344,6 @@ def _entry_of(model):
 
 
 def test_image_is_input_only(make_model, tmp_path):
-    # Regression: in/out used to share one modality list, so every VLM also
     # showed llama-swap's "Image Gen" and "Img→Img" badges.
     # Validates: SPEC.md, 'Output Format': image is an input modality, never an output one.
     (tmp_path / "v-mmproj.gguf").write_bytes(b"x")
@@ -582,7 +580,6 @@ def test_write_yaml_accepts_plain_dict(tmp_path):
 
 
 def test_write_yaml_preserves_heredoc_newlines(tmp_path, make_model):
-    # Regression: multi-line cmd (audio-cpp heredoc) must round-trip with
     # newlines intact — PyYAML's default folded style collapses them.
     # Validates: SPEC.md, 'Output Format': a heredoc keeps its newlines in the emitted YAML.
     import yaml
@@ -657,18 +654,6 @@ def test_overallocation_guard_is_quiet_when_the_plan_is_sane(make_model,
 
 def test_audio_entry_id_matches_the_id_the_engine_validates(make_model):
     # Validates: SPEC.md, 'Entry ids name the task, not the solve': anything that references an entry must resolve through the emitted ids
-    """The whole point, end to end: one string, both sides.
-
-    llama-swap routes on the entry id (`kokoro-82m.s`); audio.cpp validates the
-    requested model against `models[].id` in the server.json embedded in the
-    entry's own `cmd`. They were different strings, so every audio request
-    came back "unknown model id" while the entry's health check passed — the
-    pair that made this look like a routing problem rather than a naming one.
-
-    The tail used to be appended to the id *after* `_build_entry` returned,
-    which is why no backend could see it and why fixing the backend alone was
-    impossible.
-    """
     import json
     import re
 

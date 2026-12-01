@@ -7,8 +7,7 @@ def bcol_to_ccol(line: str, bcol: int) -> int:
     return len(line.encode("utf-8")[:bcol].decode("utf-8"))
 
 def spans_for(src: str, hash_lines: set[int], doc_lines: set[int], offsets: list[int], srclines: list[str]):
-    spans = []  # (start_char, end_char, replacement_str)
-    # --- hash comments (tokenize on str -> char cols) ---
+    spans = []
     for tok in tokenize.generate_tokens(io.StringIO(src).readline):
         if tok.type == tokenize.COMMENT and tok.start[0] in hash_lines:
             sl, sc = tok.start; el, ec = tok.end
@@ -24,7 +23,6 @@ def spans_for(src: str, hash_lines: set[int], doc_lines: set[int], offsets: list
                 while trimmed > line_start and src[trimmed-1] in (" ", "\t"):
                     trimmed -= 1
                 spans.append((trimmed, end, ""))
-    # --- docstrings (ast -> byte cols -> convert) ---
     tree = ast.parse(src)
     for node in ast.walk(tree):
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):

@@ -212,11 +212,6 @@ def test_valid_block_answers_without_header_io(tmp_path, caplog, monkeypatch):
 
 def test_broken_frontmatter_fails_persist_loudly(tmp_path, caplog):
     # Validates: SPEC.md, 'Measured-Block Persistence': Write the ``measured:`` block to the sidecar.
-    """Dup keys mean measurements cannot be written back — say so at WARNING.
-
-    The round-trip failure used to die in debug silence, so a hand-broken
-    sidecar stalled every future persist with no trace in the log.
-    """
     from llama_packer import model as modelmod
     from llama_packer import utils
 

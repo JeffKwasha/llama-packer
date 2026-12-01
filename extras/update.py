@@ -512,13 +512,6 @@ def report_install_dirs(dirs: dict[str, tuple[Path, str]]) -> None:
 
 
 def _can_prune(path: Path) -> bool:
-    """Safety gate: only prune a directory this run may write to.
-
-    Ownership was the old test, but a group-writable tools tree owned by the
-    service account is exactly the deployment this tool installs, and the
-    process running an update may not own it. What actually matters is that
-    removing an entry will succeed.
-    """
     try:
         return path.is_dir() and os.access(path, os.W_OK | os.X_OK)
     except OSError:
@@ -1328,13 +1321,6 @@ def install_archive(engine: Engine, url: str, tag: str, install_dir: Path,
 
 
 def swap_symlink(target: Path, link_target: str, backup: Path) -> tuple[bool, bool]:
-    """Back up a real file being migrated, then point ``target`` somewhere new.
-
-    Returns ``(ok, backed_up)``. A symlink repoint copies nothing: the
-    versioned history beside it is the rollback, and copying a 550 MB engine
-    binary to ``.bak`` on every update was how this tree grew. Only a real
-    file — the shape the old bash version left behind — is copied aside.
-    """
     if target.is_symlink():
         if os.readlink(target) == link_target:
             return True, False
