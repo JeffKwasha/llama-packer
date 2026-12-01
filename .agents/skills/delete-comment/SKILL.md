@@ -82,7 +82,9 @@ git diff                            # only comment/docstring removals + pass + c
 `extras/check_no_comments.py` (CI step `No new code comments (ratchet)`):
 non-allowlisted `#` count per file ≤ `extras/comment_baseline.json`; new
 file → 0; `--update-baseline` regenerates after a cleanup; reduction
-always passes. Docstrings aren't comments.
+always passes. Docstrings aren't comments. On violation it prints every
+offending `file:line: text`, not just counts. Remember `git ls-files`:
+commit new files first or `--update-baseline` before committing.
 
 ## Estimate shed
 
