@@ -428,8 +428,7 @@ def test_same_model_two_groups_disambiguated(make_model):
 def test_duplicate_ids_do_not_move_when_context_moves(make_model):
     """The suffix must survive a repack that only changes VRAM.
 
-    It used to be the context label, which emit_config's own docstring rules
-    out: opencode/hermes cache ids at startup, so a context-derived suffix
+    opencode/hermes cache ids at startup, so a context-derived suffix
     repoints a cached id at a different serving on every repack.
 
     Validates: FLOW_ENTRY_ID_IGNORES_CONTEXT — SPEC.md §Output Format
@@ -509,9 +508,8 @@ def test_require_gates_existence(make_model, tmp_path):
 def test_shed_levels_are_prefixes_of_the_declared_order():
     """`sacrifice: [draft]` must try draft first, not vision.
 
-    The old `_mmproj_drop_pass` dropped vision from a global context
-    threshold before any category was read, so a category that would rather
-    keep vision and give up its draft had no say in it.
+    A category that would rather keep vision and give up its draft has its
+    say in it.
 
     Validates: FLOW_SACRIFICE_ORDER_DRIVES_LADDER — SPEC.md §Context Tiers
     category's own sacrifice order, not a global one.
@@ -540,7 +538,7 @@ def test_unnamed_capabilities_come_last_not_first():
     """A category that names nothing still degrades, in the default order.
 
     Empty tuple is *no stated preference*, not *refuse to degrade* — the
-    distinction matters, and conflating them was the bug.
+    distinction matters.
 
     Validates: FLOW_UNNAMED_CAPABILITIES_SHED_LAST — SPEC.md §Context Tiers
     shed last, in the order from `shed:`.

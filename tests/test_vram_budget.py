@@ -465,13 +465,11 @@ def test_solve_context_never_reports_a_context_it_cannot_afford(make_model,
                                                            caplog):
     """The invariant: an emitted entry must never need more VRAM than exists.
 
-    The window this covers is narrow and was a real hole — the model loads,
+    The window this covers is narrow — the model loads,
     so ``remaining > 0`` and no over-budget fires, but the honest context
-    left is below the minimum. ``ctx = max(ctx, _MIN_CTX_SIZE)`` clamped
-    *upward* over that, and ``_auto_parallel`` infers feasibility from
-    ``ctx >= floor``, so the fabricated value was accepted as a real slot
-    count. GLM47's c with qwen35's corrected D made that reachable:
-    2000 MiB left, 4 slots bought 1863 tokens, reported as 4096.
+    left is below the minimum; ``_auto_parallel`` infers feasibility from
+    ``ctx >= floor``, so a fabricated value would be accepted as a real slot
+    count.
 
     Validates: FLOW_NO_ENTRY_EXCEEDS_VRAM — SPEC.md §VRAM Allocation
     VRAM than exists.
@@ -1028,10 +1026,7 @@ def test_whisper_fixed_compute_is_small(make_model):
 def test_sidecar_ceiling_binds_in_the_squeeze_branch(make_model):
     """The operator's pin must bind whether or not the design context fits.
 
-    The ceiling was only applied in the design-fits branch, so the same model
-    and sidecar produced two different answers depending on which branch the
-    budget happened to select: 32768 when it fit, a smaller value when VRAM forced the
-    squeeze. SPEC spells out both clamps, and the caller cannot recover it --
+    SPEC spells out both clamps, and the caller cannot recover it --
     _bounded_ctx passes design_context, which prefers the GGUF header over
     the sidecar.
 

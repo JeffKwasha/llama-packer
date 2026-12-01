@@ -537,10 +537,8 @@ def test_report_resolved_warns_when_hf_home_is_unreadable(tmp_path, monkeypatch,
     """EACCES (an HF_HOME under /root, say) must warn, not raise.
 
     ``Path.is_dir`` re-raises permission errors — it only swallows ENOENT and
-    ENOTDIR — so before this the installer crashed on exactly the
-    misconfiguration it exists to report. Forced here so the test does not
-    depend on the runner's privileges, which is how the bug slipped through
-    locally.
+    ENOTDIR. Forced here so the test does not
+    depend on the runner's privileges.
 
     # Validates: DEPLOY_UNREADABLE_HF_HOME_WARNS — docs/install.md
     HF cache'.
@@ -567,9 +565,7 @@ def _install_unit(monkeypatch, unit, dir_, verify):
 
 
 def test_rejected_unit_leaves_the_previous_one_installed(tmp_path, monkeypatch):
-    """Write-then-verify left a broken unit on disk for the next reload.
-
-    systemd re-reads the unit directory on any daemon-reload or at boot, so
+    """systemd re-reads the unit directory on any daemon-reload or at boot, so
     a unit that failed verification would become the one that starts -- not
     running now, but silently wrong once reloaded.
 

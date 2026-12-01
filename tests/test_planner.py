@@ -784,9 +784,7 @@ def test_fallback_sheds_when_nothing_else_fits(make_model):
 def test_keep_draft_is_enforced_now_that_the_axis_exists(make_model):
     """Dropping the draft must buy context, and `keep` must prevent it.
 
-    Until the draft axis existed this was unfalsifiable: MTP was always
-    costed and never shed, so `keep: [draft]` was correct by accident rather
-    than by design. With the axis real, a category without `keep` has to be
+    A category without `keep` has to be
     able to shed it -- otherwise there is nothing for `keep` to protect.
 
     Validates: FLOW_KEEP_ENFORCED_ON_DRAFT_AXIS — SPEC.md §Context Tiers

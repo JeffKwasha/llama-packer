@@ -230,12 +230,8 @@ def test_plan_pinned_ctx_searches_slots_only(make_model):
 def test_design_max_is_a_ceiling_not_a_floor(make_model):
     """context_length: is what the model was built for, not what to serve.
 
-    It used to be read as a pin, so a 32768 design max became a 32768 floor,
-    the 16384 the second slot would afford fell below it, and the model was
-    locked to parallel 1 -- because a capability claim about the model was
-    being read as an operating decision about the fleet. The floor is now half
-    the design context, and with VRAM to spare the slot count rises while the
-    served context holds at the design cap.
+    The floor is half the design context, and with VRAM to spare the slot
+    count rises while the served context holds at the design cap.
 
     Validates: FLOW_MAX_CONTEXT_ONLY_PIN — SPEC.md §Context calculation formula
     ceiling applied when serving, never a floor.
@@ -468,10 +464,7 @@ def test_serving_pin_rejects_non_positive():
 def test_serving_pin_ignores_the_design_max():
     """context_length is a ceiling; --max-context is the pin.
 
-    Reading the sidecar as a pin meant the only way to give a model back its
-    slots was to edit context_length -- rewriting what the model can do in
-    order to express how we want it served. min_context: is that key, and it
-    was already separate.
+    min_context: is a separate key, for expressing a serving floor.
 
     Validates: FLOW_MAX_CONTEXT_ONLY_PIN — SPEC.md §Context calculation formula
     """

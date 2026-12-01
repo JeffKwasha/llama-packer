@@ -807,10 +807,9 @@ def test_cpp_truncated_dir_is_not_certified_as_installed(tmp_path,
                                                         monkeypatch, capsys):
     """An interrupted extraction must not read as a good install.
 
-    The gate used to be ``is_dir()``, so a half-extracted tree -- the
-    90% that landed before the disk filled or the user hit Ctrl-C -- was
-    reported as "already installed" forever after, and install.py wrote
-    its path into config.yaml as LLAMA_DIR. Requiring the binary is what
+    A half-extracted tree -- the
+    90% that landed before the disk filled or the user hit Ctrl-C -- is not
+    a good install. Requiring the binary is what
     makes a partial install invisible to both tools.
 
     # Validates: DEPLOY_INSTALL_ATOMIC — docs/install.md
@@ -1419,11 +1418,6 @@ def _bundle(install_dir, name):
 def test_prune_never_removes_the_bundle_a_symlink_points_at(tmp_path):
     """A bundle symlink names ``<dir>/<binary>``, not ``<dir>``.
 
-    Comparing that against a bare directory name never matched, so the
-    "never delete what a symlink points at" guarantee was a no-op for
-    whisper.cpp and stable-diffusion.cpp -- and the engine just installed
-    was the one deleted, leaving a dangling link.
-
     # Validates: DEPLOY_PRUNE_KEEPS_SYMLINK_TARGET — docs/install.md
     bundle a symlink points at.
     """
@@ -1465,12 +1459,10 @@ def test_version_sort_key_orders_mixed_naming_schemes():
 
 
 def test_cpu_backend_does_not_install_vulkan(tmp_path, monkeypatch):
-    """`update.py cpu` used to fetch the Vulkan tarball and say nothing.
+    """`update.py cpu` never installs Vulkan.
 
-    DEFAULT_VERSION is "latest-vulkan", and the old folding saw a backend
-    word already present and returned it untouched, so the Vulkan branch
-    claimed the request. An operator on a box without Vulkan silently got
-    a build they did not ask for.
+    DEFAULT_VERSION is "latest-vulkan", but an explicit backend
+    word already present in the token wins.
 
     # Validates: DEPLOY_CPU_CUDA_NEVER_VULKAN — docs/install.md
     Vulkan.
