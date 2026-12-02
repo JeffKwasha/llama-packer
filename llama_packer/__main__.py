@@ -1,4 +1,3 @@
-# llama_packer/__main__.py
 """CLI entry point for llama-packer."""
 
 from __future__ import annotations

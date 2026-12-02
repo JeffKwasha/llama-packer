@@ -1,4 +1,3 @@
-# llama_packer/macros.py
 """User-derived command-line macros for llama-swap.
 
 Each macro captures a *named* flag chunk derived from a user-visible

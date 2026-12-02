@@ -1,4 +1,3 @@
-# llama_packer/utils.py
 """Shared utilities for llama-packer.
 
 Constants are defined in :mod:`llama_packer.consts`; this module holds

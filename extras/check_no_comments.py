@@ -4,8 +4,8 @@
 Comments are banned except a small allowlist: shebangs, tool-parsable
 directives (`# noqa`, `# type:`, `# pragma`, `# nosec`, `# fmt`, `# pylint`,
 `# mypy`, `# ruff`, `# flake8`, `# coding`, `# isort`, `# nocover`,
-`# pyright`, `# fmt:`, `# noqa:`), Sphinx attribute-doc blocks (`#:` and its
-contiguous continuation lines), and taxonomy citations
+`# pyright`, `# fmt:`, `# noqa:`), Sphinx doc-comments (`#:`), and taxonomy
+citations
 (`§ID`, `SPEC §...`, `SPEC.md`,
 `docs/...`, `SPEC.md, 'Section'`, `docs/..., 'Section'`). `Validates`
 is rejected. Repo policy:
@@ -15,9 +15,8 @@ ADR (docs/adr/) or a taxonomy-cited docstring, not inline.
 RATCHET: `extras/comment_baseline.json` records the current per-file count of
 non-allowlisted comments. A file may not exceed its baseline; a new file may
 not have any. Lower counts always pass. Regenerate with --update-baseline.
-Docstrings and Sphinx `#:` attribute-doc blocks are documentation, not
-comments, and are not counted; a block is the `#:` line plus its contiguous
-continuation lines.
+Docstrings and Sphinx doc-comments (`#:`) are documentation and are not
+counted.
 
     python extras/check_no_comments.py [paths...] [--update-baseline]
 """
@@ -67,6 +66,7 @@ def count_comments(path: Path) -> list[tuple[int, str]]:  # §DEVELOPMENT_CODEBA
     except (UnicodeDecodeError, OSError):
         return []
     hits: list[tuple[int, str]] = []
+    lines = src.splitlines()
     doc_until = 0
     try:
         for tok in tokenize.generate_tokens(io.StringIO(src).readline):
@@ -74,9 +74,10 @@ def count_comments(path: Path) -> list[tuple[int, str]]:  # §DEVELOPMENT_CODEBA
                 continue
             line = tok.start[0]
             if DOCCOMMENT.match(tok.string):
-                doc_until = line
+                leading = lines[line - 1][:tok.start[1]].strip() == ""
+                doc_until = line if leading else 0
                 continue
-            if line == doc_until + 1:
+            if doc_until and line == doc_until + 1:
                 doc_until = line
                 continue
             doc_until = 0

@@ -1,4 +1,3 @@
-# llama_packer/writer.py
 """Generate llama-swap config entries from Model objects.
 
 Responsibilities are split along a plan → emit seam:

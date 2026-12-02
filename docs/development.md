@@ -39,9 +39,8 @@ implementation-level doc, or a git commit message — not mass ADRs;
 citations (`§ID`, `SPEC §…`, `SPEC.md`, `docs/…`, taxonomy IDs)
 are required, not banned. `extras/check_no_comments.py` enforces a ratchet
 (`extras/comment_baseline.json`); tool directives (`# noqa`, `# type:`,
-`# pragma`, …), shebangs, docstrings, and Sphinx `#:` attribute-doc blocks
-(the `#:` line plus its contiguous continuation lines) are documentation and
-are allowlisted. Repeatable sweep:
+`# pragma`, …), shebangs, docstrings, and Sphinx doc-comments (`#:`) are
+documentation and are allowlisted. Repeatable sweep:
 `.agents/skills/delete-comment/SKILL.md`.
 
 ## Tests: Tests

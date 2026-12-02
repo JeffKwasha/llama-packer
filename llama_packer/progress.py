@@ -1,4 +1,3 @@
-# llama_packer/progress.py
 """Optional progress bar for long runs. No-op when ``rich`` is unavailable.
 
 ``rich`` is an optional dependency (``pip install llama-packer[progress]``).

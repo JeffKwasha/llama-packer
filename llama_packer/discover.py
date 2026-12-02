@@ -1,4 +1,3 @@
-# llama_packer/discover.py
 """Depth-first model discovery: one walk, deferred orphans, object-owned claims.
 
 Discovery is a preorder DFS over each models dir.  At every level:

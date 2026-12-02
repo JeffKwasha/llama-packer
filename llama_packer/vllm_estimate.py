@@ -1,4 +1,3 @@
-# llama_packer/vllm_estimate.py
 """vLLM memory estimation for the ``vllm`` / ``vllm-docker`` backends.
 
 llama.cpp models are measured by ``llama-fit-params``; vLLM has no equivalent

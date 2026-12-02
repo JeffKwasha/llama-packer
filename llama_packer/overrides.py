@@ -1,4 +1,3 @@
-# llama_packer/overrides.py
 """Pattern-scoped override rules: matching, compilation, path resolution.
 
 A *rule* matches a model by one or more field→regex pairs (``when``) and sets

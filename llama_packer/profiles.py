@@ -1,4 +1,3 @@
-# llama_packer/profiles.py
 """profiles.yaml as a value object.
 
 Single home for reading the input config: baseline defaults, sampling-key

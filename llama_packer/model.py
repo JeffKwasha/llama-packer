@@ -1,4 +1,3 @@
-# llama_packer/model.py
 """Model class representing a language model with companions and VRAM calculations."""
 
 from __future__ import annotations

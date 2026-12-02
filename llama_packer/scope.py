@@ -1,4 +1,3 @@
-# llama_packer/scope.py
 """ScopeStack: the single select-and-set engine for sidecar data.
 
 Every way llama-packer sets key/value pairs on a model's frontmatter is one
