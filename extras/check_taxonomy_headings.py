@@ -17,7 +17,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-GENERATED = set()
 NONCANONICAL = {"todo.md", "todo", "history", "histories", "log", "status"}
 
 
@@ -26,7 +25,7 @@ def canonical(f: str) -> bool:
         return False
     if f.startswith("docs/plans/") or f == "docs/plans":
         return False
-    if f in GENERATED or f in NONCANONICAL:
+    if f in NONCANONICAL:
         return False
     name = f.rsplit("/", 1)[-1]
     if name in NONCANONICAL or name.rsplit(".", 1)[0] in NONCANONICAL:
