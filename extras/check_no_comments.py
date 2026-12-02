@@ -4,7 +4,8 @@
 Comments are banned except a small allowlist: shebangs, tool-parsable
 directives (`# noqa`, `# type:`, `# pragma`, `# nosec`, `# fmt`, `# pylint`,
 `# mypy`, `# ruff`, `# flake8`, `# coding`, `# isort`, `# nocover`,
-`# pyright`, `# fmt:`, `# noqa:`), taxonomy citations
+`# pyright`, `# fmt:`, `# noqa:`), Sphinx attribute-doc blocks (`#:` and its
+contiguous continuation lines), and taxonomy citations
 (`§ID`, `SPEC §...`, `SPEC.md`,
 `docs/...`, `SPEC.md, 'Section'`, `docs/..., 'Section'`). `Validates`
 is rejected. Repo policy:
@@ -14,7 +15,9 @@ ADR (docs/adr/) or a taxonomy-cited docstring, not inline.
 RATCHET: `extras/comment_baseline.json` records the current per-file count of
 non-allowlisted comments. A file may not exceed its baseline; a new file may
 not have any. Lower counts always pass. Regenerate with --update-baseline.
-Docstrings are not comments and are not counted.
+Docstrings and Sphinx `#:` attribute-doc blocks are documentation, not
+comments, and are not counted; a block is the `#:` line plus its contiguous
+continuation lines.
 
     python extras/check_no_comments.py [paths...] [--update-baseline]
 """
