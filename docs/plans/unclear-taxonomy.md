@@ -43,3 +43,4 @@ Tests with unclear/borderline/no appropriate `§ID`. No invented names.
 - tests/test_discovery.py::task_device_* + test_sidecar_device_wins_over_a_task -> §SPEC_SPECIFICATION_MANAGEMENT_TASKS (task `device`, placement canonical `### tasks`, not explicitly named)
 - tests/test_profiles.py::test_task_intent_is_accepted + test_task_device_is_validated -> §SPEC_SPECIFICATION_MANAGEMENT_TASKS (intent/device canonical `### tasks`, not explicitly named)
 - tests/test_gpu_state.py::* -> §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS (measurement-window guardrails canonical `### llama-fit-params`, not explicitly named)
+- tests/test_gpu_vram_monitor.py::fdinfo_* -> §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION (per-process fdinfo canonical `## attribution`, not explicitly named)
