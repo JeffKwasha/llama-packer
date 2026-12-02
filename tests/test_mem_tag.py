@@ -1,4 +1,3 @@
-# tests/test_mem_tag.py
 """Memory-allocation description tags: formatting, entry emission, planning."""
 
 from __future__ import annotations
@@ -33,10 +32,9 @@ def _entry(make_model, stem="m", mem_vram=None, mem_ram=None, **frontmatter):
     )
 
 
-# ── units ──
 
 
-def test_fmt_mib_gb_and_mb():
+def test_fmt_mib_gb_and_mb():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     assert _fmt_mib(9318.0) == "9.1GB"
     assert _fmt_mib(1024.0) == "1.0GB"
     assert _fmt_mib(64.4) == "64MB"
@@ -46,36 +44,34 @@ def test_fmt_mib_gb_and_mb():
     assert _fmt_mib(1.2 * 1024) == "1.2GB"
 
 
-# ── tag grammar ──
 
 
-def test_format_gpu_fit():
+def test_format_gpu_fit():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     assert format_mem_tag(9318.0, 1228.0) == "[VRAM 9.1GB RAM 1.2GB]"
 
 
-def test_format_gpu_small_ram_uses_mb():
+def test_format_gpu_small_ram_uses_mb():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     assert format_mem_tag(9318.0, 64.0) == "[VRAM 9.1GB RAM 64MB]"
 
 
-def test_format_cpu_only_is_ram_only():
+def test_format_cpu_only_is_ram_only():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     assert format_mem_tag(None, 2355.0) == "[RAM 2.3GB]"
 
 
-def test_format_verbatim_no_capping():
+def test_format_verbatim_no_capping():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     # The decided number is reported even when physically impossible —
     # the tag never re-solves or caps.
     assert format_mem_tag(73.0 * 1024, 512.0) == "[VRAM 73.0GB RAM 512MB]"
 
 
-def test_format_reserved_spill_ssd_grammar():
+def test_format_reserved_spill_ssd_grammar():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     tag = format_mem_tag(22.0 * 1024, 512.0, spill_mib=1.2 * 1024, ssd_mib=50.0 * 1024)
     assert tag == "[VRAM 22.0GB + 1.2GB RAM 512MB SSD 50.0GB]"
 
 
-# ── description composition ──
 
 
-def test_with_mem_tag_appends_and_idempotent():
+def test_with_mem_tag_appends_and_idempotent():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     first = _with_mem_tag("Abliterated Gemma 3 12B.", "[VRAM 9.1GB RAM 1.2GB]")
     assert first == "Abliterated Gemma 3 12B. [VRAM 9.1GB RAM 1.2GB]"
     # Re-tagging (e.g. description copied back into a sidecar) replaces.
@@ -84,28 +80,25 @@ def test_with_mem_tag_appends_and_idempotent():
     assert second.count("[VRAM") == 1
 
 
-def test_with_mem_tag_no_description():
+def test_with_mem_tag_no_description():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     assert _with_mem_tag(None, "[RAM 2.3GB]") == "[RAM 2.3GB]"
 
 
-def test_with_mem_tag_none_passthrough():
+def test_with_mem_tag_none_passthrough():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     assert _with_mem_tag("text", None) == "text"
     assert _with_mem_tag(None, None) is None
 
 
-# ── entry emission ──
 
 
-def test_entry_description_gets_tag(make_model):
-    # Validates: SPEC.md, 'Output Format': the entry description carries the memory tag.
+def test_entry_description_gets_tag(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
     _, entry = _entry(
         make_model, description="Some model.", mem_vram=9318.0, mem_ram=64.0
     )
     assert entry["description"] == "Some model. [VRAM 9.1GB RAM 64MB]"
 
 
-def test_entry_cpu_description_ram_only(make_model):
-    # Validates: SPEC.md, 'Output Format': a CPU-served entry is tagged with RAM only.
+def test_entry_cpu_description_ram_only(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
     _, entry = _entry(
         make_model,
         device="cpu",
@@ -116,15 +109,13 @@ def test_entry_cpu_description_ram_only(make_model):
     assert entry["description"] == "CPU model. [RAM 2.3GB]"
 
 
-def test_entry_no_tag_without_mem(make_model):
+def test_entry_no_tag_without_mem(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
     # Existing behavior preserved: no numbers → description untouched.
-    # Validates: SPEC.md, 'Output Format': without measured memory the description is untouched.
     _, entry = _entry(make_model, description="Some model.")
     assert entry["description"] == "Some model."
 
 
-def test_entry_no_tag_when_unestimated(make_model):
-    # Validates: SPEC.md, 'Output Format': an entry whose VRAM could not be measured is not tagged with numbers.
+def test_entry_no_tag_when_unestimated(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
     model = make_model("m", description="Some model.")
     _, entry = _build_entry(
         model,
@@ -142,15 +133,13 @@ def test_entry_no_tag_when_unestimated(make_model):
     assert entry["description"] == "Some model."
 
 
-def test_entry_tag_without_sidecar_description(make_model):
-    # Validates: SPEC.md, 'Output Format': without a sidecar description the tag is the whole description.
+def test_entry_tag_without_sidecar_description(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
     _, entry = _entry(make_model, mem_vram=9318.0, mem_ram=64.0)
     # make_model sets no description → the tag is the whole description.
     assert entry["description"] == "[VRAM 9.1GB RAM 64MB]"
 
 
-def test_entry_vram_note_appended_after_mem_tag(make_model):
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': the
+def test_entry_vram_note_appended_after_mem_tag(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
     # over-budget note follows the memory tag.
     _, entry = _build_entry(
         make_model("mn", description="Some model."),
@@ -172,9 +161,8 @@ def test_entry_vram_note_appended_after_mem_tag(make_model):
     )
 
 
-def test_entry_vram_note_without_mem_tag_or_description(make_model):
+def test_entry_vram_note_without_mem_tag_or_description(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
     # The note alone still yields a description (entry is visibly flagged).
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': the note
     # alone still yields a description, so the entry is visibly flagged.
     _, entry = _build_entry(
         make_model("bare"),
@@ -190,7 +178,6 @@ def test_entry_vram_note_without_mem_tag_or_description(make_model):
     assert entry["description"] == "(over configured VRAM limits)"
 
 
-# ── planner → emit end to end ──
 
 
 def _scripted(model, ctx, quad_by_mmproj, ctx_by_mmproj=None):
@@ -230,8 +217,7 @@ def _profiles():
     )
 
 
-def test_planner_mem_numbers_and_tag(make_model, tmp_path):
-    # Validates: SPEC.md, 'Output Format': the emitted VRAM number is weights + compute + context KV + slots.
+def test_planner_mem_numbers_and_tag(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     m = make_model("m", parallel=1, context_length=32768)
     (tmp_path / "m.gguf").write_bytes(b"x" * 2 * 1024 * 1024)
     quad = (1, 0.001, 10, 20)  # model_mib=1: 2MB file leaves 1MB residue
@@ -250,8 +236,7 @@ def test_planner_mem_numbers_and_tag(make_model, tmp_path):
     assert desc.endswith("[VRAM 39MB RAM 128MB]")
 
 
-def test_planner_cpu_model_ram_only_tag(make_model):
-    # Validates: SPEC.md, 'Output Format': a CPU-served model is sized in RAM and carries no VRAM number.
+def test_planner_cpu_model_ram_only_tag(make_model):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     m = make_model("c", device="cpu", parallel=1, context_length=32768)
     quad = (5000, 0.5, 100, 500)
     _scripted(m, 32768, {True: quad, False: quad})

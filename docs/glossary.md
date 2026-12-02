@@ -1,4 +1,4 @@
-# Glossary
+# Glossary: Glossary
 
 One name per concept. Where a term has an identifier in the code, that
 identifier is given: this table is checked against the source, and the
@@ -7,7 +7,7 @@ tests named in the last column are the ones that pin the behaviour.
 If a term is not here, either it is new or it has not been agreed on —
 either way it should not be used in a commit message until it is.
 
-## The model tree
+## tree: The model tree
 
 | Term | Means | Code |
 |---|---|---|
@@ -27,7 +27,7 @@ either way it should not be used in a commit message until it is.
 | **derived:** | The frontmatter block holding measured, machine-specific values (fingerprints, `model_mib`, KV coefficients). Deleting it costs a re-measure, never a probe. | `model.py:persist_measured` |
 | **`spare`** | Memory deliberately left free, so another tenant (ComfyUI, a game) can have it. It adds to the measured reserve, per pool. Re-pack with the same spare to reproduce a config. | profiles `pools.<id>.spare`, `defaults.spare` |
 
-## VRAM
+## VRAM: VRAM
 
 | Term | Means | Code |
 |---|---|---|
@@ -42,7 +42,7 @@ either way it should not be used in a commit message until it is.
 | **`ttl`** | Idle lifetime: top-level default 3600 s, overridden by a role, task, or sidecar `ttl:`. `0` disables idle unload. | SPEC §TTL |
 | **gain-gating** | A rung is kept only if it actually *buys* context; among rungs buying the same context, the least shed wins for the null category and the first qualifier stands. A model already at its design cap therefore keeps its projector rather than getting a pointless text-only twin. | `writer.py:solve_rung` |
 
-## Capacity, eviction and lifetime
+## lifetime: Capacity, eviction and lifetime
 
 | Term | Means | Code |
 |---|---|---|
@@ -51,14 +51,14 @@ either way it should not be used in a commit message until it is.
 | **evict_cost** | Relative cost of losing a serving, used only to choose *which* model leaves under pool pressure. Derived from reload time plus lost prefill for KV-cached endpoints; never a reservation. | `_capacity_fields`, `evict_cost` |
 | **TTL** | The temporal complement of `spare`: eventually the serving is freed for duties this tool cannot see. Sidecar > task > role > top-level `ttl`; `0` disables idle unload; the top-level default is 3600 s. | `resolve_entry_ttl`, SPEC §TTL |
 
-## Host RAM
+## RAM: Host RAM
 
 | Term | Means | Code |
 |---|---|---|
 | **host pool** | The host RAM the budget may spend: `min(sys_free, cgroup_free)`, each term logged with the arm (`declared`/`sysctl`/`fallback-25%`/`skipped-cgroup`) that chose it. | `hardware.py:HostProfile` |
 | **host budget** | A role's `ram` allocation: `floor + share × (available − floor)`, with `fill` taking the remainder above the floors, split among fills. Host-placed models solve their context inside it, like GPU models inside `default`. | `_role_budgets`, `VramBudget.solve_context` |
 
-## The capability ladder
+## ladder: The capability ladder
 
 | Term | Means | Code |
 |---|---|---|
@@ -72,7 +72,7 @@ either way it should not be used in a commit message until it is.
 | **mmproj** | The vision projector. Shedding it makes a model text-only and frees its VRAM. | llama-server |
 | **MTP** | Multi-token prediction draft model. Roughly doubles generation speed and is the costly thing to lose, so it sits late in the sacrifice order. | SPEC "MTP Speculative Decoding" |
 
-## Tasks, roles and sets
+## sets: Tasks, roles and sets
 
 Two different things. Say which one: a **role** is what a model is for
 (`chat`, `embeddings`, `rerank`, …) with an allocation policy, and a **task**
@@ -88,7 +88,7 @@ is the endpoint contract a model can serve (`coding`, `embeddings`). A
 | **`min_context`** | The context a task requires. A model that cannot serve it at any rung emits nothing for that task. | profiles `tasks:` |
 | **set** | An expression naming roles or model ids that may be loaded together. Each set is its own budget, sized by the auction. Authored sets drive matrix mode; generated sets size capacity mode. Never preloads. | `matrix.sets` |
 
-## Emission
+## Emission: Emission
 
 | Term | Means | Code |
 |---|---|---|
@@ -98,7 +98,7 @@ is the endpoint contract a model can serve (`coding`, `embeddings`). A
 | **auto-parallel** | Choosing slots automatically when not declared. May not trade below a declared demand. | `auto_parallel_max`, SPEC §Knobs (matrix section keys) |
 | **demotion** | Lowering a tool to a smaller model so a bigger one fits. | `writer.py` |
 
-## Backends and transports
+## transports: Backends and transports
 
 | Term | Means | Code |
 |---|---|---|
@@ -106,7 +106,7 @@ is the endpoint contract a model can serve (`coding`, `embeddings`). A
 | **transport** | *How* a backend runs: host, podman, docker. An independent axis from the engine. | `backends/transport.py` |
 | **engine resolution** | The sidecar `engines:` list names the engines that can load the model (order, allow list, format, endpoint, availability); refusal by name when none applies. Required on an authored sidecar; only an orphan is inferred. | SPEC "Backend Selection" |
 
-## Deploy
+## Deploy: Deploy
 
 | Term | Means | Code |
 |---|---|---|

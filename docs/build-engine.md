@@ -1,11 +1,11 @@
-# Building an engine from source
+# source: Building an engine from source
 
 `extras/build_engine.py` builds an engine from its upstream source and
 installs it beside the prebuilt one. It exists for the engines whose prebuilt
 binaries do not fit this box — a build for *this* card, with the libraries it
 needs. The rules below are the ones its tests hold up.
 
-## Naming
+## Naming: Naming
 
 - **A built engine is named apart from a downloaded one**: the versioned name
   carries `src` (`audiocpp_server-src-v0.9.2-hip-gfx1201`). A built artifact
@@ -16,14 +16,14 @@ needs. The rules below are the ones its tests hold up.
   GPU target carries no target segment.
 - **A patched engine says so in its name**, for the same reason.
 
-## The plan
+## plan: The plan
 
 - **The plan pins the architecture and asks for a deployment build.** The
   same plan is what `--dry-run` prints, and a dry run downloads nothing.
 - **The source URL is the codeload endpoint** for the requested ref.
 - **The build runs the upstream script**, not a reimplementation of it.
 
-## Finding the target
+## target: Finding the target
 
 - **The targets come from the local AMD device** (`amdgpu arch`); `rocminfo`
   is the fallback, and **only full lines count**.
@@ -33,14 +33,14 @@ needs. The rules below are the ones its tests hold up.
 - **A CPU build is exempt from the device check** — it is not going to use
   the card.
 
-## The toolchain
+## toolchain: The toolchain
 
 - **The toolchain is checked before anything is fetched**, so a missing
   compiler costs a message rather than a download.
 - **A ROCm that keeps clang under LLVM is accepted.**
 - **`hipconfig` is consulted before giving up** on the compiler's location.
 
-## Patching
+## Patching: Patching
 
 - **The patches are announced before the build** and **recorded next to the
   installed engine**: a patched tree is no longer upstream's tree, and the
@@ -49,7 +49,7 @@ needs. The rules below are the ones its tests hold up.
   neither is a patch file that has gone missing. Upstream fixing the problem
   is the good outcome, not a failure.
 
-## Installing
+## Installing: Installing
 
 - **The whole build tree is collected**, because the libraries have to travel
   with the binary.

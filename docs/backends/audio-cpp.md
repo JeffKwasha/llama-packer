@@ -16,7 +16,7 @@ conversion, music, separation — spanning 80+ families / 120+ variants
 **replaces `kokoro-podman`** (its native `kokoro_tts` family supersedes the
 containerized Kokoro-FastAPI backend).
 
-## Roles
+## Roles: Roles
 
 audio.cpp `task` values map onto llama-packer roles:
 
@@ -32,7 +32,7 @@ Shipped now: `t2s` + `s2t` (the default roles). Role labels are
 operator data, so another label is free; a new audio behaviour is a contract
 change, not a schema change.
 
-## Sidecar
+## Sidecar: Sidecar
 
 ```yaml
 tasks: [t2s]                   # or [s2t]
@@ -65,7 +65,7 @@ Default `task` per verified family: `kokoro_tts→tts`, `chatterbox→clon`
 `qwen3_asr→asr`, `parakeet_tdt→asr`, `nemotron_asr→asr`; unknown families
 fall back to the role default (`t2s→tts`, `s2t→asr`) with a warning.
 
-## profiles.yaml
+## profiles.yaml: profiles.yaml
 
 ```yaml
 audio_cpp:
@@ -83,7 +83,7 @@ the binary's compiled backends once (`--list-devices`) and warns when an
 emitted backend is missing from the probe (the ubuntu-x64 prebuilt reports
 `cpu,vulkan` only; `cuda`/`hip` need a matching build).
 
-## Emitted entry
+## entry: Emitted entry
 
 One `audiocpp_server` process per sidecar (1:1) — llama-packer's
 "one entry = one process with a fixed command line" invariant; switching
@@ -124,7 +124,7 @@ GGUFs must be **hard links**, not symlinks into extensionless blobs — the
 engine resolves the path and rejects extensionless targets with
 `unsupported tensor source format` (use `extras/hardlink-audio.py`).
 
-## Classification
+## Classification: Classification
 
 Two layers keep audio GGUFs off the chat path and whisper models out of
 audio.cpp:
@@ -137,14 +137,14 @@ audio.cpp:
    cannot claim them. whisper `.bin` models are not in its formats, so they
    stay on [`whisper-server`](whisper-server.md).
 
-## VRAM
+## VRAM: VRAM
 
 Fixed overhead: `model_mib = file size + buffer`, `compute_mib` a
 family-dependent constant (`_AUDIO_CPP_COMPUTE_MB`, default 1024 MB), so
 `vram_mb = model_mib + compute_mib`. The range spans ~200 MB (pocket_tts) to
 ~19 GB (7B F32). Sidecar `vram_mb:` pins the exact figure.
 
-## Matrix
+## Matrix: Matrix
 
 Declare audio as co-load sets ([`matrix:`](../../profiles.yaml.example)):
 
@@ -164,7 +164,7 @@ sets because switching between them forces a reload. A task
 with `device: cpu` (the audio-cpp default here) places its models on the host,
 so they cost RAM rather than VRAM.
 
-## Build / install
+## install: Build / install
 
 **llama-packer does not build audio.cpp** — but `extras/update.py audio`
 downloads the official prebuilt binary, so obtaining one is a command rather
@@ -230,7 +230,7 @@ TTS request and compare audio.cpp's device-init line with llama-server's
 A container transport (podman/docker) may be added later; it is not part of the
 current host-only support.
 
-## vs whisper.cpp
+## whisper.cpp: vs whisper.cpp
 
 audio.cpp and whisper.cpp overlap in **task** (`s2t`, OpenAI transcriptions,
 ggml, proxyable) but not in **models**: audio.cpp has no whisper family and
@@ -239,7 +239,7 @@ generation (TTS, zero-shot cloning, voice conversion, speech-to-speech)
 whisper fundamentally cannot provide. Keep `whisper-server` for whisper
 maturity; use `audio-cpp` for breadth or a unified TTS+ASR service.
 
-## History / sources
+## sources: History / sources
 
 The research brief this landed from is preserved in git history: upstream
 `app/server/README.md`, `docs/gguf.md`, `docs/build/linux.md`, and the working

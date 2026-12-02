@@ -1,6 +1,6 @@
-# llama-packer Specification
+# Specification: llama-packer Specification
 
-## Overview
+## Overview: Overview
 
 `llama-packer` generates `config.yaml` for [llama-swap](https://github.com/mostlygeek/llama-swap) from GGUF model metadata. It scans model directories, detects GPU hardware, measures per-model VRAM costs via `llama-fit-params`, budgets context windows, resolves companion files, applies sampling profiles, and writes ready-to-run server configurations.
 
@@ -21,9 +21,9 @@ guide documents discovery and sidecar conventions for AI agents. As a
 non-frontmatter `.md` (no leading `---`), `AGENTS.md` is skipped by model
 discovery.
 
-## Output Format
+## Format: Output Format
 
-### llama-swap YAML (`write_yaml()`)
+### write_yaml: llama-swap YAML (`write_yaml()`)
 
 Each model entry produces:
 | Key | Purpose |
@@ -44,7 +44,7 @@ Also emits:
 - **`healthCheckTimeout`** — auto-calculated or explicit (see below).
 - **`globalTTL`** — llama-swap's top-level idle-unload lifetime. The operator writes `ttl` in `profiles.yaml`; a top-level `ttl` is not a llama-swap key, so the packer emits `globalTTL`. A role, task, or sidecar `ttl:` overrides it; `0` disables idle unload (see [TTL](#ttl)).
 
-### Writer module
+### module: Writer module
 
 `llama_packer/writer.py` composes the generation pipeline in three steps:
 
@@ -61,7 +61,17 @@ the `Profiles` value object (`llama_packer/profiles.py`). See
 invariants, and testing seams. Also here: **`write_yaml()`** — YAML output
 with literal block scalars.
 
-## profiles.yaml
+### tags: Entry description memory tag
+
+An emitted entry may end its `description` with a memory tag: `[VRAM <n> RAM <m>]`,
+`[RAM <m>]` for host-only servings, and with `+ <s>` after VRAM and `SSD <d>`
+after RAM when reserved spill/SSD memory is part of the plan. The numbers are
+the decided totals — verbatim, never re-solved or capped — formatted with one
+decimal above 1 GiB and integer MiB below it. Re-tagging replaces the old tag
+rather than appending. An entry with no numbers and no over-budget note keeps
+its authored description untouched.
+
+## profiles.yaml: profiles.yaml
 
 The input config, resolved from `--profiles` (default `./profiles.yaml`, falling back to the bundled `llama_packer/profiles.yaml`). Top-level keys, all optional except `profiles:`:
 
@@ -117,7 +127,7 @@ missing `profiles:` section, a task without `endpoint:`, retired
 `0` or `1`. It performs no model discovery, measurement, or server start,
 so a profile can be checked before the model tree exists.
 
-## Hardware Detection
+## Detection: Hardware Detection
 
 VRAM is detected via a vendor-probe chain in `llama_packer/hardware.py`:
 
@@ -149,7 +159,7 @@ it exists as the hook for future chip-specific sizing rules.
 
 GPU vendor also determines the device-pinning env var: `ROCR_VISIBLE_DEVICES` (AMD) or `CUDA_VISIBLE_DEVICES` (NVIDIA).
 
-## llama.cpp Build Selection
+## Selection: llama.cpp Build Selection
 
 When `--llama-server` is not given, the binary resolves by the same chain as
 every other engine (see [Host binary resolution](#host-binary-resolution)):
@@ -163,11 +173,11 @@ every other engine (see [Host binary resolution](#host-binary-resolution)):
 `llama-server` and `llama-fit-params` are both taken from the resolved
 directory; no match aborts with the available versions listed.
 
-## Context Management
+## Management: Context Management
 
 The tool calculates `ctx_size` dynamically based on measured VRAM costs, not static estimates.
 
-### Measurement via `llama-fit-params`
+### llama-fit-params: Measurement via `llama-fit-params`
 
 VRAM follows a validated affine law (see `llama_packer/memory_probe.py` and
 §`parallel_power`):
@@ -232,6 +242,10 @@ reports the max residual against the law (FAIL above 0.5%) — the fast
 sanity check when a new architecture family appears. The underlying helpers
 (`llama_packer.memory_probe`) are importable by other tools.
 
+A measurement logs `measuring VRAM` at INFO before the subprocess starts. A
+`derived:` block that already answers the request is reused silently: no
+subprocess runs and no measurement is logged.
+
 A passing probe also files a per-arch serve correction (serve truth minus the
 fit-params estimate) in the machine-local `serve-corrections.yaml`, keyed
 `arch|cache_type|mtp`. **The `mtp` dimension is the baked-in-draft shape only**
@@ -241,7 +255,7 @@ carries the companion's own weights and KV — would double-count there and
 over-reserve every baked-in model of the same arch. Such a probe reports the
 measurement but files no row, and the arch stays uncorrected for that shape.
 
-### Companion (mmproj / MTP) VRAM accounting
+### accounting: Companion (mmproj / MTP) VRAM accounting
 
 Companion GGUFs cannot be measured by `llama-fit-params` — mmproj files fail to load as standalone models, and MTP draft heads abort on a missing `ctx_other`. Their VRAM is therefore folded into the main model's budget via a combined "effective static" pass (`llama_packer/vram.py:effective_static`):
 
@@ -254,7 +268,7 @@ Companion GGUFs cannot be measured by `llama-fit-params` — mmproj files fail t
 
 Companion GGUFs are never measured: `llama-fit-params` cannot load them (mmproj fails as a standalone model; MTP draft heads abort on a missing `ctx_other`), so the file-size estimate is used directly (cached per companion). This fixes companion VRAM being under-budgeted by raw file size alone (a Gemma4-31B + MTP + mmproj combination was measured to need ~1.8 GiB more than the sum of companion file sizes).
 
-### Image token budget (vision sidecars)
+### sidecars: Image token budget (vision sidecars)
 
 Dynamic-resolution vision models (Qwen-VL family) convert each image to a resolution-dependent number of LLM tokens: 1 token ≈ 28×28 px for Qwen2.5-VL (14×14 patches, 2×2 merge) and ≈ 32×32 px for Qwen3-VL (16×16 patches). A sidecar can declare `image_min_tokens` / `image_max_tokens` (positive ints) on a vision model; both are pass-through to `llama-server --image-min-tokens/--image-max-tokens`, emitted only on variants that serve the `--mmproj` (text variants drop them silently). There are no packer-side defaults — unset keys mean llama-server reads the model's own metadata (which for e.g. Qwen2.5-VL tops out at 16384 tokens/image).
 
@@ -266,7 +280,7 @@ Semantics:
 
 VRAM accounting: image tokens are ordinary tokens inside the slot's context — they consume KV already budgeted by the context solve, not memory beyond it. The budget therefore guarantees **fit**, not extra headroom: the solved per-slot context is never allowed to drop below `image_max_tokens` when the VRAM affords it (`solve_context` raises the rounded-down context to that floor; the role solve warns when a model's floor exceeds its budget). When even the affordable context cannot hold the floor, a warning is logged and oversized images fail at request time instead of the server failing at load time. Declared bounds are advertised to clients as `metadata.image_min_tokens` / `metadata.image_max_tokens` on vision variants.
 
-### Context calculation formula
+### formula: Context calculation formula
 
 The solve returns the **per-slot** context `X`; the emitted llama-server flag
 is `--kv-unified-per-slot X` (shared pool `parallel * X`) and
@@ -296,7 +310,7 @@ measurement residual errs toward reserving more.
 
 **Note:** parallel slots cost the fixed `p*D` term plus their share of the pool (`c * p * X`) — both scale with the slot count, so the solve charges them exactly.
 
-### Vision is a rung, not a second entry
+### entry: Vision is a rung, not a second entry
 
 For a chat model with an mmproj companion, whether the projector is attached is
 decided per category, by `solve_rung` walking the category's `sacrifice:` order:
@@ -322,7 +336,7 @@ gemma4-31b-hauhaucs-balanced.ti        155648  vision kept   (fallback: capabili
 gemma4-31b-hauhaucs-balanced.coding.t  180224  vision shed   (coding: context first)
 ```
 
-### Entry ids name the task, not the solve
+### solve: Entry ids name the task, not the solve
 
 An id is `<template_id>.<category>.<flags>` and is **stable across repacks**:
 
@@ -340,7 +354,7 @@ Why not put the context in the id? Because opencode/hermes resolve and cache mod
 
 Anything that *references* an entry must resolve through `entry_ids_by_stem` (stem → emitted ids) rather than `Model.template_id`. A reference pointing at an unemitted id makes llama-swap reject the whole config. Validate with `llama-swap -config <file> -validate`.
 
-### VRAM gating and reservation notes
+### notes: VRAM gating and reservation notes
 
 When an explicit reservation (`--spare`, `--baseline`, or their `profiles.yaml` counterparts) shrinks the budget, the planner degrades visibly instead of emitting entries that OOM at load time:
 
@@ -362,7 +376,7 @@ many seconds of inactivity; `0` disables idle unload. A role `ttl:` overrides
 the top-level value, and a task or sidecar `ttl:` overrides the role. There is
 no idle-unload CLI flag.
 
-### Tasks (`tasks:`)
+### tasks: Tasks (`tasks:`)
 
 The top-level `min_context`, when set, is the default floor for tasks that do not declare one; it cannot say "coding wants 128k, Q&A is fine with 32k". A **task** is a catalog id that names one kind of work, the endpoint it is served at, and the demand that work needs. A task that omits `min_context` uses the design-derived cascade: the model's explicit `min_context`, a pinned `--max-context`, `tools_min_ctx` for tool callers, then half the design context. An explicitly set top-level `min_context` overrides the last two. `min_context > max_context` is an error that stops the run before a config is written. The catalogue is **declared** in `profiles.yaml tasks:` — the code hardcodes only the contract a declaration is checked against: the endpoint ids. A task whose endpoint is not in that set is warned about and dropped:
 
@@ -391,13 +405,13 @@ That tie rule is the whole of "coding drops vision to maximise context, and only
 
 `parallel_power:` (B) may also be set **per task**, overriding `matrix.parallel_power` for that task's solve only. That is how one model serves two shapes from one GGUF: `coding` keeps its context (low B) while `describe` buys slots (high B). The value is validated like the matrix knob — finite and non-negative, warned about and ignored otherwise — and an absent value falls through to the matrix knob. The null/fallback category is not a task and keeps exponent 0. Like `auto_parallel`, the override only acts on a chat model without a `parallel:` pin on a slot-based backend.
 
-## VRAM Allocation
+## Allocation: VRAM Allocation
 
 One allocation algebra, two routers. The algebra lives in
 [docs/allocation.md](allocation.md); this section states the parts that
 appear in the emitted config.
 
-### Pools
+### Pools: Pools
 
 ```
 available(pool) = physical(pool) − (measured reserve + spare)
@@ -415,7 +429,7 @@ available(pool) = physical(pool) − (measured reserve + spare)
   per discrete GPU, or one shared field for unified memory, plus fake limits
   such as a role pool of 1.
 
-### Floor and sets
+### sets: Floor and sets
 
 A serving's floor is the memory it needs at its task's `min_context` and
 `min_parallel`, through the measured memory law. A role's floor is the
@@ -433,7 +447,7 @@ floor(+set)        = floor(set)
 If a component of `floor(set)` exceeds `available`, the set is dropped and
 logged as an error.
 
-### The auction
+### auction: The auction
 
 ```
 auction(set) = available − floor(set)          # one device pool
@@ -475,7 +489,7 @@ A role runs one serving at a time. In capacity mode every role is a pool of
 value 1 and every entry charges 1; in matrix mode a role label expands to one
 entry.
 
-### Capacity routing
+### routing: Capacity routing
 
 llama-swap's capacity engine is the default: it runs when `matrix.sets:` is
 absent or empty. The packer emits:
@@ -520,7 +534,7 @@ Profile `pools:` keys (optional; per pool id):
 The emitted `default` pool is `--vram` or `hardware.vram` minus the measured
 reserve and the spare.
 
-### Device (`device:`)
+### device: Device (`device:`)
 
 One vocabulary, one parser (`utils.parse_device`): `auto` (the default,
 llama-packer decides), `cpu`, or a non-negative GPU index (`1`, `"1"`).
@@ -542,7 +556,7 @@ Conflicting task devices warn and leave placement unset.
 never VRAM. An index pins the GPU (`ROCR_VISIBLE_DEVICES` /
 `CUDA_VISIBLE_DEVICES`).
 
-### Host pool (`device: cpu`)
+### cpu: Host pool (`device: cpu`)
 
 A `device: cpu` sidecar places the serving entirely in host RAM: it charges
 the `ram` pool, never VRAM. Its price is a host-RAM budget with the same
@@ -572,7 +586,7 @@ exactly as if each sidecar carried `device: cpu`.
 byte facts (`ram_mib`/`vram_mib`, `kv_per_token`) so clients can filter
 without parsing ids.
 
-### Roles (`roles:`)
+### roles: Roles (`roles:`)
 
 A role is ownership and allocation. Models are assigned by the tree it owns
 (or a sidecar `role:`); models in the same role evict each other on request.
@@ -613,7 +627,7 @@ The router follows from the input, not from a key:
 - `matrix.sets:` present → matrix. Each set is its own budget.
 - absent or empty → capacity.
 
-### Remainder
+### Remainder: Remainder
 
 ```
 reserve   = 1024 + max(1024, baseline_mb)
@@ -624,7 +638,7 @@ Each role is solved inside its allocation from the auction. A model that
 cannot meet its task floor emits nothing for that task; the fallback
 model_id remains. A role that loses every model emits nothing and warns once.
 
-### Knobs (matrix section keys)
+### keys: Knobs (matrix section keys)
 
 | key | default | meaning |
 | --- | --- | --- |
@@ -634,7 +648,7 @@ model_id remains. A role that loses every model emits nothing and warns once.
 
 `tools_min_ctx` (default 128k) is the context below which a chat entry loses the `tools` capability. The co-load squeeze knobs (`min_chat_ctx`, `coload_min_ctx`, `ctx_gain_min`, `estimate_headroom`) are retired.
 
-### TTL
+### TTL: TTL
 
 Per-entry `ttl` resolves sidecar > task > role > top-level `ttl`. The
 top-level default is 3600. `0` disables idle unload; otherwise the most
@@ -642,7 +656,7 @@ specific declared value wins. The emitted top-level key is `globalTTL`,
 llama-swap's name; the operator writes `ttl` in `profiles.yaml`. TTL and
 capacity are independent: TTL yields time, capacity bounds memory.
 
-### What `parallel_power` actually controls
+### controls: What `parallel_power` actually controls
 
 The score is `(ctx/floor)^0.5 × slots^B`. The context exponent is fixed; `B`
 is the single knob, and it decides **when to trade context for concurrency.**
@@ -691,7 +705,7 @@ Two consequences worth knowing before turning it:
 
 Invalid values warn and fall back to the default; the solve never fails on a bad knob.
 
-### tools demotion
+### demotion: tools demotion
 
 A chat entry declaring `capabilities: [tools]` that its own solve serves
 below `tools_min_ctx` gets the capability demoted: `capabilities.tools:
@@ -702,7 +716,7 @@ window too small to serve them. `capabilities.context` reports the VRAM-served
 per-slot window, the same number as `metadata.ctx_size`; the trained maximum
 stays in `metadata.context_max` when the entry serves below it.
 
-## Context Tiers
+## Tiers: Context Tiers
 
 Smallest to largest, for any served entry:
 
@@ -725,18 +739,18 @@ already separate.
 `--min-context` overrides the floor fleet-wide when set explicitly, never an
 explicit sidecar `min_context:`.
 
-## MTP Speculative Decoding
+## Decoding: MTP Speculative Decoding
 
 Multi-Token Prediction (MTP) is supported for models where draft heads are baked into the GGUF or provided as a companion file.
 
-### Detection Logic
+### Logic: Detection Logic
 
 MTP is enabled when:
 1. The filename contains `mtp` (case-insensitive), **or**
 2. The sidecar `.md` file has `mtp: true` in YAML frontmatter, **or**
 3. The `speculative` frontmatter field points to a companion file with `mtp` in its stem.
 
-### Implementation Flags
+### Flags: Implementation Flags
 
 When MTP is detected, these flags are appended to the `llama-server` command:
 - `--spec-type draft-mtp` — Enables the MTP draft-head speculative decoding (configurable via `mtp_spec_type`).
@@ -744,7 +758,7 @@ When MTP is detected, these flags are appended to the `llama-server` command:
 - `--draft-p-min 0.75` — Minimum draft-token acceptance probability (configurable via `mtp_draft_p_min`).
 - `--spec-draft-model <path>` — (companion MTP only) Path to the draft model file.
 
-### Per-Model Configuration
+### Configuration: Per-Model Configuration
 
 MTP behavior can be overridden per model via the `.md` sidecar frontmatter:
 
@@ -760,12 +774,12 @@ mtp_draft_p_min: 0.8          # default: 0.75
 
 If absent, the module-level defaults apply (see `llama_packer/consts.py`).
 
-### Baked-in vs Companion MTP
+### MTP: Baked-in vs Companion MTP
 
 - **Baked-in:** Draft heads are part of the main GGUF. Set `mtp: true` in frontmatter. No separate file needed.
 - **Companion:** A separate GGUF file containing draft heads. Set `speculative: <filename>` in frontmatter. The file is resolved by fuzzy match in the model directory.
 
-### Single-sequence draft engines
+### engines: Single-sequence draft engines
 
 `draft-dflash` and `draft-dspark` (the DFlash/DSpark family, selected with
 `mtp_spec_type:`) draft for **one sequence at a time**. On build 11988 (commit
@@ -787,7 +801,7 @@ over the draft under load: on MiniCPM-V 4.7 1B, four concurrent 192-token
 requests measured 505 tok/s aggregate at four slots (no draft) versus 253 tok/s
 at one slot with DSpark.
 
-### Speculative decoding under vLLM
+### vLLM: Speculative decoding under vLLM
 
 vLLM models get `--speculative-config '<json>'` (see
 [vLLM speculative decoding docs](https://docs.vllm.ai/en/latest/features/speculative_decoding/)).
@@ -810,12 +824,12 @@ Caveats: baked-in MTP weights are not added to the VRAM budget (same as the
 llama-server path); `mtp_spec_type` is llama.cpp-only and ignored by vLLM;
 metadata `mtp_enabled` / `mtp_draft_max` reflect the resolved config either way.
 
-## Reasoning
+## Reasoning: Reasoning
 
 Reasoning/thinking support is two layers: a **server-side default** that
 llama-packer emits, and a **per-request** control that clients drive.
 
-### Server-side defaults (emitted by llama-packer)
+### llama-packer: Server-side defaults (emitted by llama-packer)
 
 Two sidecar/override settings control how llama-server surfaces reasoning
 (model's own chat template must emit thinking blocks; use the fixed Qwen
@@ -845,7 +859,7 @@ vLLM models use a different key for the same job: `reasoning_parser` →
 different server, different flag — and llama.cpp's `--reasoning-format` is
 stripped from vLLM commands (see [vLLM Backend](#vllm-backend)).
 
-### Per-request control (client side)
+### side: Per-request control (client side)
 
 Reasoning **effort** (`enable_thinking`, `reasoning_effort`,
 `preserve_thinking`) is a *template kwarg*, sent per-request — llama-packer
@@ -889,7 +903,7 @@ recommends `--jinja --chat-template-file chat_template.jinja --reasoning-format
 deepseek` for Qwen 3.5/3.6/3.8 — exactly the combo the `chat_template` +
 `reasoning-format` settings produce.
 
-## Sampling Modes
+## Modes: Sampling Modes
 
 By default sampling parameters come **only** from `profiles.yaml` (`defaults:` + `profiles:`),
 merged into `setParamsByID` keys. A model can instead declare its own full sampling profiles
@@ -946,7 +960,7 @@ modes:
 - Models without `modes:` are unaffected and keep the global-profile `setParamsByID` behavior
   (also nested under `filters:`).
 
-## vLLM Backend
+## vLLM: vLLM Backend
 
 A model can be served with vLLM instead of llama-server when its sidecar
 declares `engines: [vllm]` (or an override rule sets it); the registry picks
@@ -975,7 +989,7 @@ overrides:
     hf_repo: Qwen/Qwen3-30B-A3B-Instruct
 ```
 
-### Model resolution
+### Model: Model resolution
 
 - `hf_repo` frontmatter wins when declared; otherwise parsed from `hf_url`
   (`https://huggingface.co/{owner}/{repo}`). If neither exists, the local model file path
@@ -984,7 +998,7 @@ overrides:
 - A model with only `hf_repo`/`hf_url` (no local file) is valid: `gguf_path` is optional for
   vLLM backends.
 
-### Model recipe keys (opt-in, verbatim)
+### verbatim: Model recipe keys (opt-in, verbatim)
 
 Every key is a serving choice: settable per-sidecar or by override rule, emitted only when
 declared (absent = vLLM auto-detects from the checkpoint — do not set a default). Precedence
@@ -1018,7 +1032,7 @@ emitted as `--reasoning-format`): different server, different flag, different va
 llama.cpp `--reasoning-format`/`--reasoning-budget` are stripped from vLLM commands; the
 `--reasoning-parser` string is unaffected.
 
-### Memory estimation
+### Memory: Memory estimation
 
 vLLM has no `llama-fit-params` analog, so VRAM params are sourced differently but flow
 through the same `FitParams` pipeline (`model_mib`, `kv_per_token_mib`,
@@ -1039,7 +1053,7 @@ architectural max) and vLLM's own startup profiling bounds the actual allocation
 `--gpu-memory-utilization` is derived from the same reserve/spare budget llama.cpp uses
 (`available / vram`), unless `vllm.gpu_mem_util` is set explicitly in `profiles.yaml`.
 
-### Image / binary precedence
+### Image: Image / binary precedence
 
 The container image (`vllm-podman`/`vllm-docker`) is resolved, highest to lowest:
 
@@ -1063,7 +1077,7 @@ chain every host backend shares.
 `podman_args`), `container_port`, `container_vendor` and `hf_cache` for the
 container pairs.
 
-### Container (vllm-podman / vllm-docker)
+### vllm-docker: Container (vllm-podman / vllm-docker)
 
 llama-swap has no native container abstraction: a containerized backend is a normal entry
 whose `cmd:` is `<runtime> run --name ${MODEL_ID} … <image> <vllm serve flags>` — server
@@ -1112,7 +1126,7 @@ The `healthCheckTimeout` budget assumes vLLM loads at 100 MB/s
 (`healthCheckTimeout >= largest_vllm_model_mb / 100`; 300 s floor for repo-only models) —
 a ~60 GB NVFP4 model gets ≥ 600 s.
 
-### Limitations
+### Limitations: Limitations
 
 - Accurate sizing requires `vllm-memory-estimator` (or a local `.safetensors` file); otherwise
   context falls back to the declared `context_length`.
@@ -1126,7 +1140,7 @@ a ~60 GB NVFP4 model gets ≥ 600 s.
 - vLLM recipe flags (`mamba:`, MoE/quant/parsers) are experimental and version-specific;
   validate against the served image before relying on them.
 
-## Image Backend (sd-server)
+## sd-server: Image Backend (sd-server)
 
 A model with `role: image` (selected by a role owning `img/` or a sidecar `role: image`) is served with
 `sd-server` from [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (`engines: [sd-server]`).
@@ -1155,31 +1169,31 @@ Emission (see `docs/plans/comfyui-sd.md`):
 # capabilities: {in: [text, image], out: [image]}   # txt2img + img2img editing both advertised
 ```
 
-### Image model resolution
+### resolution: Image model resolution
 
 - `model:` (diffusion weights) resolved like all models: `model: file.gguf` relative to sidecar, then HF hub snapshot (`hf_repo` + `model:`).
 - A model with only diffusion GGUF is valid (some architectures bake the VAE).
 
-### Memory estimation
+### estimation: Memory estimation
 
 `sd-server` has no `llama-fit-params` analog, so VRAM is fixed overhead: `model_mib = file-size(diffusion)`, zero KV terms, `compute_mib = 512`. `ctx_size` tracks `design_context` (sidecar `context_length` or default) but does not affect VRAM. A 40 GB diffusion model will not fit beside the other servings, and the solve says so rather than the config pretending otherwise: if no rung fits, no entry is emitted.
 
-### Binary precedence
+### Binary: Binary precedence
 
 `sd-server` is resolved: `--sd-server` CLI flag > `sd.bin` in `profiles.yaml` > `$SD_BIN_DIR` (file or directory containing `sd-server`) > the run directory > `sd-server` on `PATH`. Absent binary disables format-based inference; a declared `engines: [sd-server]` that is disabled is an error that skips the model. Docker variant is future work (tracked in `docs/plans/comfyui-sd.md`).
 
-### Capabilities
+### Capabilities: Capabilities
 
 `role: image` emits `capabilities: {in: [text, image], out: [image], context: design_context}` — image outputs, text+image inputs (so llama-swap shows both `Image Gen` and `Img→Img` badges) — or `out: [video]` when `capabilities` contains `video` or `architecture` is `wan`, `hunyuan-video`, `h3`, `mochi` etc (video diffusion). `image/audio/speech/video` capabilities are ignored for `image` roles except `video` for output selection (chat-only otherwise). `proxy` / `checkEndpoint` are always emitted for `sd-server` entries.
 
-### Limitations
+### Limitations: Limitations
 
 - Single `sd-server` per diffusion model; no multi-UNet or distributed setup.
 - VRAM sizing is fixed and deliberately conservative — large flux/sdxl models should be sized via `spare` / `baseline` or explicit `hardware.vram` tuning, not shared co-residency.
 - `cli_args` pass-through works, but backend-specific flags (`--diffusion-fa`, `--offload-to-cpu`, `--lora-model-dir`) are operator-provided via sidecar `cli_args:` until first-class `sd_*` keys are added.
 - ComfyUI (`comfyui-boot`) remains future work via the same `image` role — see `docs/plans/comfyui-sd.md` for `compat.ignoreWebsockets` / `upstream.ignorePaths` shape.
 
-## Audio Backend (whisper-server)
+## whisper-server: Audio Backend (whisper-server)
 
 A model with `role: s2t` (the default `s2t` role owns `s2t/`; `backends:` enables whisper-server) is served with **whisper-server** from
 [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`engines: [whisper-server]`) —
@@ -1209,7 +1223,7 @@ whisper-large-v3:
   capabilities: {in: [audio], out: [text]}
 ```
 
-### s2t model resolution
+### s2t: s2t model resolution
 
 - GGML `.bin` has no header fingerprint, so the directory is authoritative:
   `.bin` files resolve only inside an `s2t`-mapped directory, by same-stem
@@ -1220,7 +1234,7 @@ whisper-large-v3:
 - A `.bin` beside a sidecar in any non-s2t role resolves but fails backend
   inference ("no available backend supports format '.bin'") and the model is skipped.
 
-### Binary precedence
+### precedence: Binary precedence
 
 `--whisper-server` CLI flag > `whisper.bin` in `profiles.yaml` `whisper:` section >
 `$WHISPER_BIN_DIR` (file or directory containing `whisper-server`) >
@@ -1228,7 +1242,7 @@ the run directory > `whisper-server` on `PATH`. Absent binary disables format-ba
 a declared `engines: [whisper-server]` that is disabled is an error that
 skips the model. Docker variant is future work.
 
-### Capabilities and VRAM
+### VRAM: Capabilities and VRAM
 
 `role: s2t` emits `capabilities: {in: [audio], out: [text]}` (Transcription
 badge); declared `image/audio/speech` capabilities are chat-only and ignored
@@ -1243,7 +1257,7 @@ serving at its task's context. The emitted
 `--parallel` maps the sidecar/profile slot count to concurrent transcription
 workers.
 
-## Audio Backend (audio-cpp)
+## audio-cpp: Audio Backend (audio-cpp)
 
 A model with `role: t2s` (text-to-speech) or `role: s2t` (ASR) is served
 through the native **audio.cpp** engine (`audiocpp_server`). The full contract
@@ -1261,7 +1275,7 @@ backends: [llama-server, audio-cpp]
 GGML whisper `.bin` models remain on `whisper-server` (see the section above) —
 audio.cpp has no whisper family and cannot load them.
 
-## Override Rules
+## Rules: Override Rules
 
 Sidecars carry model-intrinsic data. Cross-cutting serving choices —
 **backend**, **HF repo**, **chat template**, **LoRA adapters**, and extra
@@ -1324,7 +1338,7 @@ So a later rule that changes `backend` does not clobber a `chat_template` set
 by an earlier rule — and a rule setting `loras:` appends to (rather than
 replacing) the sidecar's list.
 
-### Layer merge rule
+### rule: Layer merge rule
 
 Layers bottom-to-top: directory/global `defaults:` → profiles → sidecar
 frontmatter → override rules (global, then directory-scoped outermost →
@@ -1361,7 +1375,7 @@ rules outermost → innermost — so a closer scope beats a broader one beats
 global for the same key (the flat rule list accumulated by
 `scope.ScopeStack` during discovery's walk).
 
-### Directory-scoped models.yaml
+### models.yaml: Directory-scoped models.yaml
 
 Any subdirectory of a models root may carry a `models.yaml`. It makes the
 directory itself the filter — useful when HF naming makes regexes brittle
@@ -1467,7 +1481,7 @@ Endpoint ids are a closed set (`llama_packer/endpoints.py`): a task maps to
 exactly one, an engine declares the ones it serves, and compatibility is that
 intersection. An id outside the set is not an endpoint.
 
-## Backend Selection
+## Backend: Backend Selection
 
 profiles.yaml's ordered `backends:` list both **enables** and **prioritizes**
 backends; when absent, every registered backend is usable in registration
@@ -1501,7 +1515,7 @@ is not a sidecar key and warns as alien, and only a model with no sidecar
 order: `llama-server`, `vllm`, `vllm-podman`, `vllm-docker`, `sd-server`,
 `whisper-server`, `audio-cpp`.
 
-## Global backend args
+## args: Global backend args
 
 Each llama.cpp-family backend section in profiles.yaml accepts a free-form
 `args:` string of flags appended to **every** command that backend renders —
@@ -1558,7 +1572,7 @@ key still serves at the builtin, so `measurement_args()` substitutes it and
 Note that the map keys on exact flag spelling: `-fa` and `--flash-attn` are
 distinct keys — use the spelling you want in the final command.
 
-## Cache precision (`cache_type`)
+## cache_type: Cache precision (`cache_type`)
 
 A single `cache_type:` line in a sidecar selects the KV-cache precision and is
 used for **both** the emitted `--cache-type-k`/`--cache-type-v` flags and the
@@ -1591,7 +1605,7 @@ support it is the operator's call). The k-quants (`q4_*`, `q5_*`, `q6_*`,
 `iq4_nl`) have no vLLM equivalent: warned and the flag omitted, while VRAM
 sizing still uses the declared precision (conservative).
 
-### Cache memory math
+### math: Cache memory math
 
 The KV cache is linear in tokens and in cache precision:
 
@@ -1614,7 +1628,7 @@ kv_per_token_mib [MiB/token] = kv_bytes_per_token / 2²⁰
   KV footprint (`1.0625/2`), doubling the affordable context for the same
   VRAM — verified empirically (×0.529–0.531 across families).
 
-## Model Discovery and Stub Sidecars
+## Sidecars: Model Discovery and Stub Sidecars
 
 Every `--models-dir` directory is scanned independently via a depth-first
 walk (`discover.discover` → `scope.ScopeStack`; role mapping from each
@@ -1748,7 +1762,14 @@ human-named snapshot entry that points at the blob; if none resolves, discovery
 creates its own symlink named after the repo in the category directory and puts
 the stub next to it.
 
-## Host binary resolution
+**File identity.** One `Model` exists per weight file: `Model.from_file` is the
+memoised identity factory, choosing `GGUFModel`/`SafetensorsModel` by extension
+(else the base class), `Model.register_file_class` swaps that choice for a
+format, and `Model[...]` looks up registered instances by exact stem or glob.
+A sidecar-bound instance shadows the canonical file-only instance, so the same
+weights never appear twice.
+
+## resolution: Host binary resolution
 
 Every backend whose engine is a single host binary resolves it by one chain,
 highest first:
@@ -1777,7 +1798,7 @@ by a lower-precedence hit: a stale `bin:` should leave the backend
 disabled so `is_available` reports False and the operator gets a message
 naming the real problem, rather than silently running a different binary.
 
-## Path macros and HF_HOME
+## HF_HOME: Path macros and HF_HOME
 
 Generated commands are emitted with absolute paths, then rewritten to
 `${LLAMA_DIR}` / `${MODELS_DIR}` / `${MODELS_DIR_2}`… macros via
@@ -1788,7 +1809,7 @@ their own `${HF_HOME}` macro so a chat template (or LoRA) living in the HF cache
 never widens `${MODELS_DIR}` up to a non-models directory.
 
 
-## Health-Check Timeout
+## Timeout: Health-Check Timeout
 
 Auto-calculated when not explicitly set via `--health-check-timeout`:
 
@@ -1800,7 +1821,7 @@ Drive speed is detected per-model via `lsblk` (NVMe → 1500 MB/s, SATA SSD → 
 
 Override via `--health-check-timeout`, `--drive-speed`, or the `GEN_CONFIG_DRIVE_SPEED` environment variable.
 
-## Path Macros (`macros:` block and `config.env`)
+## config.env: Path Macros (`macros:` block and `config.env`)
 
 All emitted paths (binary, GGUF files, mmproj, MTP companions, chat templates,
 LoRAs) are grouped by filesystem mount via `utils.compute_env_prefixes`. The
@@ -1820,11 +1841,11 @@ The same `NAME=value` pairs are also written to a sibling `config.env` for
 systemd `EnvironmentFile=` / docker `--env-file` consumption; skip it with
 `--no-env`.
 
-## Model Metadata
+## Metadata: Model Metadata
 
 Sidecar `.md` files declare model config. The generator is **pass-through-by-default**: any frontmatter key not consumed by the builder is exposed to clients automatically.
 
-### Metadata channel
+### channel: Metadata channel
 
 Model identity and agent-selection metadata is carried entirely by the llama-swap config — no
 `--override-kv` flags in `cmd`. Fields with native llama-swap support use native keys; everything
@@ -1837,7 +1858,7 @@ else flows into the per-model `metadata` dict (→ `meta.llamaswap` in `/v1/mode
 - **Native `capabilities`** — `in`/`out` modalities, `tools`, `reranker`, `context` (derived, see below).
 - **Native `name` / `description`** — display fields in `/v1/models`.
 
-### Builder-consumed keys (NOT passed through)
+### through: Builder-consumed keys (NOT passed through)
 
 `name`, `context_length`, `description`, `cli_args`, `model`, `backend`, `hf_repo`,
 `chat_template`, `chat_template_kwargs`, `loras`,
@@ -1847,7 +1868,7 @@ else flows into the per-model `metadata` dict (→ `meta.llamaswap` in `/v1/mode
 `reasoning-format`, `reasoning-preserve`, `cache_type`, `parallel`,
 `image_min_tokens`, `image_max_tokens`.
 
-### Per-model config options
+### options: Per-model config options
 
 | Frontmatter Key | Type | Effect |
 |-----------------|------|--------|
@@ -1865,7 +1886,7 @@ else flows into the per-model `metadata` dict (→ `meta.llamaswap` in `/v1/mode
 | `image_min_tokens` / `image_max_tokens` | int | Vision (mmproj) only: floor/cap on image tokens per image → `--image-min-tokens`/`--image-max-tokens`. Dynamic-resolution archs only (Qwen-VL family; Gemma/SigLIP is fixed ~256 and warned+skipped). The cap also floors the solved context (`parallel × max` must fit); see [Image token budget](#image-token-budget-vision-sidecars) |
 | `ignore` | bool | Skip this model entirely |
 
-### Agent-selection fields (optional, recommended)
+### recommended: Agent-selection fields (optional, recommended)
 
 | Field | Type | Meaning |
 |-------|------|---------|
@@ -1884,7 +1905,7 @@ else flows into the per-model `metadata` dict (→ `meta.llamaswap` in `/v1/mode
 | `tool_call_parser` | str | vLLM `--enable-auto-tool-choice --tool-call-parser <v>` (chat role); pair with `capabilities: [tools]` |
 | `reasoning_parser` | str | vLLM `--reasoning-parser <v>` (chat role). Distinct from llama.cpp's `reasoning-format` |
 
-### Derived fields (computed, not authored)
+### authored: Derived fields (computed, not authored)
 
 - **`capabilities`** (native block): directional modalities, matching llama-swap's badge derivation — `in` = `["text"]` + `"image"` if `image` + `"video"` if `video` + `"audio"` if `audio`; `out` = `["text"]` + `"audio"` if `speech` + `"video"` if `video` + omni/video-arch (architecture `omni`/`video`/`wan`/`h3` etc). Output stays text unless `speech`/`video` output is declared, so a vision model never advertises text→image (`Image Gen`) unless `role:image`. `tools`/`reranker` boolean flags; `context` = the served per-slot window (`ctx_size`, the same number clients size compaction and output room against). The trained maximum stays in `metadata.context_max` when the entry serves below it. `architecture` guides image vs video output for `role:image` (`out:[video]` when `video` in capabilities or `architecture` contains `video`/`wan`/`hunyuan-video`/`h3`).
 - **Model-kind guard**: every candidate in a served role is classified header-only (`general.architecture` + `<arch>.context_length` for GGUF; tensor-name blocks for safetensors; cached HF card `pipeline_tag` as offline fallback). Weights classified as diffusion/image-generation are excluded with an error log instead of being served.
@@ -1892,11 +1913,11 @@ else flows into the per-model `metadata` dict (→ `meta.llamaswap` in `/v1/mode
 - **`ctx_size`**: The VRAM-served per-slot context limit (`-c` / `--max-model-len`), exposed via `metadata.ctx_size`. `capabilities.context` repeats it because that is what `/v1/models` consumers read; `metadata.context_max` keeps the trained maximum when the deployment serves below it.
 - **`max_output_tokens`**: The client-facing generation ceiling for chat entries. Defaults to the served window (`ctx_size`, the true llama-server limit); a sidecar may set a lower positive integer for a model whose long replies degrade, and the emitted value is clamped to the window.
 
-### GGUF architectural context
+### context: GGUF architectural context
 
 The GGUF header's `<architecture>.context_length` is read directly from the file and takes precedence over the sidecar `context_length` when capping context size. This ensures the architectural limit is never exceeded.
 
-### Example
+### Example: Example
 
 ```yaml
 ---
@@ -1920,7 +1941,7 @@ weaknesses:
 ---
 ```
 
-## Measured-Block Persistence
+## Persistence: Measured-Block Persistence
 
 Machine-written values are stored in the sidecar `.md` file under a single
 `derived` nested block — and `--dry-run` writes none of them — the only dynamically generated branch
@@ -1994,7 +2015,7 @@ This block is:
 - Updated when new values are computed.
 - Preserved alongside all other frontmatter keys.
 
-## Log Levels
+## Levels: Log Levels
 
 The pack's output is `config.yaml`; the log on stderr says what happened on
 the way there. The default level is **WARNING** — a run that goes well says
@@ -2007,7 +2028,7 @@ warning.
 `--dry-run` lifts the floor to INFO whatever the verbosity, because its
 report — every write it withheld — *is* the output of the run.
 
-## Constants
+## Constants: Constants
 
 | Constant | Default | Meaning |
 |----------|---------|---------|
@@ -2029,7 +2050,7 @@ In `llama_packer/utils.py`; the companion/MTP and cache-precision constants are 
 | `_MTP_SPEC_TYPE` | `utils.py` | Default MTP speculative type (`"draft-mtp"`) |
 | `_MTP_DRAFT_N_MAX` | `utils.py` | Default max draft tokens for MTP (2) |
 
-## Future Work — Log-Derived Real Throughput (Phase 6)
+## 6: Future Work — Log-Derived Real Throughput (Phase 6)
 
 `throughput_factor` is a heuristic. A planned offline enrichment derives **measured** throughput from llama-server logs and overrides the heuristic when available.
 

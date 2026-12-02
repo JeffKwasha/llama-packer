@@ -11,8 +11,7 @@ import yaml
 from llama_packer.profiles import check_profiles, validate_profiles_keys
 
 
-def test_unknown_profiles_key_warns_with_a_hint(caplog):
-    # Validates: FLOW_UNKNOWN_PROFILES_KEY_HINT — docs/profiles-authoring.md
+def test_unknown_profiles_key_warns_with_a_hint(caplog):  # §PROFILES_AUTHORING_PROFILES_YAML
     # nothing reads warns (with a near-miss hint) instead of doing nothing.
     log = logging.getLogger("t")
     with caplog.at_level(logging.WARNING):
@@ -24,8 +23,7 @@ def test_unknown_profiles_key_warns_with_a_hint(caplog):
                for m in msgs)
 
 
-def test_check_profiles_names_every_nested_error():
-    # Validates: FLOW_PROFILES_VALIDATION_NAMES_ERRORS — docs/profiles-authoring.md
+def test_check_profiles_names_every_nested_error():  # §PROFILES_AUTHORING_PROFILES_YAML
     problems = check_profiles({
         "profiles": {"default": {"temperatur": 0.5}},
         "tasks": {"chat": {"role": "chat"}},
@@ -45,8 +43,7 @@ def test_check_profiles_names_every_nested_error():
     assert "dirs: retired" in text
 
 
-def test_check_profiles_accepts_llama_server_bin():
-    # Validates: docs/install.md, 'No per-engine configuration is needed':
+def test_check_profiles_accepts_llama_server_bin():  # §LLAMA_SERVER_BACKEND_PROFILES_YAML
     # llama_server.bin is the first tier for the llama.cpp binary.
     problems = check_profiles({
         "profiles": {"default": {}},
@@ -55,8 +52,7 @@ def test_check_profiles_accepts_llama_server_bin():
     assert "bin" not in "\n".join(problems), problems
 
 
-def test_check_profiles_validates_sets_and_retired_routing():
-    # Validates: FLOW_MATRIX_SETS_SELECT_ROUTER — docs/profiles-authoring.md
+def test_check_profiles_validates_sets_and_retired_routing():  # §PROFILES_AUTHORING_PROFILES_YAML
     problems = check_profiles({
         "profiles": {"default": {}},
         "routing": {"use": "turbo"},
@@ -67,8 +63,7 @@ def test_check_profiles_validates_sets_and_retired_routing():
     assert "matrix.sets.rag: must be an expression string" in text
 
 
-def test_matrix_sets_are_accepted_and_select_the_router():
-    # Validates: FLOW_MATRIX_SETS_SELECT_ROUTER — docs/profiles-authoring.md
+def test_matrix_sets_are_accepted_and_select_the_router():  # §PROFILES_AUTHORING_PROFILES_YAML
     problems = check_profiles({
         "profiles": {"default": {}},
         "matrix": {"sets": {"rag": "chat & embeddings"}},
@@ -76,8 +71,7 @@ def test_matrix_sets_are_accepted_and_select_the_router():
     assert problems == []
 
 
-def test_matrix_sets_expand_roles_to_entry_ids():
-    # Validates: FLOW_MATRIX_SETS_SELECT_ROUTER — docs/profiles-authoring.md
+def test_matrix_sets_expand_roles_to_entry_ids():  # §PROFILES_AUTHORING_PROFILES_YAML
     from llama_packer.__main__ import _expand_matrix_sets
 
     got = _expand_matrix_sets(
@@ -89,15 +83,13 @@ def test_matrix_sets_expand_roles_to_entry_ids():
     assert _expand_matrix_sets({}, {}, {}) == {}
 
 
-def test_check_profiles_accepts_the_example():
-    # Validates: FLOW_PROFILES_VALIDATION_NAMES_ERRORS — docs/profiles-authoring.md
+def test_check_profiles_accepts_the_example():  # §PROFILES_AUTHORING_PROFILES_YAML
     root = Path(__file__).resolve().parent.parent
     cfg = yaml.safe_load((root / "profiles.yaml.example").read_text())
     assert check_profiles(cfg) == []
 
 
-def test_check_mode_exits_before_discovery(tmp_path):
-    # Validates: FLOW_PROFILES_VALIDATION_NAMES_ERRORS — docs/profiles-authoring.md
+def test_check_mode_exits_before_discovery(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML
     from llama_packer.__main__ import main
 
     good = tmp_path / "good.yaml"
@@ -111,8 +103,7 @@ def test_check_mode_exits_before_discovery(tmp_path):
     assert exc.value.code == 1
 
 
-def test_retired_set_placeholders_error():
-    # Validates: SPEC.md, 'VRAM Allocation': a set names roles; the old
+def test_retired_set_placeholders_error():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
     # __CHAT_VARS__/__COLOAD_VARS__ placeholders are retired.
     problems = check_profiles({
         "profiles": {"default": {}},
@@ -123,7 +114,7 @@ def test_retired_set_placeholders_error():
     assert text.count("are retired") == 2
 
 
-def test_task_intent_is_accepted():
+def test_task_intent_is_accepted():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     # The parser reads intent; the validator must mirror it.
     problems = check_profiles({
         "profiles": {"default": {}},
@@ -133,7 +124,7 @@ def test_task_intent_is_accepted():
     assert problems == []
 
 
-def test_retired_and_invalid_keys_are_reported_once():
+def test_retired_and_invalid_keys_are_reported_once():  # §PROFILES_AUTHORING_PROFILES_YAML
     problems = check_profiles({
         "profiles": {"default": {}},
         "matrix": {"sets": "not-a-map", "embed_context": 4096},
@@ -147,7 +138,7 @@ def test_retired_and_invalid_keys_are_reported_once():
     assert "routing.use" not in text
 
 
-def test_task_device_is_validated():
+def test_task_device_is_validated():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     problems = check_profiles({
         "profiles": {"default": {}},
         "tasks": {"chat": {"endpoint": "openai.chat.completions",

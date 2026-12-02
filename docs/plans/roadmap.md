@@ -1,11 +1,11 @@
-# Roadmap
+# Roadmap: Roadmap
 
 Work that is designed but not scheduled, and defects found but not fixed.
 A follower links the plan that carries its design; a defect names the code
 it lives in. Nothing here is a commitment — it is where the open items go
 when the plan that produced them is pruned.
 
-## Followers (designed, unscheduled)
+## unscheduled: Followers (designed, unscheduled)
 
 - **`gpu-split-ladder`** — `moe-cpu` rungs, split spill-aware rejection, the
   `+` mem-tag decision, `metadata.packing.split`. Design lives in
@@ -22,7 +22,7 @@ when the plan that produced them is pruned.
 - **vLLM host offload.**
 - **Unified-memory pools (GB10)** — the §5 rule stands; no code change.
 
-## Open defects
+## defects: Open defects
 
 - **`fit-params crashed (exit 1)` on first measurement** of the embed/rerank
   models (`Qwen3-Embedding-0.6B-Q8_0`, `voyage-4-nano-q8_0`,

@@ -1,4 +1,3 @@
-# tests/conftest.py
 """Shared fixtures for llama-packer unit tests."""
 
 from __future__ import annotations
@@ -76,9 +75,6 @@ def fit_params_block():
 
 @pytest.fixture(autouse=True)
 def _isolated_cache(tmp_path, monkeypatch):
-    """Tests never touch the machine-local measurement artifacts
-    (corrections, lock, journal) — one test wrote a garbage correction
-    row into the active cache (2026-09-08, rep_stem "m")."""
     monkeypatch.setenv("LLAMA_PACKER_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.setenv("LLAMA_PACKER_CORRECTIONS",
                        str(tmp_path / "cache" / "serve-corrections.yaml"))
@@ -110,8 +106,6 @@ def _hf_tree(tmp_path, repo="org/repo", revs=("abc123",),
     return tmp_path / "hf"
 
 
-# ── entry-id helpers ────────────────────────────────────────────────────────
-#
 # Entry ids are ``<template_id>.<category|ctx>.<flags>`` and deliberately do
 # not carry the exact context, so a test that wants "the vision entry" or
 # "the text-only entry" locates it by the capability block, not the id.

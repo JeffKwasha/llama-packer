@@ -1,4 +1,3 @@
-# tests/test_logging.py
 """The log level a pack run sets — SPEC.md, 'Log Levels'."""
 
 from __future__ import annotations
@@ -51,8 +50,7 @@ def _lines_at(stderr: str, level: str) -> list[str]:
     return [ln for ln in stderr.splitlines() if ln.startswith(f"{level} | ")]
 
 
-def test_pack_run_is_quiet_by_default(tmp_path):
-    # Validates: FLOW_PACK_LOG_FLOOR_WARNING — SPEC.md §Log Levels
+def test_pack_run_is_quiet_by_default(tmp_path):  # §SPEC_SPECIFICATION_LEVELS
     proc = _run(tmp_path)
     # Silence is what a *finished* run sounds like, not what a run that died
     # on entry sounds like.
@@ -60,15 +58,13 @@ def test_pack_run_is_quiet_by_default(tmp_path):
     assert _lines_at(proc.stderr, "I") == [], proc.stderr
 
 
-def test_verbose_flag_lifts_the_level(tmp_path):
-    # Validates: FLOW_PACK_LOG_FLOOR_WARNING — SPEC.md §Log Levels
+def test_verbose_flag_lifts_the_level(tmp_path):  # §SPEC_SPECIFICATION_LEVELS
     proc = _run(tmp_path, "-v")
     assert proc.returncode == 0, proc.stderr
     assert _lines_at(proc.stderr, "I"), proc.stderr
 
 
-def test_dry_run_preview_is_visible_without_a_flag(tmp_path):
-    # Validates: FLOW_PACK_LOG_FLOOR_WARNING — SPEC.md §Log Levels
+def test_dry_run_preview_is_visible_without_a_flag(tmp_path):  # §SPEC_SPECIFICATION_LEVELS
     proc = _run(tmp_path, "--dry-run")
     assert proc.returncode == 0, proc.stderr
     assert [ln for ln in _lines_at(proc.stderr, "I") if "would " in ln], proc.stderr

@@ -15,7 +15,7 @@ Speech-to-text via whisper.cpp's `examples/server` (the long-lived analog of
   same-stem sidecar (e.g. `ggml-large-v3.md` beside `ggml-large-v3.bin`). Exposes OpenAI-compatible
   `POST /v1/audio/transcriptions`.
 
-## Build / install
+## install: Build / install
 
 llama-packer does not build whisper.cpp, but `extras/update.py whisper`
 downloads the official prebuilt server:
@@ -42,7 +42,7 @@ As with audio.cpp, upstream publishes no `checksums.txt`, so the install is
 **unverified** — opt-in for that reason, and the warning is printed rather
 than swallowed.
 
-## Command shape
+## shape: Command shape
 
 ```
 <whisper_bin> --host 0.0.0.0 --port ${PORT} --model <file.bin> --parallel <N>
@@ -51,16 +51,16 @@ than swallowed.
 
 `parallel` maps to concurrent transcription workers.
 
-## profiles.yaml
+## profiles.yaml: profiles.yaml
 
 - `whisper: {bin, args}` — `args` are fleet-wide flags (e.g. `--flash-attn on`).
 
-## VRAM
+## VRAM: VRAM
 
 Fixed overhead — weights + `_WHISPER_COMPUTE_MB` — excluded from the shared
 chat matrix. Sidecar `vram_mb:` pin overrides the estimate.
 
-## Relationship to audio-cpp
+## audio-cpp: Relationship to audio-cpp
 
 [`audio-cpp`](audio-cpp.md) is an ASR engine too, but **model overlap is zero**:
 audio.cpp has no whisper family and only loads its own `audiocpp.model_spec`
@@ -69,7 +69,7 @@ stays for whisper maturity (multilingual parity, word timing, remsky-era
 workflows); use `audio-cpp` for family breadth (`qwen3_asr`, `nemotron_asr`,
 `voxtral_realtime`, …) or a unified TTS+ASR service.
 
-## See also
+## also: See also
 
 - [`SPEC.md` → Audio Backend (whisper-server)](../../SPEC.md#audio-backend-whisper-server)
 - [Backend: audio-cpp](audio-cpp.md)

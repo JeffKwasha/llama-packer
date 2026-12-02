@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Judge a capacity-routing config: what can actually live beside a chat.
+Taxonomy: §MEMORY_AND_EVICTION_EVICTION_VERIFY.
 
 Reads an emitted llama-swap config (or a dry-run log with ``I |``/``W |``
 prefixes) and answers one question per chat entry: given the pools the router

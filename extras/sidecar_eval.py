@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Evaluate sidecar co-residency across capacity-routing strategies.
+Taxonomy: §SPEC_SPECIFICATION_SIDECARS.
 
 Runs llama-packer over a base ``profiles.yaml`` once per strategy, then judges
 each emitted config with :mod:`check_sidecar_budget`: can a chat serving be
@@ -39,7 +40,6 @@ class Strategy:
     min_chats: int = 0
     #: Roles to place on the host, None = leave the base profile alone.
     host_roles: list[str] | None = None
-    #: pool id -> extra pool keys merged into the base ``pools:`` section.
     pools: dict[str, dict] = field(default_factory=dict)
 
 

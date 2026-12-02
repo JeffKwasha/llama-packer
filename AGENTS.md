@@ -33,7 +33,7 @@ that PR.
 
 Legal references, in order of preference:
 
-1. a taxonomy ID — `FLOW_FILL_CLAIMS_RESIDUAL`, `DEPLOY_INSTALL_ATOMIC`;
+1. a taxonomy ID — `ALLOCATION_ALLOCATION_AUCTION`, `INSTALL_SYSTEMD`;
 2. a `SPEC.md` §section or `docs/` page — `SPEC §Knobs (matrix section keys)`;
 3. a symbol — `_host_unit_refusals`, `AGENTS.md`.
 
@@ -54,10 +54,28 @@ check.
 2. Resolve each hit. There are only two legal outcomes:
    - **the claim is no longer true** → delete the sentence, not just the path;
    - **the claim still stands** → repoint it at where the information now
-     lives (SPEC §section, `docs/` page, requirement-trace row).
+     lives (SPEC §section, `docs/` page, taxonomy ID).
 3. Do not guess where it moved. Search for the claim in plain words:
    `qmd query "<the claim>"` (hybrid BM25 + vector over the indexed
    collections) or `qmd search "<exact phrase>"` for a literal hit.
 
 Only then delete. The grep for that basename must come back clean. Same rule
 for renames.
+
+
+## Rule table
+
+Rule | Enforced by
+---|---
+Reuse a subagent session; don't re-spawn to restart; no reset/checkout tossing work | agent rule
+Writable `general` subagent for any output file; `explore` read-only | agent rule
+One writer per output file; unique paths; verify re-read | agent rule
+No 'can't in one turn'; multi-commit + subagents + checkpoints; full check once at end | agent rule
+Apply + verify; 'nothing applied' isn't success | agent rule
+Taxonomy IDs come from real canonical docs; no invented names (policy; `§ID` resolves against docs-derived names) | `extras/check_trace.py`
+No `Validates:`; `§ID` name-line; `§ID` resolves | `extras/check_trace.py`
+Docs = one source of truth; no `requirement-trace.md`; no generated `requirement-index.md` (policy; not itself machine-checked) | `extras/check_trace.py`
+Canonical docs only; `docs/plans`, `docs/plans/history`, `todo`, `todo.md`, `history`, `histories`, `log`, `status`, generated caches NOT taxonomy | `extras/check_taxonomy_headings.py`, `NONCANONICAL`, `IGNORE_GENERATED`
+One-word headings; ancestor-path `<DOCNAME>_<HEADING>_<SUBHEADING>...`; repo-wide derived-ID no-collision | `extras/check_taxonomy_headings.py`
+No new code comments; comment ratchet; allowlisted citations/directives + existing baseline permitted | `extras/check_no_comments.py`
+Cite taxonomy not `file.py:123`/`PR #12`/`SPEC 305`/version-dup; see AGENTS References | `AGENTS.md` References (+ `extras/check_trace.py` `§ID` form)

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Local VRAM JSON API. See docs/memory-and-eviction.md §Live VRAM attribution."""
+"""Local VRAM JSON API. See docs/memory-and-eviction.md §Live VRAM attribution.
+
+Taxonomy: §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION.
+"""
 
 import argparse
 import json
@@ -18,7 +21,7 @@ SAMPLE_INTERVAL = 15
 HISTORY_SECONDS = 300
 
 
-def read_sysfs(path):
+def read_sysfs(path):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     try:
         return int(Path(path).read_text().strip())
     except (OSError, ValueError):
@@ -60,7 +63,7 @@ def _mib(value):
     return round(number, 1)
 
 
-def sample_gpu_processes_fdinfo(proc_root="/proc"):
+def sample_gpu_processes_fdinfo(proc_root="/proc"):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     """Per-process VRAM from DRM fdinfo, no root and no debugfs.
 
     Every fd on a DRM or KFD node carries `drm-client-id` plus resident VRAM
@@ -115,7 +118,7 @@ def sample_gpu_processes_fdinfo(proc_root="/proc"):
     return procs
 
 
-def sample_gpu_processes_with_source():
+def sample_gpu_processes_with_source():  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     """``(processes, source)`` so callers can judge attribution coverage."""
     procs = sample_gpu_processes_fdinfo()
     if procs:
@@ -142,9 +145,8 @@ def _sample_gpu_processes_debugfs():
     except OSError:
         return _sample_gpu_processes_fallback()
 
-    # Map client id -> (pid, name)
     client_map = {}
-    for line in lines[1:]:  # skip header
+    for line in lines[1:]:
         parts = line.split()
         if len(parts) < 9:
             continue
@@ -174,7 +176,6 @@ def _sample_gpu_processes_debugfs():
         if usage is not None:
             procs.append({"pid": pid, "name": name, "vram_mib": usage})
 
-    # Sort by VRAM descending so the biggest user is first
     procs.sort(key=lambda p: p.get("vram_mib", 0), reverse=True)
     return procs
 
@@ -203,7 +204,7 @@ def _sample_gpu_processes_fallback():
     return procs
 
 
-def take_sample():
+def take_sample():  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     total = read_sysfs(VRAM_USED)
     total_max = read_sysfs(VRAM_TOTAL)
     procs, source = sample_gpu_processes_with_source()
@@ -226,7 +227,7 @@ def take_sample():
     }
 
 
-class Monitor:
+class Monitor:  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     def __init__(self, interval, history_seconds):
         self.interval = interval
         self.history_seconds = history_seconds
@@ -247,7 +248,6 @@ class Monitor:
             s = take_sample()
             with self.lock:
                 self.samples.append(s)
-                # trim to history window
                 cutoff = s["ts"] - self.history_seconds
                 self.samples = [x for x in self.samples if x["ts"] >= cutoff]
             self._stop.wait(self.interval)
@@ -266,7 +266,7 @@ class Monitor:
         return out
 
 
-class Handler(BaseHTTPRequestHandler):
+class Handler(BaseHTTPRequestHandler):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     monitor = None
 
     def do_GET(self):
@@ -293,10 +293,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(body, indent=2).encode())
 
     def log_message(self, *args):
-        pass  # quiet
+        pass
 
 
-def main():
+def main():  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--port", type=int, default=18099)
     ap.add_argument("--interval", type=int, default=15)

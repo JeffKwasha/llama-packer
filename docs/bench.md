@@ -1,10 +1,10 @@
-# The benchmark tool
+# tool: The benchmark tool
 
 `extras/bench.py` measures a model with `llama-bench` and compares the
 result with the last run of the same configuration. The rules below are the
 ones its tests hold up.
 
-## The history is append-only
+## append-only: The history is append-only
 
 - One JSON line per measurement, appended to
   `$XDG_CACHE_HOME/llama-packer/bench.jsonl` (else `~/.cache/...`).
@@ -15,7 +15,7 @@ ones its tests hold up.
   costs one line, not the file.
 - **A missing history reads as empty**, not as an error.
 
-## What counts as the same measurement
+## measurement: What counts as the same measurement
 
 - The identity key is the configuration: engine, version, backend, device,
   model, batch, ubatch and metric.
@@ -28,7 +28,7 @@ ones its tests hold up.
 - The comparison is against **the most recent earlier** record with the same
   key, and the delta is relative to that one.
 
-## Reading a row
+## row: Reading a row
 
 - **A row is selected by its fields** (`n_prompt`, `n_gen`), never by its
   position: `llama-bench` skips a case rather than omitting it, so selecting
@@ -39,7 +39,7 @@ ones its tests hold up.
 - **The standard deviation travels with the mean** — a run whose spread could
   invert a 5% change has not measured 5%.
 
-## The report
+## report: The report
 
 - The measurement and, where there is one, the change since the previous run
   of the same configuration.
@@ -50,7 +50,7 @@ ones its tests hold up.
 - **The unit follows the metric name**: an RTF record prints as RTF, not as
   tokens per second, and a prompt-throughput record prints its own number.
 
-## Picking what to measure
+## measure: Picking what to measure
 
 - **The default is the model the fleet actually runs**, not the newest file
   on disk.
@@ -59,7 +59,7 @@ ones its tests hold up.
   backend is read out of the emitted payload.
 - Indirect paths in the config are expanded.
 
-## Versions and builds
+## builds: Versions and builds
 
 - **The version is read from the build number.**
 - **A binary that cannot run still yields a version**, so a broken build is

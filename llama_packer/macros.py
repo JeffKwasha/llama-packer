@@ -1,4 +1,3 @@
-# llama_packer/macros.py
 """User-derived command-line macros for llama-swap.
 
 Each macro captures a *named* flag chunk derived from a user-visible
@@ -142,7 +141,7 @@ def _flags_for_settings(
     return flags
 
 
-class Macro:
+class Macro:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     """A single named flag macro.
 
     ``Macro[name]`` returns the registered instance (via ``__class_getitem__``).
@@ -277,7 +276,7 @@ class Macro:
         return remaining, matched
 
 
-class Macros:
+class Macros:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     """Builder that self-registers :class:`Macro` objects from user config.
 
     Sources (all optional):
@@ -312,7 +311,7 @@ class Macros:
         self._build()
 
     def _build(self) -> None:
-        # 1. PROFILE_DEFAULTS
+        # 1. profile defaults
         if self.profiles is not None:
             dflags = _flags_from_cache_parallel(self.profiles.defaults)
             if dflags:

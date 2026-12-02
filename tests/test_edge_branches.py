@@ -1,4 +1,3 @@
-# tests/test_edge_branches.py
 """Branch-focused tests for decision paths the happy-path suite never hit.
 
 These target error handling and fallbacks (where the two bugs found earlier
@@ -25,14 +24,12 @@ def _stub_vram(m):
     return m
 
 
-# ── role/backend guard ────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("role", ["t2s", "s2t", "image"])
-def test_filter_supported_rejects_audio_image_roles_on_llama_server(
+def test_filter_supported_rejects_audio_image_roles_on_llama_server(  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
         make_model, caplog, role):
     # Non-chat roles are rejected before they can reach llama-server (via the
     # engine's role set).  The audible contract is rejection + an error log.
-    # Validates: SPEC.md, 'Backend Selection': a role the engine does not serve is dropped, with the reason logged.
     m = make_model("m", role=role, backend="llama-server")
     with caplog.at_level("ERROR"):
         out = writer._filter_supported([m], "q8_0")
@@ -40,16 +37,13 @@ def test_filter_supported_rejects_audio_image_roles_on_llama_server(
     assert "needs " in caplog.text
 
 
-def test_filter_supported_allows_role_on_matching_backend(make_model):
-    # Validates: SPEC.md, 'Backend Selection': the same role passes on the backend that serves it.
+def test_filter_supported_allows_role_on_matching_backend(make_model):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     m = _stub_vram(make_model("m", role="t2s", backend="audio-cpp"))
     assert writer._filter_supported([m], "q8_0") != []
 
 
-# ── audio-cpp config fallbacks ────────────────────────────────────────────
 
-def test_audio_cpp_invalid_backend_falls_back_to_cpu(make_model, caplog):
-    # Validates: docs/backends/audio-cpp.md, 'Emitted entry': an invalid audio-cpp backend falls back to cpu, and says so.
+def test_audio_cpp_invalid_backend_falls_back_to_cpu(make_model, caplog):  # §AUDIO_CPP_BACKEND
     m = make_model("a", role="t2s")
     with caplog.at_level("WARNING"):
         cmd, _ = get_backend("audio-cpp").build_cmd(
@@ -59,8 +53,7 @@ def test_audio_cpp_invalid_backend_falls_back_to_cpu(make_model, caplog):
     assert "bogus" in caplog.text
 
 
-def test_audio_cpp_non_mapping_block_is_ignored(make_model, caplog):
-    # Validates: docs/backends/audio-cpp.md, 'Emitted entry': a non-mapping audio_cpp block is ignored and the defaults still apply.
+def test_audio_cpp_non_mapping_block_is_ignored(make_model, caplog):  # §AUDIO_CPP_BACKEND
     m = make_model("a", role="t2s", audio_cpp="not-a-mapping")
     with caplog.at_level("WARNING"):
         cmd, _ = get_backend("audio-cpp").build_cmd(
@@ -69,10 +62,8 @@ def test_audio_cpp_non_mapping_block_is_ignored(make_model, caplog):
     assert caplog.text
 
 
-# ── vLLM container args override ──────────────────────────────────────────
 
-def test_vllm_explicit_container_args_replace_default_device_flags(make_model):
-    # Validates: docs/backends/vllm.md, 'Container launch (docker/podman)': container_args replaces the device-flag set entirely
+def test_vllm_explicit_container_args_replace_default_device_flags(make_model):  # §VLLM_BACKEND_DOCKER_PODMAN
     m = make_model("v", hf_repo="org/model")
     cmd, _ = get_backend("vllm-docker").build_cmd(
         m, 4096, 1, "q8_0",
@@ -82,10 +73,8 @@ def test_vllm_explicit_container_args_replace_default_device_flags(make_model):
     assert "--shm-size" not in cmd        # default args fully replaced
 
 
-# ── macros / utils small branches ─────────────────────────────────────────
 
-def test_macros_root_models_yaml_named_after_root(tmp_path):
-    # Validates: SPEC.md, 'Path Macros (`macros:` block and `config.env`)': a models.yaml at the models root is named after that root.
+def test_macros_root_models_yaml_named_after_root(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro.clear()
     root = tmp_path / "models"
     root.mkdir()
@@ -96,16 +85,14 @@ def test_macros_root_models_yaml_named_after_root(tmp_path):
     Macro.clear()
 
 
-def test_macros_apply_whitespace_only_is_identity():
-    # Validates: SPEC.md, 'Path Macros (`macros:` block and `config.env`)': a value with no macro in it comes back unchanged.
+def test_macros_apply_whitespace_only_is_identity():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro.clear()
     Macro("A", "s", {"--a": "1"})
     assert Macro.apply("   ") == "   "
     Macro.clear()
 
 
-def test_parse_mem_mb_kilobyte_unit():
-    # Validates: SPEC.md, 'Context calculation formula': the k suffix floors at 1 MiB.
+def test_parse_mem_mb_kilobyte_unit():  # §SPEC_SPECIFICATION_MANAGEMENT
     from llama_packer import utils
     assert utils.parse_mem_mb("2048k") == 2
     assert utils.parse_mem_mb("64k") == 1          # floor at 1 MiB

@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 _TOKEN = re.compile(r"[A-Za-z0-9._:-]+|[&|()]")
 
 
-class PoolSchema:
+class PoolSchema:  # §ALLOCATION_ALLOCATION_POOLS
     """The host's pool ids, in order, ``cpu`` first.
 
     ``memory`` is a namedtuple class, so every cost names its fields.
@@ -34,18 +34,18 @@ class PoolSchema:
 
 
 @dataclass(frozen=True)
-class Leaf:
+class Leaf:  # §ALLOCATION_ALLOCATION_MEMBERS
     name: str
 
 
 @dataclass(frozen=True)
-class And:
+class And:  # §ALLOCATION_ALLOCATION_MEMBERS
     left: "Expr"
     right: "Expr"
 
 
 @dataclass(frozen=True)
-class Or:
+class Or:  # §ALLOCATION_ALLOCATION_MEMBERS
     left: "Expr"
     right: "Expr"
 
@@ -58,7 +58,7 @@ class _Parser:
         self.tokens = _TOKEN.findall(text)
         self.pos = 0
 
-    def parse(self) -> Expr:
+    def parse(self) -> Expr:  # §ALLOCATION_ALLOCATION_MEMBERS
         expr = self._or()
         if self.pos != len(self.tokens):
             raise ValueError(f"unexpected token {self.tokens[self.pos]!r}")
@@ -100,17 +100,17 @@ class _Parser:
         return Leaf(token)
 
 
-def parse(text: str) -> Expr:
+def parse(text: str) -> Expr:  # §ALLOCATION_ALLOCATION_MEMBERS
     return _Parser(text).parse()
 
 
-def leaves(expr: Expr) -> tuple[str, ...]:
+def leaves(expr: Expr) -> tuple[str, ...]:  # §ALLOCATION_ALLOCATION_MEMBERS
     if isinstance(expr, Leaf):
         return (expr.name,)
     return leaves(expr.left) + leaves(expr.right)
 
 
-def floor_of(expr: Expr, floors: dict[str, int]) -> int:
+def floor_of(expr: Expr, floors: dict[str, int]) -> int:  # §ALLOCATION_ALLOCATION_FLOOR
     if isinstance(expr, Leaf):
         try:
             return floors[expr.name]
@@ -125,7 +125,7 @@ def floor_of(expr: Expr, floors: dict[str, int]) -> int:
 WEIGHT_WHOLE = 100.0
 
 
-def resolve_shares(members, shares, set_name=""):
+def resolve_shares(members, shares, set_name=""):  # §ALLOCATION_ALLOCATION_AUCTION
     """Claims -> weights, fills, accepts for one set; docs/allocation.md."""
     weights, fills, accepts = {}, set(), set()
     for name in members:
@@ -152,7 +152,7 @@ def resolve_shares(members, shares, set_name=""):
     return weights, frozenset(fills), frozenset(accepts)
 
 
-def auction(budget: int, sets: dict[str, Expr], floors: dict[str, int],
+def auction(budget: int, sets: dict[str, Expr], floors: dict[str, int],  # §ALLOCATION_ALLOCATION_AUCTION
             shares: dict) -> tuple[dict[str, int], dict[str, int]]:
     """Allocate each set, take the minimum per role; docs/allocation.md."""
     members = {name: leaves(expr) for name, expr in sets.items()}
@@ -200,7 +200,7 @@ def auction(budget: int, sets: dict[str, Expr], floors: dict[str, int],
     return alloc, unallocated
 
 
-def floor_mb(quad: tuple[int, float, float, int], min_context: int,
+def floor_mb(quad: tuple[int, float, float, int], min_context: int,  # §ALLOCATION_ALLOCATION_FLOOR
              min_parallel: int, margin: float = 0.0) -> int:
     """One serving's floor in MiB from its affine quad.
 
@@ -212,7 +212,7 @@ def floor_mb(quad: tuple[int, float, float, int], min_context: int,
     return math.ceil(raw * (1.0 + margin))
 
 
-def role_floors(entries: dict[str, list[tuple]], margin: float = 0.0
+def role_floors(entries: dict[str, list[tuple]], margin: float = 0.0  # §ALLOCATION_ALLOCATION_FLOOR
                 ) -> dict[str, int]:
     """Per-role floor: the maximum floor of the role's model/task pairs.
 

@@ -1,10 +1,10 @@
-# Working on this codebase
+# codebase: Working on this codebase
 
 Rules that keep the design and the code telling the same story. They are
 practice, not history: a rule that stops being true should be deleted, not
 softened.
 
-## Design before code
+## code: Design before code
 
 - **Transcribe stable decisions into `docs/` before any code moves.** When a
   conversation settles a design, write the decision and its open questions
@@ -20,7 +20,7 @@ softened.
   A capability that has no field is either a llama-swap feature to add or a
   design element to drop; "it will work at runtime" is not a mapping.
 
-## Claims
+## Claims: Claims
 
 - **Verify a "dead config" claim against the code before repeating it.** A
   claim about a knob, a key, or a function is cheap to check and expensive to
@@ -29,21 +29,36 @@ softened.
 - **Cite the taxonomy, never a line number.** Section names, symbols and
   requirement ids survive refactors; `file.py:123` and PR numbers do not.
 
-## Tests
+## Comments: Comments
+
+No code comments. Carry information in code shape, a one-line docstring, a
+taxonomy citation, or `docs/`. A non-obvious invariant/quirk lives in a
+docstring, a taxonomy citation into `SPEC.md`/`docs/`, an
+implementation-level doc, or a git commit message — not mass ADRs;
+`docs/adr/` holds only curated, human-verified decisions. Taxonomy
+citations (`§ID`, `SPEC §…`, `SPEC.md`, `docs/…`, taxonomy IDs)
+are required, not banned. `extras/check_no_comments.py` enforces a ratchet
+(`extras/comment_baseline.json`); tool directives (`# noqa`, `# type:`,
+`# pragma`, …), shebangs, docstrings, and Sphinx doc-comments (`#:`) are
+documentation and are allowlisted. Repeatable sweep:
+`.agents/skills/delete-comment/SKILL.md`.
+
+## Tests: Tests
 
 - **A mutation anchor must be unique to the rule it names.** The mutation
   checker replaces one match per file. If a test still passes under the
   anchor, the anchor is testing something else, or several code paths cover
   the same rule and the named test is not the one holding it.
 - **Each requirement names a test, and each test cites its rule.**
-  `extras/check_trace.py` proves both directions against
-  `docs/plans/requirement-trace.md`; `extras/check_mutation.py` proves the
-  anchors. See [docs/taxonomy.md](taxonomy.md) for the ID scheme.
+  `extras/check_trace.py` proves both directions against the docs-derived
+  registry;
+  `extras/check_mutation.py` proves the anchors. `§ID` goes on the test
+  name line. See [docs/taxonomy.md](taxonomy.md) for the ID scheme.
 - **A test that would pass with the implementation deleted is decoration.**
   `extras/find_decorated_tests.py` finds those by mutation; delete or rewrite
   them rather than keeping them green.
 
-## Tooling
+## Tooling: Tooling
 
 - **A checker must not trust a PATH tool for its own core logic.** `grep`,
   `find` and `sed` are replaced on some hosts by wrappers with different
@@ -51,7 +66,7 @@ softened.
   exit zero. Parse with the standard library. Remaining subprocess calls should
   run the thing under test (`pytest`, an engine binary), not inspect files.
 
-## Landing
+## Landing: Landing
 
 - **Portion commits with gates.** One portion per commit, each green before
   the next: the suite, `check_trace`, `check_mutation`, and for a config

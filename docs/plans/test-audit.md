@@ -1,4 +1,4 @@
-# Test audit: does every test hold up part of the design?
+# design: Test audit: does every test hold up part of the design?
 
 A test that passes whether or not the code is there enforces nothing. This
 audit proves the suite against mutation and records what each test file
@@ -9,7 +9,7 @@ they named — all three are now proven.** The work this produced is therefore
 explanatory, not subtractive: every test names the rule it holds up, and the
 tool that proves it is in the tree.
 
-## Method
+## Method: Method
 
 `extras/find_decorated_tests.py` does the proving, one test file at a time:
 
@@ -26,7 +26,7 @@ python extras/find_decorated_tests.py --test tests/test_writer.py
 
 The mutation is reverted after every run, so the tree is untouched.
 
-### What the sweep cannot see
+### see: What the sweep cannot see
 
 The sweep is a screen, not a proof. It cannot reach:
 
@@ -44,7 +44,7 @@ The sweep is a screen, not a proof. It cannot reach:
 Every candidate the sweep produced was therefore checked by hand, with the
 mutation that breaks the rule the test claims to hold.
 
-## Per file
+## file: Per file
 
 | Test file | Tests | Mutants | Detecting a mutation | Candidates | Design parts it holds up |
 |---|---|---|---|---|---|
@@ -120,7 +120,7 @@ failed, which is the proof that the test holds its rule.
 | test_usage::test_keep_protects_from_shedding_without_gating_existence | `kept` dropped from the protected set | fails |
 | test_usage::test_known_capabilities_are_the_ladder_axes | a third ladder axis added | fails |
 
-## The three that were not holding their rule
+## rule: The three that were not holding their rule
 
 Two were *weaker* than the rule they named — they could not fail for the
 reason they claimed — and both were strengthened rather than deleted. The
@@ -145,15 +145,14 @@ rule, which is the same defect wearing a different hat.
   a zombie waiting for init — either way not running. It still fails when the
   group kill is broken down to the leader alone.
 
-## What changed
+## changed: What changed
 
 - **Every test names its rule, and names it as a requirement in a design
-  doc.** Each test carries a `Validates:` line of the form
-  `Validates: <doc>, '<section>': <the rule>` — `SPEC.md, 'Context Tiers'`,
-  `docs/plans/requirement-trace.md #21`, `docs/backends/llama-server.md,
-  'Command shape'`. No citation points at a function: a function is where a
-  rule is implemented, not where it is stated, and a citation that names the
-  code cannot be checked against the design.
+  doc.** Each test carries a `§ID` taxonomy citation on its name line
+  naming a real docs-derived hierarchy node — `SPEC.md` + `docs/**`
+  heading. No citation points at a function: a function is where a rule is
+  implemented, not where it is stated, and a citation that names the code
+  cannot be checked against the design.
 - **Each test file says in its docstring which part of the design it
   covers**, again by document and section.
 - **Three tests were made to hold the rule they name** (above), each with the
@@ -164,7 +163,7 @@ rule, which is the same defect wearing a different hat.
   traced requirements against their own mutations, and now supports
   replacement as well as deletion.
 
-### The rules the design did not state
+### state: The rules the design did not state
 
 Pointing the citations at documents surfaced the rules that no document
 stated. Those are now written down, because a rule with no home in the design
@@ -191,7 +190,7 @@ Four citations remain without a document: the progress bar's own behaviour
 (`tests/test_progress.py`). It is a UI detail with no requirement behind it,
 and those tests say so in as many words.
 
-### The four bugs the sweep itself had
+### had: The four bugs the sweep itself had
 
 The screen was wrong before the screen was right, and each bug hid
 candidates:
@@ -206,7 +205,7 @@ candidates:
    size, so two mutations of the same size inside one second shared a
    cached module — the second mutant ran the first one's code.
 
-## Reproducing
+## Reproducing: Reproducing
 
 ```
 python extras/find_decorated_tests.py --test tests/test_writer.py

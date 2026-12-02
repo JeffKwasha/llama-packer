@@ -6,7 +6,7 @@ Status: **proposal — not scheduled**. Recorded 2026-08-30.
 plan predates the role allocation in `docs/allocation.md`.
 Related: the retired matrix-categories design (git history), `SPEC.md` §Capacity routing, `llama_packer/{vram,writer,__main__}.py`.
 
-## Current state
+## state: Current state
 
 **Budget math** (`vram.solve_matrix_ctx:680`, `writer._solve_matrix_context:531`):
 the matrix solve reserves fixed overhead for exactly two non-chat models
@@ -37,7 +37,7 @@ via `llama-fit-params` (llama.cpp GGUF only) or the vLLM/safetensors
 estimators. Whisper `.bin` (GGML format) and sd.cpp GGUF (diffusion arch)
 have no path → `FitParams = None` → cannot be budgeted → excluded.
 
-## Goal
+## Goal: Goal
 
 1. **Size the unmeasurable.** Give s2t/image models an estimation path so
    they have `(model_mib, ctx_factor, compute_mib)` triples like everyone else.
@@ -48,9 +48,9 @@ have no path → `FitParams = None` → cannot be budgeted → excluded.
    shape: fixed co-load overheads out of `available`, solve for largest chat,
    clamp/floor per model).
 
-## Design sketch
+## sketch: Design sketch
 
-### 1. Sizing: `source: estimate` file-size fallback
+### fallback: 1. Sizing: `source: estimate` file-size fallback
 
 Generalize `_estimate_safetensors` into `_estimate_file_size`:
 
@@ -74,7 +74,7 @@ Generalize `_estimate_safetensors` into `_estimate_file_size`:
 Estimated models are never asked to *solve* a context — they are fixed
 overhead, exactly like `on_cpu` models cost 0 today.
 
-### 2. Opportunistic inclusion pass
+### pass: 2. Opportunistic inclusion pass
 
 In `_solve_matrix_context`, after the emb/rnk fixed overheads:
 
@@ -110,7 +110,7 @@ contract, current behavior — even if they push chat below the floor); only
 s2t/image are opportunistic. When no matrix section is configured, nothing
 changes (co-residency stays unmanaged, as today).
 
-### 2b. emb/rerank context yield (squeeze)
+### squeeze: 2b. emb/rerank context yield (squeeze)
 
 emb/rnk are unconditional but not untouchable: when the baseline solve puts
 chat below `matrix.tools_min_ctx` (128K), the solver may **squeeze** their
@@ -131,7 +131,7 @@ what actually frees the VRAM), and the squeeze result feeds the
 opportunistic pass (co-load candidates are evaluated against the adopted
 baseline). Order: baseline solve → optional squeeze → opportunistic adds.
 
-### 3. Main-chat context determination (documentation + one knob)
+### knob: 3. Main-chat context determination (documentation + one knob)
 
 Unchanged in shape, now with co-loads accounted:
 
@@ -165,7 +165,7 @@ A future refinement (per-chat-model
 solving, so a 4B chat model keeps design ctx while a 70B scales) is out of
 scope here; the clamp already delivers most of that benefit.
 
-### 4. Capabilities: `tools` vs served context (analysis)
+### analysis: 4. Capabilities: `tools` vs served context (analysis)
 
 **What goes here.** llama-swap's native capabilities block
 advertises `tools: true/false` per entry. Today it is a *static passthrough*
@@ -199,14 +199,14 @@ serving may clear 128K where the vision serving does not). Optionally expose
 "not tool capable" from "demoted for context". No llama-swap change needed —
 it just reflects what we emit.
 
-### 5. Sequencing vs the retired matrix categories
+### categories: 5. Sequencing vs the retired matrix categories
 
 This plan is the **automatic default**; categories (that proposal) are the
 **declarative override**. They compose: the opportunistic pass computes the
 default var/set set, and a future `matrix.categories` would let operators
 pin/extend it. Ship this first — it needs no new config surface.
 
-## Resolved decisions (2026-08-30)
+## 2026-08-30: Resolved decisions (2026-08-30)
 
 * Co-load floor: `matrix.min_chat_ctx` default **64K**; per-model 128K when
   the model declares `tools` (`matrix.tools_min_ctx`).
@@ -231,7 +231,7 @@ pin/extend it. Ship this first — it needs no new config surface.
 Researched 2026-08-30 (HF model card, `NVIDIA/NeMo-Speech.cpp`, whisper.cpp
 README). The big open question — runtime story — is **resolved**:
 
-### Findings
+### Findings: Findings
 
 - **NeMo-Speech.cpp** (github.com/NVIDIA/NeMo-Speech.cpp) is NVIDIA's
   official local inference runtime for the Nemotron Speech family, built on
@@ -274,7 +274,7 @@ README). The big open question — runtime story — is **resolved**:
   `nemo-speech` TTS route could replace kokoro-podman and drop the container
   dependency entirely.
 
-### Sizing inputs
+### inputs: Sizing inputs
 
 - **Combined nemo-speech process (measured artifacts, Vulkan backend):
   ~1.2 GB total.** parakeet-tdt-0.6b-v3 Q8_0 = **740 MB** file,
@@ -295,7 +295,7 @@ README). The big open question — runtime story — is **resolved**:
   this — CUDA-context overhead likely dominates whisper.cpp's larger
   deltas; treat the whisper table as CUDA-era upper bounds.
 
-### Remaining questions (much shorter than before)
+### before: Remaining questions (much shorter than before)
 
 - Vulkan release binaries: are Linux Vulkan artifacts shipped, or
   source-build only? (Operator runs the Vulkan backend, not CUDA;
@@ -312,7 +312,7 @@ README). The big open question — runtime story — is **resolved**:
   per role `s2t` (dictation vs file transcription).
 - Whether to plan a MagpieTTS-based `t2s` backend to retire kokoro-podman.
 
-## Remaining open questions
+## questions: Remaining open questions
 
 * Should the tools demotion also *skip* opportunistic co-loads to preserve
   128K (co-load pass yields before the tools floor), or is advertising the
@@ -322,7 +322,7 @@ README). The big open question — runtime story — is **resolved**:
   (Note: the nemo-speech MagpieTTS finding above offers a native t2s path
   that would remove the container entirely — a separate plan.)
 
-## References
+## References: References
 
 * `llama_packer/vram.py` `fit_params_static` (sizing cascade; where the
   file-size fallback hooks in at step 4)

@@ -1,9 +1,9 @@
-# Allocation
+# Allocation: Allocation
 
 How llama-packer turns pools, roles and sets into entry sizes. Roles are
 arbitrary labels; the examples use `A`, `B`, `C` and `foo`, `bar`.
 
-## Pools
+## Pools: Pools
 
 A pool has a physical amount and a reserve:
 
@@ -38,7 +38,7 @@ available(pool) = physical(pool) − reserve(pool)
 - An entry charges every field its serving touches. A pool absent from an
   entry's capacities is zero to that entry.
 
-## Floor
+## Floor: Floor
 
 A model's floor is the memory it needs at its task's `min_context` and
 `min_parallel`, through the measured memory law:
@@ -80,7 +80,7 @@ model sets a floor above a tenth of the pool, the warning names that model
 and its task — move the model to its own role if the reservation is not
 intended. A large weight is expected to use the pool and is not warned about.
 
-## Set members
+## members: Set members
 
 A set is an expression of role labels and model ids using `&`, `|`, `()`,
 `+set`; `+set` inlines a previously defined set.
@@ -95,7 +95,7 @@ A set is an expression of role labels and model ids using `&`, `|`, `()`,
 - `+auto:orphans` cannot be priced, so it is an error.
 - A set contains at most one serving per role.
 
-## The auction
+## auction: The auction
 
 Every set starts with one budget. Its floors come out first; what remains is
 the set's auction pool:
@@ -193,7 +193,7 @@ in its pool. Each set logs its unallocated memory at INFO.
 
 The per-set rule is the recorded design.
 
-## One serving per role
+## role: One serving per role
 
 A role runs one serving at a time. A request for another model of the role
 evicts the current one.
@@ -205,7 +205,7 @@ evicts the current one.
 - In matrix mode a role label expands to one of its entries, so a set cannot
   hold two servings of one role.
 
-## Routers
+## Routers: Routers
 
 | input | router |
 |---|---|
@@ -227,7 +227,7 @@ co-residency uses matrix mode.
 Sets never preload. On a request for X, llama-swap picks a set containing X,
 evicts what is outside it, and starts only X. Subsets are permitted.
 
-## TTL
+## TTL: TTL
 
 - Top-level `ttl` in `profiles.yaml`, default 3600.
 - A role's `ttl` overrides the top-level default.
@@ -240,14 +240,14 @@ on the operator side only until upstream accepts the name.
 
 There is no idle-unload CLI flag.
 
-## Unmeasured models
+## models: Unmeasured models
 
 An unmeasured model is charged a minimum estimate — file size plus conservative
 KV/slot assumptions — and flagged unestimated. It may OOM. The fix is a real
 measurement or operator-supplied `derived:` terms; the packer does not reserve
 the whole pool on a guess.
 
-## Task contract
+## contract: Task contract
 
 - A task's `min_context` overrides the top-level value. A task that omits
   it falls back to the design-derived cascade: the model's explicit
@@ -258,14 +258,14 @@ the whole pool on a guess.
   written.
 - Declared tasks on one model that do not share one endpoint are an error.
 
-## Fallback model_id
+## model_id: Fallback model_id
 
 Every model gets a bare `<stem>` entry in its role, with no endpoint. It is
 priced at the smallest declared task floor the model's design context can
 reach, or the minimum useful context when none is reachable. A model_id that
 is in no role is an error and emits nothing.
 
-## Gone
+## Gone: Gone
 
 These are not part of allocation:
 

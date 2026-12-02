@@ -24,7 +24,6 @@ from llama_packer import utils
 from llama_packer.consts import _RESERVE_SYSTEM
 
 logger = logging.getLogger(__name__)
-# ── VRAM detection (moved from utils.py) ──────────────────────────────────
 
 
 def _detect_vram_amd() -> int | None:
@@ -149,12 +148,12 @@ def _detect_pool_mb() -> tuple[int, bool]:
 _UNIFIED_SYSTEM_RESERVE_DEFAULT = 8192
 
 
-def detect_vram_mb() -> int:
+def detect_vram_mb() -> int:  # §SPEC_SPECIFICATION_DETECTION
     """Detect VRAM budget in MiB (pool total, reserve folded by caller)."""
     return _detect_pool_mb()[0]
 
 
-def detect_vram_baseline_mb() -> int:
+def detect_vram_baseline_mb() -> int:  # §SPEC_SPECIFICATION_DETECTION
     """Detect baseline VRAM in MiB already consumed by the driver/compositor.
 
     This is the VRAM *used* before any model is loaded (kernel driver,
@@ -191,7 +190,7 @@ def detect_vram_baseline_mb() -> int:
     return 0
 
 
-def detect_gpu_env_var() -> str:
+def detect_gpu_env_var() -> str:  # §SPEC_SPECIFICATION_DETECTION
     """Return the vendor env var used to pin a process to a GPU device.
 
     ROCm uses ROCR_VISIBLE_DEVICES; NVIDIA uses CUDA_VISIBLE_DEVICES.
@@ -218,7 +217,7 @@ def detect_gpu_env_var() -> str:
     return "ROCR_VISIBLE_DEVICES"
 
 
-def detect_gpu_vendor() -> str:
+def detect_gpu_vendor() -> str:  # §SPEC_SPECIFICATION_DETECTION
     """Detect the GPU vendor: ``"amd"``, ``"nvidia"``, or ``"cpu"``.
 
     Same probes as :func:`detect_gpu_env_var` (amd-smi / rocminfo, then
@@ -262,7 +261,7 @@ def detect_gpu_vendor() -> str:
 
 
 @dataclass
-class GpuProfile:
+class GpuProfile:  # §SPEC_SPECIFICATION_DETECTION
     """Target GPU hardware description.
 
     ``vram_mb`` feeds the VRAM budget equation; ``family`` is an inert
@@ -441,7 +440,7 @@ def _service_cgroup_path(pid: int) -> Path | None:
 
 
 @dataclass
-class HostProfile:
+class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """The host-RAM budget pool for `device: cpu` models.
 
     ``pool_mb`` is the chargeable surface: ``min(sys_free, cgroup_free)``

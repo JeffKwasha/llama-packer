@@ -1,4 +1,3 @@
-# tests/test_overrides.py
 """Pattern-scoped override rules: matching, last-wins, path resolution."""
 
 from __future__ import annotations
@@ -20,15 +19,13 @@ def _run(models, profiles_cfg=None, avail=None):
     return models
 
 
-def test_rule_matches_regex_on_base_model(make_model):
-    # Validates: SPEC.md, 'Override Rules': a rule's when: is a map of field: regex; the model matches only if every field regex matches
+def test_rule_matches_regex_on_base_model(make_model):  # §SPEC_SPECIFICATION_RULES
     m = make_model("q", base_model="qwen3.8")
     assert rule_matches({"base_model": "qwen3\\.[68]"}, m)
     assert not rule_matches({"base_model": "llama"}, m)
 
 
-def test_rule_matches_requires_all_fields(make_model):
-    # Validates: SPEC.md, 'Override Rules': a model matches only if every field regex in when: matches
+def test_rule_matches_requires_all_fields(make_model):  # §SPEC_SPECIFICATION_RULES
     m = make_model("q", base_model="qwen3.6", parameters="35B-A3B")
     # both fields must match
     assert rule_matches({"base_model": "qwen3\\.6", "parameters": "35B"}, m)
@@ -36,8 +33,7 @@ def test_rule_matches_requires_all_fields(make_model):
     assert not rule_matches({"base_model": "qwen3\\.6", "parameters": "70B"}, m)
 
 
-def test_rule_matches_invalid_regex(make_model, caplog):
-    # Validates: SPEC.md, 'Override Rules': an invalid regex logs a warning and that rule matches nothing
+def test_rule_matches_invalid_regex(make_model, caplog):  # §SPEC_SPECIFICATION_RULES
     import logging
     m = make_model("q", base_model="qwen3.6")
     with caplog.at_level(logging.WARNING):
@@ -45,8 +41,7 @@ def test_rule_matches_invalid_regex(make_model, caplog):
     assert any("invalid regex" in r.message for r in caplog.records)
 
 
-def test_apply_overrides_last_wins_per_key(make_model, tmp_path):
-    # Validates: SPEC.md, 'Layer merge rule': override rules are applied last-match-wins per key
+def test_apply_overrides_last_wins_per_key(make_model, tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_OVERRIDES
     profiles = {
         "overrides": [
             {"when": {"base_model": "qwen3\\.6"}, "backend": "vllm-docker",
@@ -60,9 +55,8 @@ def test_apply_overrides_last_wins_per_key(make_model, tmp_path):
     assert m.hf_repo == "org/new"             # last-wins per key (name rule)
 
 
-def test_apply_overrides_sidecar_seed(make_model, tmp_path):
+def test_apply_overrides_sidecar_seed(make_model, tmp_path):  # §SPEC_SPECIFICATION_RULES
     # A sidecar-declared setting survives when no rule overrides it.
-    # Validates: SPEC.md, 'Override Rules': a setting the sidecar declared survives when no rule overrides it.
     profiles = {"overrides": [{"when": {"base_model": "qwen"}, "backend": "vllm"}]}
     m = make_model("q", base_model="qwen3.8", name="qwen3-8", cli_args="--seed 1")
     _run([m], profiles)
@@ -70,8 +64,7 @@ def test_apply_overrides_sidecar_seed(make_model, tmp_path):
     assert m.frontmatter["cli_args"] == "--seed 1"
 
 
-def test_apply_overrides_backend_is_alien(make_model, caplog):
-    # Validates: ARCH_AUTHORED_SIDECAR_DECLARES_ENGINES — SPEC.md §Backend Selection
+def test_apply_overrides_backend_is_alien(make_model, caplog):  # §SPEC_SPECIFICATION_BACKEND
     import logging
     profiles = {"overrides": [{"when": {"base_model": "qwen"}, "backend": "bogus"}]}
     m = make_model("qwen3-8", base_model="qwen3.8", name="qwen3-8")
@@ -81,16 +74,14 @@ def test_apply_overrides_backend_is_alien(make_model, caplog):
     assert m.backend == "llama-server"
 
 
-def test_rule_matches_when_true_matches_all(make_model):
-    # Validates: SPEC.md, 'Override Rules': when: true matches every model
+def test_rule_matches_when_true_matches_all(make_model):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_OVERRIDES
     assert rule_matches(True, make_model("a"))
     assert rule_matches(True, make_model("b", base_model="whatever"))
 
 
-def test_missing_when_stops_run(make_model, tmp_path):
+def test_missing_when_stops_run(make_model, tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_OVERRIDES
     # A rule without 'when' is a config error that must abort the run —
     # silently ignoring it would compound the misconfiguration.
-    # Validates: SPEC.md, 'Override Rules': a rule with no when: stops the run instead of matching everything.
     for bad in (
         {"backend": "vllm"},                       # no when at all
         {"when": None, "backend": "vllm"},         # null when
@@ -100,8 +91,7 @@ def test_missing_when_stops_run(make_model, tmp_path):
             _run([make_model("q")], {"overrides": [bad]})
 
 
-def test_non_mapping_when_stops_run(make_model):
-    # Validates: SPEC.md, 'Override Rules': a when: that is not a mapping stops the run
+def test_non_mapping_when_stops_run(make_model):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_OVERRIDES
     with pytest.raises(SystemExit, match="'when' must be a mapping"):
         _run(
         [make_model("q")],
@@ -109,34 +99,30 @@ def test_non_mapping_when_stops_run(make_model):
         )
 
 
-def test_infer_backend_gguf_defaults_llama_server(make_model, tmp_path):
-    # Validates: SPEC.md, 'Backend Selection': a GGUF weights llama-server when no backend is declared.
+def test_infer_backend_gguf_defaults_llama_server(make_model, tmp_path):  # §SPEC_SPECIFICATION_BACKEND
     m = make_model("g")
     _run([m], avail={"llama_bin": "/opt/llama-server"})
     assert m.backend == "llama-server"
     assert m.frontmatter["backend"] == "llama-server"
 
 
-def test_infer_backend_safetensors_prefers_podman(make_model, tmp_path):
+def test_infer_backend_safetensors_prefers_podman(make_model, tmp_path):  # §SPEC_SPECIFICATION_BACKEND
     # Transport preference host > podman > docker: with only an image
     # configured, podman wins (no runtime probed in this unit avail).
-    # Validates: SPEC.md, 'Backend Selection': safetensors prefer the container transport when it is available.
     m = make_model("s", hf_repo="org/model")
     m.gguf_path = m.gguf_path.with_suffix(".safetensors")
     _run([m], avail={"vllm_image": "img:1"})
     assert m.backend == "vllm-podman"
 
 
-def test_infer_backend_safetensors_falls_back_to_host(make_model, tmp_path):
-    # Validates: SPEC.md, 'Backend Selection': without a container runtime the host transport serves it.
+def test_infer_backend_safetensors_falls_back_to_host(make_model, tmp_path):  # §SPEC_SPECIFICATION_BACKEND
     m = make_model("s", hf_repo="org/model")
     m.gguf_path = m.gguf_path.with_suffix(".safetensors")
     _run([m], avail={"vllm_bin": "vllm"})
     assert m.backend == "vllm"
 
 
-def test_infer_backend_no_available_backend_skips(make_model, tmp_path, caplog):
-    # Validates: SPEC.md, 'Backend Selection': with no backend able to load the format the model is skipped, and says so.
+def test_infer_backend_no_available_backend_skips(make_model, tmp_path, caplog):  # §SPEC_SPECIFICATION_BACKEND
     import logging
     m = make_model("s", hf_repo="org/model")
     m.gguf_path = m.gguf_path.with_suffix(".onnx")
@@ -151,8 +137,7 @@ def test_infer_backend_no_available_backend_skips(make_model, tmp_path, caplog):
                    for r in caplog.records)
 
 
-def test_declared_backend_beats_inference(make_model, tmp_path):
-    # Validates: SPEC.md, 'Backend Selection': a declared backend is never overridden by inference.
+def test_declared_backend_beats_inference(make_model, tmp_path):  # §SPEC_SPECIFICATION_BACKEND
     profiles = {"overrides": [{"when": True, "backend": "vllm",
                                "hf_repo": "org/m"}]}
     m = make_model("g")  # local gguf would infer llama-server
@@ -160,16 +145,14 @@ def test_declared_backend_beats_inference(make_model, tmp_path):
     assert m.backend == "vllm"
 
 
-def test_resolve_setting_paths_missing_file(make_model, tmp_path):
-    # Validates: SPEC.md, 'Override Rules': a chat template or lora ref that resolves to nothing is an error, not a drop
+def test_resolve_setting_paths_missing_file(make_model, tmp_path):  # §SPEC_SPECIFICATION_RULES
     m = make_model("q", chat_template="does-not-exist.jinja")
     errors = resolve_setting_paths(m)
     assert any("chat_template" in e for e in errors)
     assert getattr(m, "_resolved_chat_template", None) is None
 
 
-def test_resolve_setting_paths_finds_files(make_model, tmp_path):
-    # Validates: SPEC.md, 'Override Rules': chat template and lora refs resolve to absolute files.
+def test_resolve_setting_paths_finds_files(make_model, tmp_path):  # §SPEC_SPECIFICATION_RULES
     tpl = tmp_path / "qwen.jinja"
     tpl.write_text("x")
     lora = tmp_path / "lora.gguf"
@@ -181,8 +164,7 @@ def test_resolve_setting_paths_finds_files(make_model, tmp_path):
     assert m._resolved_loras == [lora.resolve()]
 
 
-def test_invalid_reasoning_format_ignored(make_model, caplog):
-    # Validates: SPEC.md, 'Backend Selection': an option the backend does not support is dropped, with a warning.
+def test_invalid_reasoning_format_ignored(make_model, caplog):  # §SPEC_SPECIFICATION_REASONING
     import logging
     from llama_packer.writer import _filter_supported
     m = make_model("q", backend="llama-server", capabilities=["reasoning"],
@@ -194,8 +176,7 @@ def test_invalid_reasoning_format_ignored(make_model, caplog):
     assert any("unknown reasoning-format" in r.message for r in caplog.records)
 
 
-def test_reasoning_flags_ignored_on_non_reasoning_model(make_model, caplog):
-    # Validates: SPEC.md, 'Reasoning': reasoning flags need the reasoning capability, and are dropped elsewhere
+def test_reasoning_flags_ignored_on_non_reasoning_model(make_model, caplog):  # §SPEC_SPECIFICATION_REASONING
     import logging
     from llama_packer.writer import _filter_supported
     # embeddings role is never reasoning-capable
@@ -207,8 +188,7 @@ def test_reasoning_flags_ignored_on_non_reasoning_model(make_model, caplog):
     assert any("non-reasoning" in r.message for r in caplog.records)
 
 
-def test_reasoning_flags_ignored_on_chat_without_capability(make_model, caplog):
-    # Validates: SPEC.md, 'Reasoning': reasoning flags need the reasoning capability, not just the chat role
+def test_reasoning_flags_ignored_on_chat_without_capability(make_model, caplog):  # §SPEC_SPECIFICATION_REASONING
     import logging
     from llama_packer.writer import _filter_supported
     # a chat model that does not advertise reasoning support
@@ -220,8 +200,7 @@ def test_reasoning_flags_ignored_on_chat_without_capability(make_model, caplog):
     assert "reasoning-preserve" not in m.frontmatter
 
 
-def test_reasoning_flags_kept_on_reasoning_model(make_model):
-    # Validates: SPEC.md, 'Reasoning': a reasoning model keeps its reasoning flags
+def test_reasoning_flags_kept_on_reasoning_model(make_model):  # §SPEC_SPECIFICATION_REASONING
     from llama_packer.writer import _filter_supported
     m = make_model("q", backend="llama-server", capabilities=["tools", "reasoning"],
                    **{"reasoning-format": "deepseek", "reasoning-preserve": True})
@@ -231,8 +210,7 @@ def test_reasoning_flags_kept_on_reasoning_model(make_model):
     assert m.frontmatter["reasoning-preserve"] is True
 
 
-def test_unknown_cache_type_skips_model(make_model, caplog):
-    # Validates: SPEC.md, 'Cache precision (`cache_type`)': a cache type the VRAM model cannot price skips the model
+def test_unknown_cache_type_skips_model(make_model, caplog):  # §SPEC_SPECIFICATION_CACHETYPE
     import logging
     from llama_packer.writer import _filter_supported
     m = make_model("q", backend="llama-server", cache_type="q9_0")
@@ -242,15 +220,13 @@ def test_unknown_cache_type_skips_model(make_model, caplog):
     assert any("unknown cache_type" in r.message for r in caplog.records)
 
 
-def test_known_cache_type_kept(make_model):
-    # Validates: SPEC.md, 'Cache precision (`cache_type`)': a known cache type is kept
+def test_known_cache_type_kept(make_model):  # §SPEC_SPECIFICATION_CACHETYPE
     from llama_packer.writer import _filter_supported
     m = make_model("q", backend="llama-server", cache_type="f16")
     assert [x.stem for x in _filter_supported([m])] == ["q"]
 
 
-def test_infer_backend_respects_allowed_list(make_model):
-    # Validates: SPEC.md, 'Backend Selection': the allowed-backends list bounds what inference may pick.
+def test_infer_backend_respects_allowed_list(make_model):  # §SPEC_SPECIFICATION_BACKEND
     from llama_packer.backends import infer_backend
     m = make_model("g")
     # gguf + only llama-server enabled -> served
@@ -259,11 +235,10 @@ def test_infer_backend_respects_allowed_list(make_model):
     assert infer_backend(m, {"llama_bin": "/opt/ls"}, allowed=["vllm"]) is None
 
 
-def test_vllm_recipe_keys_settable_by_override_rule(make_model):
+def test_vllm_recipe_keys_settable_by_override_rule(make_model):  # §SPEC_SPECIFICATION_RULES
     # The vLLM recipe keys are *serving choices*: they must be settable by an
     # override rule (not just a sidecar), and must not be rejected as unknown
     # keys by compile_rule_list.
-    # Validates: SPEC.md, 'Override Rules': the vLLM recipe keys are ordinary frontmatter and can be set by a rule.
     from llama_packer.backends.base import SETTING_KEYS
     recipe_keys = {"vllm_quantization", "moe_backend", "mamba",
                    "tool_call_parser", "reasoning_parser"}

@@ -19,7 +19,7 @@ The default engine: GGUF chat, embeddings and rerank via llama.cpp's
   `llama-fit-params` is still resolved inside the build the link points at.
 - **Proxied:** no — llama-swap manages the process and proxies by port.
 
-## Command shape
+## shape: Command shape
 
 ```
 <llama_bin> --port ${PORT} -m <model.gguf>
@@ -44,7 +44,7 @@ fit is omitted from the config. See `docs/plans/cpu-residency-budget.md`.
 `--kv-unified-per-slot X` sizes the shared KV pool to `parallel × X`, which is
 byte-identical to a `-c parallel*X` pool (validated against `llama-fit-params`).
 
-## Roles and flags
+## flags: Roles and flags
 
 - `embeddings` → `--embedding --embd-normalize 2`.
 - `rerank` → `--rerank --pooling rank`.
@@ -60,7 +60,7 @@ byte-identical to a `-c parallel*X` pool (validated against `llama-fit-params`).
   MiniCPM-V 4.7 1B and Qwen3.8-27B drafts. See SPEC.md, "Single-sequence draft
   engines".
 
-## profiles.yaml
+## profiles.yaml: profiles.yaml
 
 - `llama_server: {args: "...", batch: N, ubatch: M}` — fleet-wide args and the
   first-class batch keys. Precedence: `built-ins < args < role flags <
@@ -74,14 +74,14 @@ byte-identical to a `-c parallel*X` pool (validated against `llama-fit-params`).
   trigger a re-measure. Only memory-relevant flags do. Stamp tokens are
   shlex-quoted, so a value containing spaces survives the round trip.
 
-## VRAM
+## VRAM: VRAM
 
 Affine fit-params model (`llama-fit-params`): `model_mib + kv_per_token × ctx ×
 slots + slot_mib + compute_mib`, per `cache_type`. Measurements are persisted
 in the sidecar `derived:` block; `--remeasure` re-runs them. See
 `SPEC.md`.
 
-## See also
+## also: See also
 
 - [`SPEC.md` → Context Management](../../SPEC.md#context-management),
   [→ MTP Speculative Decoding](../../SPEC.md#mtp-speculative-decoding),

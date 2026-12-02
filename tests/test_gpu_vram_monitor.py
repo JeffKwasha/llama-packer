@@ -35,8 +35,7 @@ def _proc(tmp_path, pid, *, client="100", vram="711892 KiB",
     return root
 
 
-def test_fdinfo_reports_per_process_vram(tmp_path):
-    # Validates: extras/gpu_vram_monitor.py, module docstring: fdinfo gives
+def test_fdinfo_reports_per_process_vram(tmp_path):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     # per-process VRAM without root or debugfs.
     _proc(tmp_path, 4242)
     procs = mon.sample_gpu_processes_fdinfo(tmp_path)
@@ -47,16 +46,14 @@ def test_fdinfo_reports_per_process_vram(tmp_path):
     assert procs[0]["gtt_mib"] == 11.1
 
 
-def test_fdinfo_counts_a_client_once_across_fds(tmp_path):
-    # Validates: extras/gpu_vram_monitor.py, 'drm-client-id' dedupe: several
+def test_fdinfo_counts_a_client_once_across_fds(tmp_path):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     # render-node fds on one client are one allocation.
     _proc(tmp_path, 4242, fds=3)
     assert len(mon.sample_gpu_processes_fdinfo(tmp_path)) == 1
     assert mon.sample_gpu_processes_fdinfo(tmp_path)[0]["vram_mib"] == 695.2
 
 
-def test_fdinfo_sums_distinct_clients_in_one_process(tmp_path):
-    # Validates: extras/gpu_vram_monitor.py, module docstring: distinct GPU
+def test_fdinfo_sums_distinct_clients_in_one_process(tmp_path):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     # clients in one process are separate allocations and are summed.
     root = _proc(tmp_path, 4242, client="100", vram="1024 KiB", fds=1)
     extra = root / "fdinfo" / "9"
@@ -67,10 +64,8 @@ def test_fdinfo_sums_distinct_clients_in_one_process(tmp_path):
     assert procs[0]["vram_mib"] == 3.0
 
 
-def test_attribution_reports_incomplete_when_gpu_is_busy_but_unreadable(
+def test_attribution_reports_incomplete_when_gpu_is_busy_but_unreadable(  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
         monkeypatch, tmp_path):
-    # Validates: extras/gpu_vram_monitor.py, module docstring: no processes
-    # Validates: DEPLOY_FDINFO_ATTRIBUTION_REPORTS_SCOPE — tests/test_gpu_vram_monitor.py
     # with VRAM figures while the GPU is in use is an explicit warning, not
     # an empty list a caller can mistake for an idle GPU.
     monkeypatch.setattr(mon, "sample_gpu_processes_with_source",
@@ -83,8 +78,7 @@ def test_attribution_reports_incomplete_when_gpu_is_busy_but_unreadable(
     assert sample["attribution"]["source"] == "none"
 
 
-def test_attribution_names_fdinfo_when_it_reports_vram(monkeypatch):
-    # Validates: extras/gpu_vram_monitor.py, module docstring: the source is
+def test_attribution_names_fdinfo_when_it_reports_vram(monkeypatch):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     # named so a consumer knows the scope of the figures.
     monkeypatch.setattr(mon, "sample_gpu_processes_with_source",
                         lambda: ([{"pid": 1, "vram_mib": 695.2}], "fdinfo"))
@@ -94,8 +88,7 @@ def test_attribution_names_fdinfo_when_it_reports_vram(monkeypatch):
     assert sample["attribution"]["complete"] is True
 
 
-def test_fdinfo_ignores_unreadable_and_non_gpu_fds(tmp_path):
-    # Validates: extras/gpu_vram_monitor.py, module docstring: a process the
+def test_fdinfo_ignores_unreadable_and_non_gpu_fds(tmp_path):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     # caller cannot inspect is skipped, not reported with a bogus zero.
     root = _proc(tmp_path, 4242, vram="no such value", fds=1)
     (root / "fd" / "3").unlink()

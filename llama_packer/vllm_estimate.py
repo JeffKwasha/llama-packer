@@ -1,4 +1,3 @@
-# llama_packer/vllm_estimate.py
 """vLLM memory estimation for the ``vllm`` / ``vllm-docker`` backends.
 
 llama.cpp models are measured by ``llama-fit-params``; vLLM has no equivalent
@@ -19,7 +18,7 @@ from llama_packer.consts import _KV_CACHE_BYTES
 logger = logging.getLogger(__name__)
 
 
-def estimate_vllm(
+def estimate_vllm(  # §VLLM_BACKEND_ESTIMATION
     hf_repo: str,
     design_ctx: int,
     tensor_parallel_size: int = 1,

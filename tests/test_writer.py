@@ -1,4 +1,3 @@
-# tests/test_writer.py
 """Command assembly: backends, cli_args, chat templates, role flags."""
 
 from __future__ import annotations
@@ -23,16 +22,13 @@ def _entry(make_model, stem="m", backend="llama-server", **frontmatter):
     )
 
 
-def test_cli_args_emitted_once(make_model):
-    # Regression: cli_args used to be injected twice (template `extra` hole
+def test_cli_args_emitted_once(make_model):  # §LLAMA_SERVER_BACKEND_SHAPE
     # plus the trailing frontmatter append).
-    # Validates: SPEC.md, 'Output Format': cli_args appear once in the command, never twice.
     _, entry = _entry(make_model, cli_args="--seed 42")
     assert entry["cmd"].count("--seed 42") == 1
 
 
-def test_chat_cmd_shape(make_model):
-    # Validates: SPEC.md, 'Output Format': cmd is the llama-server invocation, with the port placeholder, the model path and the cache flags
+def test_chat_cmd_shape(make_model):  # §LLAMA_SERVER_BACKEND_SHAPE
     _, entry = _entry(make_model)
     cmd = entry["cmd"]
     assert cmd.startswith("/opt/llama-server --port ${PORT} -m ")
@@ -42,14 +38,12 @@ def test_chat_cmd_shape(make_model):
     assert "--cache-type-k q8_0 --cache-type-v q8_0" in cmd
 
 
-def test_cpu_served_uses_cpu_layers(make_model):
-    # Validates: docs/backends/llama-server.md, 'Command shape': --n-gpu-layers 0 is emitted only when the model is CPU-served
+def test_cpu_served_uses_cpu_layers(make_model):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     _, entry = _entry(make_model, device="cpu")
     assert "--n-gpu-layers 0" in entry["cmd"]
 
 
-def test_capabilities_context_is_served_window(make_model):
-    # Validates: FLOW_CAPABILITIES_CONTEXT_SERVED_WINDOW — SPEC.md §Model Metadata
+def test_capabilities_context_is_served_window(make_model):  # §SPEC_SPECIFICATION_METADATA
     model = make_model("m", backend="llama-server")
     _, entry = _build_entry(
         model, parallel=1, cache_type="q8_0",
@@ -64,10 +58,8 @@ def test_capabilities_context_is_served_window(make_model):
     assert "--kv-unified-per-slot 131072" in entry["cmd"]
 
 
-def test_sidecar_lowers_max_output_tokens(make_model):
-    # Validates: FLOW_MAX_OUTPUT_TOKENS_CANNOT_RAISE_WINDOW — SPEC.md §Model Metadata
+def test_sidecar_lowers_max_output_tokens(make_model):  # §SPEC_SPECIFICATION_METADATA
     # generation ceiling below the served window.
-    # Validates: FLOW_MAX_OUTPUT_TOKENS_CANNOT_RAISE_WINDOW — SPEC.md §Model Metadata
     model = make_model("m", backend="llama-server", max_output_tokens=32768)
     _, entry = _build_entry(
         model, parallel=1, cache_type="q8_0",
@@ -78,10 +70,8 @@ def test_sidecar_lowers_max_output_tokens(make_model):
     assert entry["metadata"]["max_output_tokens"] == 32768
 
 
-def test_max_output_tokens_never_exceeds_the_served_window(make_model):
-    # Validates: FLOW_MAX_OUTPUT_TOKENS_CANNOT_RAISE_WINDOW — SPEC.md §Model Metadata
+def test_max_output_tokens_never_exceeds_the_served_window(make_model):  # §SPEC_SPECIFICATION_METADATA
     # to the served window even when the sidecar asks for more.
-    # Validates: FLOW_MAX_OUTPUT_TOKENS_CANNOT_RAISE_WINDOW — SPEC.md §Model Metadata
     model = make_model("m", backend="llama-server", max_output_tokens=262144)
     _, entry = _build_entry(
         model, parallel=1, cache_type="q8_0",
@@ -92,10 +82,9 @@ def test_max_output_tokens_never_exceeds_the_served_window(make_model):
     assert entry["metadata"]["max_output_tokens"] == 65536
 
 
-def test_no_context_max_or_token_limits_when_nothing_is_folded(make_model):
+def test_no_context_max_or_token_limits_when_nothing_is_folded(make_model):  # §SPEC_SPECIFICATION_METADATA
     # At full design context there is no fold to report, and non-chat roles
     # have no token-generation limits to advertise.
-    # Validates: SPEC.md, 'Output Format': Build a single llama-swap config entry for a model+profile group.
     model = make_model("m", backend="llama-server", role="embeddings")
     _, entry = _build_entry(
         model, parallel=1, cache_type="q8_0",
@@ -108,8 +97,7 @@ def test_no_context_max_or_token_limits_when_nothing_is_folded(make_model):
     assert "max_output_tokens" not in entry["metadata"]
 
 
-def test_vllm_binary_cmd(make_model):
-    # Validates: docs/backends/vllm.md, 'Command shape': the vLLM entry serves the repo with --max-model-len.
+def test_vllm_binary_cmd(make_model):  # §VLLM_BACKEND_SHAPE
     _, entry = _entry(
         make_model, "v", backend="vllm", hf_repo="org/model", context_length=65536,
     )
@@ -120,8 +108,7 @@ def test_vllm_binary_cmd(make_model):
     assert "--gpu-memory-utilization" in cmd
 
 
-def test_vllm_docker_cmd(make_model):
-    # Validates: docs/backends/vllm.md, 'Command shape': the vLLM container entry runs the image, not the host binary.
+def test_vllm_docker_cmd(make_model):  # §VLLM_BACKEND_DOCKER_PODMAN
     _, entry = _entry(
         make_model, "d", backend="vllm-docker", hf_repo="org/model",
     )
@@ -131,13 +118,12 @@ def test_vllm_docker_cmd(make_model):
     assert "--served-model-name ${MODEL_ID}" in cmd
 
 
-def test_vllm_docker_lifecycle_fields(make_model):
+def test_vllm_docker_lifecycle_fields(make_model):  # §VLLM_BACKEND_DOCKER_PODMAN
     # Container backends get llama-swap's docker orchestration fields: cmdStop
     # stops the container itself (a swap/unload would otherwise kill only the
     # docker run client), unloadTimeout exceeds the stop grace, and the
     # explicit proxy field (upstream: "the single most common configuration
     # error" for containers).
-    # Validates: docs/backends/vllm.md, 'Command shape': the container entry carries its lifecycle fields.
     _, entry = _entry(make_model, "d", backend="vllm-docker", hf_repo="org/model")
     assert entry["cmdStop"] == "docker stop ${MODEL_ID}"
     assert entry["unloadTimeout"] == 30
@@ -149,14 +135,12 @@ def test_vllm_docker_lifecycle_fields(make_model):
     assert "proxy" not in llama_entry
 
 
-def test_embeddings_role_flags(make_model):
-    # Validates: docs/backends/llama-server.md, 'Roles and flags': the embeddings role adds --embedding --embd-normalize 2
+def test_embeddings_role_flags(make_model):  # §LLAMA_SERVER_BACKEND_FLAGS
     _, entry = _entry(make_model, "e", role="embeddings")
     assert "--embedding --embd-normalize 2" in entry["cmd"]
 
 
-def test_embeddings_capability_is_advertised(make_model):
-    # Validates: SPEC.md, 'Output Format': an embeddings entry carries
+def test_embeddings_capability_is_advertised(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
     # capabilities.embeddings, which llama-swap uses to class it; a chat entry
     # does not claim it.
     _, entry = _entry(make_model, "e", role="embeddings")
@@ -165,14 +149,12 @@ def test_embeddings_capability_is_advertised(make_model):
     assert chat["capabilities"]["embeddings"] is False
 
 
-def test_rerank_role_flags(make_model):
-    # Validates: docs/backends/llama-server.md, 'Roles and flags': the rerank role adds --rerank --pooling rank
+def test_rerank_role_flags(make_model):  # §LLAMA_SERVER_BACKEND_FLAGS
     _, entry = _entry(make_model, "r", role="rerank")
     assert "--rerank --pooling rank" in entry["cmd"]
 
 
-def test_chat_template_emitted(make_model, tmp_path):
-    # Validates: docs/backends/llama-server.md, 'Command shape': the chat template is passed as --chat-template-file, with --jinja
+def test_chat_template_emitted(make_model, tmp_path):  # §LLAMA_SERVER_BACKEND_SHAPE
     tpl = tmp_path / "qwen.jinja"
     tpl.write_text("x")
     model = make_model("q", backend="llama-server")
@@ -187,8 +169,7 @@ def test_chat_template_emitted(make_model, tmp_path):
     assert "qwen" in entry["metadata"]["chat_template"]
 
 
-def test_chat_template_kwargs_exposed(make_model, tmp_path):
-    # Validates: SPEC.md, 'Override Rules': the chat template's declared kwargs are exposed to clients for per-request control
+def test_chat_template_kwargs_exposed(make_model, tmp_path):  # §SPEC_SPECIFICATION_METADATA
     tpl = tmp_path / "qwen.jinja"
     tpl.write_text("x")
     model = make_model("q", backend="llama-server",
@@ -203,9 +184,8 @@ def test_chat_template_kwargs_exposed(make_model, tmp_path):
     assert entry["metadata"]["chat_template_kwargs"] == {"enable_thinking": False}
 
 
-def test_image_token_metadata_exposed(make_model, tmp_path):
+def test_image_token_metadata_exposed(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
     # Declared image token bounds flow to metadata (client-facing) and cmd.
-    # Validates: SPEC.md, 'Output Format': the image token bounds are exposed to clients.
     (tmp_path / "v-mmproj.gguf").write_bytes(b"mm")
     _, entry = _entry(make_model, "v",
                       mmproj={"file": "v-mmproj.gguf",
@@ -217,8 +197,7 @@ def test_image_token_metadata_exposed(make_model, tmp_path):
     assert "--image-min-tokens 1024 --image-max-tokens 4096" in entry["cmd"]
 
 
-def test_build_config_skips_unsupported_and_emits(make_model, monkeypatch):
-    # Validates: SPEC.md, 'Writer module': build_config composes filter, plan and emit, so a rejected model never reaches the output
+def test_build_config_skips_unsupported_and_emits(make_model, monkeypatch):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     from llama_packer.writer import build_config
 
     llama = make_model("chat", backend="llama-server", context_length=8192,
@@ -245,11 +224,10 @@ def test_build_config_skips_unsupported_and_emits(make_model, monkeypatch):
     assert not any(i.startswith("bad") for i in ids), ids
 
 
-def test_build_config_filters_before_vram_passes(make_model, monkeypatch):
+def test_build_config_filters_before_vram_passes(make_model, monkeypatch):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     # The unsupported-model filter must run BEFORE the mmproj VRAM pre-pass:
     # rejected models must never reach solve_context.  The model gets an mmproj
     # companion so the pre-pass would otherwise consult it.
-    # Validates: SPEC.md, 'Output Format': Build llama-swap config from list of Model objects. Composes the pipeline.
     from llama_packer.writer import build_config
 
     bad_vllm = make_model("bad", backend="vllm", mmproj="bad-mmproj.gguf")
@@ -272,8 +250,7 @@ def test_build_config_filters_before_vram_passes(make_model, monkeypatch):
     assert config["models"] == {}
 
 
-def test_build_config_disables_over_budget_model(make_model, monkeypatch):
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': a model whose every rung is over budget produces no entry at all
+def test_build_config_disables_over_budget_model(make_model, monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     """A model whose weights exceed the budget must not be emitted —
     it would be a load-time OOM landmine."""
     from llama_packer.writer import build_config
@@ -297,10 +274,9 @@ def test_build_config_disables_over_budget_model(make_model, monkeypatch):
     assert config["models"] == {}
 
 
-def test_sidecar_cache_type_drives_cmd(make_model, monkeypatch):
+def test_sidecar_cache_type_drives_cmd(make_model, monkeypatch):  # §SPEC_SPECIFICATION_CACHETYPE
     # A sidecar cache_type overrides the profile default for both the emitted
     # flags and the VRAM calc (which the grouped cache_type threads through).
-    # Validates: SPEC.md, 'Output Format': the sidecar's cache type reaches the command.
     from llama_packer.writer import build_config
 
     m = make_model("chat", backend="llama-server", context_length=8192,
@@ -318,14 +294,12 @@ def test_sidecar_cache_type_drives_cmd(make_model, monkeypatch):
     assert "--cache-type-k f16 --cache-type-v f16" in cmd
 
 
-def test_cache_type_and_parallel_not_in_metadata(make_model):
-    # Validates: SPEC.md, 'Model Metadata': the builder-consumed keys - cache_type, parallel - are not passed through to the client
+def test_cache_type_and_parallel_not_in_metadata(make_model):  # §SPEC_SPECIFICATION_METADATA
     _, entry = _entry(make_model, cache_type="f16", parallel=2)
     assert "cache_type" not in entry["metadata"]
     assert "parallel" not in entry["metadata"]
 
 
-# ── Directional modalities ────────────────────────────────────────────────
 # llama-swap derives badges from capabilities.in/out: image = image INPUT,
 # Image Gen = text→image OUT, Img→Img = image→image.  A VLM must therefore
 # never advertise image on the output side.  `vision` was removed: the
@@ -346,10 +320,8 @@ def _entry_of(model):
     )[1]
 
 
-def test_image_is_input_only(make_model, tmp_path):
-    # Regression: in/out used to share one modality list, so every VLM also
+def test_image_is_input_only(make_model, tmp_path):  # §LLAMA_SWAP_THEM_CAPABILITIES
     # showed llama-swap's "Image Gen" and "Img→Img" badges.
-    # Validates: SPEC.md, 'Output Format': image is an input modality, never an output one.
     (tmp_path / "v-mmproj.gguf").write_bytes(b"x")
     model = make_model("v", mmproj="v-mmproj.gguf", capabilities=["image"])
     caps = _entry_of(model)["capabilities"]
@@ -357,9 +329,8 @@ def test_image_is_input_only(make_model, tmp_path):
     assert caps["out"] == ["text"]
 
 
-def test_vision_capability_removed(make_model, caplog):
+def test_vision_capability_removed(make_model, caplog):  # §LLAMA_SWAP_THEM_CAPABILITIES
     # `vision` is not a llama-swap modality: it errors and adds no badge.
-    # Validates: SPEC.md, 'Output Format': the removed vision capability is not advertised.
     model = make_model("v", capabilities=["vision"])
     with caplog.at_level(logging.ERROR, logger="llama_packer.writer"):
         _filter_supported([model], "q8_0")
@@ -370,9 +341,7 @@ def test_vision_capability_removed(make_model, caplog):
                for r in caplog.records if r.levelno >= logging.ERROR)
 
 
-def test_mmproj_capability_check_is_role_agnostic(make_model, tmp_path, caplog):
-    # Validates: docs/architecture.md, '_filter_supported': role names are
-    # Validates: ARCH_MMPROJ_CHECK_IGNORES_ROLE_NAMES — tests/test_writer.py
+def test_mmproj_capability_check_is_role_agnostic(make_model, tmp_path, caplog):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     # operator-defined, so the companion/capability check cannot key on them.
     (tmp_path / "v-mmproj.gguf").write_bytes(b"x")
     warnings = {}
@@ -390,24 +359,21 @@ def test_mmproj_capability_check_is_role_agnostic(make_model, tmp_path, caplog):
     assert strip(warnings["embeddings"][0]) == strip(warnings["my_custom_role"][0])
 
 
-def test_video_is_input_only(make_model):
+def test_video_is_input_only(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
     # video input without a video-generating arch stays input-only.
-    # Validates: SPEC.md, 'Output Format': video is an input modality.
     caps = _entry_of(make_model("d", capabilities=["video"]))["capabilities"]
     assert caps["in"] == ["text", "video"]
     assert caps["out"] == ["text"]
 
 
-def test_video_omni_outputs_video(make_model):
-    # Validates: SPEC.md, 'Output Format': the capabilities block advertises the output modalities the serving actually has
+def test_video_omni_outputs_video(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
     caps = _entry_of(make_model("o", architecture="omni",
                                 capabilities=["video"]))["capabilities"]
     assert caps["in"] == ["text", "video"]
     assert caps["out"] == ["text", "video"]
 
 
-def test_dropped_mmproj_removes_video_input(make_model, tmp_path):
-    # Validates: SPEC.md, 'Entry ids name the task, not the solve': a no-mmproj serving drops the i and v flags
+def test_dropped_mmproj_removes_video_input(make_model, tmp_path):  # §LLAMA_SWAP_THEM_CAPABILITIES
     (tmp_path / "d-mmproj.gguf").write_bytes(b"x")
     model = make_model("d", mmproj={"file": "d-mmproj.gguf",
                                     "capabilities": ["image", "video"]})
@@ -428,9 +394,8 @@ def test_dropped_mmproj_removes_video_input(make_model, tmp_path):
     assert entry["metadata"]["mmproj_skipped"] is True
 
 
-def test_mmproj_without_capability_warns(make_model, tmp_path, caplog):
+def test_mmproj_without_capability_warns(make_model, tmp_path, caplog):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     # Projection costs VRAM but is not advertised — must warn.
-    # Validates: SPEC.md, 'Output Format': a projector without the image capability is warned about.
     (tmp_path / "w-mmproj.gguf").write_bytes(b"x")
     model = make_model("w", mmproj={"file": "w-mmproj.gguf"})
     with caplog.at_level(logging.WARNING, logger="llama_packer.writer"):
@@ -439,10 +404,9 @@ def test_mmproj_without_capability_warns(make_model, tmp_path, caplog):
                for r in caplog.records if r.levelno == logging.WARNING)
 
 
-def test_image_without_mmproj_no_warning(make_model, caplog):
+def test_image_without_mmproj_no_warning(make_model, caplog):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     # Baked-in image support is common (no mmproj file) — no warning:
     # we don't warn about things that might be wrong.
-    # Validates: SPEC.md, 'Output Format': an image capability without a projector is not warned about.
     model = make_model("b", capabilities=["image"])
     with caplog.at_level(logging.WARNING, logger="llama_packer.writer"):
         supported = _filter_supported([model], "q8_0")
@@ -450,23 +414,20 @@ def test_image_without_mmproj_no_warning(make_model, caplog):
     assert not [r for r in caplog.records if r.levelno == logging.WARNING]
 
 
-def test_audio_capability_is_input_only(make_model):
+def test_audio_capability_is_input_only(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
     # audio → Transcription badge only; Speech requires an explicit output.
-    # Validates: SPEC.md, 'Output Format': audio is an input modality.
     caps = _entry_of(make_model("a", capabilities=["audio"]))["capabilities"]
     assert caps["in"] == ["text", "audio"]
     assert caps["out"] == ["text"]
 
 
-def test_speech_capability_adds_audio_output(make_model):
-    # Validates: SPEC.md, 'Output Format': the speech capability adds audio to the output modalities
+def test_speech_capability_adds_audio_output(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
     caps = _entry_of(make_model("s", capabilities=["speech"]))["capabilities"]
     assert caps["in"] == ["text"]
     assert caps["out"] == ["text", "audio"]
 
 
-def test_dropped_mmproj_removes_image_input_not_output(make_model, tmp_path):
-    # Validates: SPEC.md, 'Entry ids name the task, not the solve': a no-mmproj serving drops the image input but keeps the output modalities
+def test_dropped_mmproj_removes_image_input_not_output(make_model, tmp_path):  # §LLAMA_SWAP_THEM_CAPABILITIES
     (tmp_path / "t-mmproj.gguf").write_bytes(b"x")
     model = make_model("t", mmproj={"file": "t-mmproj.gguf",
                                     "capabilities": ["image"]})
@@ -487,47 +448,40 @@ def test_dropped_mmproj_removes_image_input_not_output(make_model, tmp_path):
 
 
 
-# ── s2t (whisper-server) role ─────────────────────────────────────────────
 
-def test_s2t_role_is_audio_in_text_out(make_model):
-    # Validates: SPEC.md, 'Audio Backend (whisper-server)': the s2t role is audio in, text out
+def test_s2t_role_is_audio_in_text_out(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
     model = make_model("w", role="s2t")
     caps = _entry_of(model)["capabilities"]
     assert caps["in"] == ["audio"]
     assert caps["out"] == ["text"]
 
 
-def test_s2t_entry_gets_proxy_fields(make_model):
+def test_s2t_entry_gets_proxy_fields(make_model):  # §WHISPER_SERVER_BACKEND
     # Proxied backends (whisper-server) must emit proxy + checkEndpoint "/"
     # — llama-swap's default /health never returns 200 for them.
-    # Validates: SPEC.md, 'Output Format': an s2t entry is proxied and carries its health check.
     model = make_model("w", role="s2t", backend="whisper-server")
     entry = _entry_of(model)
     assert entry["proxy"] == "http://127.0.0.1:${PORT}"
     assert entry["checkEndpoint"] == "/"
 
 
-def test_chat_models_still_have_no_proxy_fields(make_model):
-    # Validates: docs/backends/llama-server.md, 'Backend: llama-server': llama-server is not proxied: llama-swap manages the process and proxies by port
+def test_chat_models_still_have_no_proxy_fields(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
     entry = _entry_of(make_model("m"))
     assert "proxy" not in entry
     assert "checkEndpoint" not in entry
 
 
-# ── t2s role capabilities (serving backend: audio-cpp) ───────────────────
 
-def test_t2s_role_is_text_in_audio_out(make_model):
-    # Validates: SPEC.md, 'Audio Backend (audio-cpp)': the t2s role is text in, audio out
+def test_t2s_role_is_text_in_audio_out(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
     model = make_model("k", role="t2s")
     caps = _entry_of(model)["capabilities"]
     assert caps["in"] == ["text"]
     assert caps["out"] == ["audio"]
 
 
-def test_audio_cpp_entry_proxy_and_health(make_model):
+def test_audio_cpp_entry_proxy_and_health(make_model):  # §AUDIO_CPP_BACKEND_ENTRY
     # audio.cpp is a proxied HTTP service: llama-swap needs proxy + its own
     # health path (/health), unlike sd-server/whisper-server which answer "/".
-    # Validates: SPEC.md, 'Output Format': Build a single llama-swap config entry for a model+profile group.
     model = make_model("a", role="t2s", backend="audio-cpp")
     _, entry = _build_entry(
         model, parallel=1, cache_type="q8_0",
@@ -543,10 +497,8 @@ def test_audio_cpp_entry_proxy_and_health(make_model):
     assert "\n" in entry["cmd"]  # heredoc newlines survive emit (_strip_repeat_ws)
 
 
-# ── config serialization contract ─────────────────────────────────────────
 
-def test_emitted_config_plain_is_a_plain_dict():
-    # Validates: SPEC.md, 'Output Format': the emitted config is a plain dict, with no YAML tags in it
+def test_emitted_config_plain_is_a_plain_dict():  # §ARCHITECTURE_ARCHITECTURE_OWNS
     from llama_packer.writer import EmittedConfig
 
     ec = EmittedConfig({"models": {"m": {"cmd": "x"}}},
@@ -558,8 +510,7 @@ def test_emitted_config_plain_is_a_plain_dict():
     assert ec.entry_ids_by_stem == {"m": ["m"]}
 
 
-def test_write_yaml_round_trips_without_python_tags(tmp_path):
-    # Validates: SPEC.md, 'llama-swap YAML (`write_yaml()`)': the YAML is written with literal block scalars, not Python tags
+def test_write_yaml_round_trips_without_python_tags(tmp_path):  # §SPEC_SPECIFICATION_FORMAT_WRITEYAML
     import yaml
 
     from llama_packer.writer import EmittedConfig, write_yaml
@@ -574,8 +525,7 @@ def test_write_yaml_round_trips_without_python_tags(tmp_path):
     assert "python/object" not in text
 
 
-def test_write_yaml_accepts_plain_dict(tmp_path):
-    # Validates: SPEC.md, 'llama-swap YAML (`write_yaml()`)': each model entry produces cmd, name, description, filters.setParamsByID, metadata, capabilities, env and concurrencyLimit
+def test_write_yaml_accepts_plain_dict(tmp_path):  # §SPEC_SPECIFICATION_FORMAT_WRITEYAML
     import yaml
 
     from llama_packer.writer import write_yaml
@@ -586,10 +536,8 @@ def test_write_yaml_accepts_plain_dict(tmp_path):
     assert yaml.safe_load(out.read_text()) == cfg
 
 
-def test_write_yaml_preserves_heredoc_newlines(tmp_path, make_model):
-    # Regression: multi-line cmd (audio-cpp heredoc) must round-trip with
+def test_write_yaml_preserves_heredoc_newlines(tmp_path, make_model):  # §SPEC_SPECIFICATION_FORMAT_WRITEYAML
     # newlines intact — PyYAML's default folded style collapses them.
-    # Validates: SPEC.md, 'Output Format': a heredoc keeps its newlines in the emitted YAML.
     import yaml
 
     from llama_packer.backends import get_backend
@@ -605,8 +553,7 @@ def test_write_yaml_preserves_heredoc_newlines(tmp_path, make_model):
     assert yaml.safe_load(text)["models"]["m"]["cmd"] == cmd
 
 
-def test_overallocation_guard_catches_an_injected_violation(make_model, caplog):
-    # Validates: FLOW_NO_ENTRY_EXCEEDS_VRAM — SPEC.md §VRAM Allocation
+def test_overallocation_guard_catches_an_injected_violation(make_model, caplog):  # §SPEC_SPECIFICATION_ALLOCATION
     # An injected over-budget entry is removed at ERROR, never emitted.
     import logging
 
@@ -637,11 +584,10 @@ def test_overallocation_guard_catches_an_injected_violation(make_model, caplog):
     assert config["models"] == {}
 
 
-def test_overallocation_guard_is_quiet_when_the_plan_is_sane(make_model,
+def test_overallocation_guard_is_quiet_when_the_plan_is_sane(make_model,  # §SPEC_SPECIFICATION_ALLOCATION
                                                              monkeypatch, caplog):
     """The other half: silence when the plan is fine.
 
-    Validates: FLOW_OVERALLOCATION_GUARD_QUIET_WHEN_SANE — SPEC.md §VRAM Allocation
     """
     import logging
     from llama_packer.writer import build_config
@@ -658,23 +604,9 @@ def test_overallocation_guard_is_quiet_when_the_plan_is_sane(make_model,
     assert config["models"], "a sane model was dropped"
 
 
-# ── the entry id reaches the engines that route on it ───────────────────────
 
 
-def test_audio_entry_id_matches_the_id_the_engine_validates(make_model):
-    # Validates: SPEC.md, 'Entry ids name the task, not the solve': anything that references an entry must resolve through the emitted ids
-    """The whole point, end to end: one string, both sides.
-
-    llama-swap routes on the entry id (`kokoro-82m.s`); audio.cpp validates the
-    requested model against `models[].id` in the server.json embedded in the
-    entry's own `cmd`. They were different strings, so every audio request
-    came back "unknown model id" while the entry's health check passed — the
-    pair that made this look like a routing problem rather than a naming one.
-
-    The tail used to be appended to the id *after* `_build_entry` returned,
-    which is why no backend could see it and why fixing the backend alone was
-    impossible.
-    """
+def test_audio_entry_id_matches_the_id_the_engine_validates(make_model):  # §AUDIO_CPP_BACKEND_ENTRY
     import json
     import re
 
@@ -699,8 +631,7 @@ def test_audio_entry_id_matches_the_id_the_engine_validates(make_model):
     assert [m["id"] for m in served["models"]] == [entry_id]
 
 
-def test_a_plain_text_entry_carries_no_tail(make_model):
-    # Validates: SPEC.md, 'Entry ids name the task, not the solve': the flag segment is omitted entirely for a plain text-in/text-out serving
+def test_a_plain_text_entry_carries_no_tail(make_model):  # §SPEC_SPECIFICATION_FORMAT
     """No flags segment means no suffix, and the id stays the bare stem."""
     _, entry = _build_entry(
         make_model("qwen3-8b", backend="llama-server"),

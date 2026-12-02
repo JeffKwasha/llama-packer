@@ -1,4 +1,3 @@
-# llama_packer/backends/llama_server.py
 """llama-server backend: GGUF chat / embeddings / rerank serving."""
 
 from __future__ import annotations
@@ -25,7 +24,7 @@ _warned_static_arch: set[str] = set()
 _warned_cli_batch: set[str] = set()
 
 
-class LlamaServerBackend(BaseBackend):
+class LlamaServerBackend(BaseBackend):  # §LLAMA_SERVER_BACKEND
     name = "llama-server"
     formats = frozenset({".gguf"})
     endpoints = ENGINE_ENDPOINTS["llama-server"]
@@ -78,7 +77,7 @@ class LlamaServerBackend(BaseBackend):
                 "mmproj companion; flags skipped", model.stem)
             return []
         if not include_mmproj:
-            return []  # text-only variant: vision not served, silently skip
+            return []
         arch = model.arch if model.gguf_path else None
         if arch in _STATIC_IMAGE_ARCHES:
             msg = (f"image tokens: {model.stem}: arch {arch!r} has a "

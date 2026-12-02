@@ -1,4 +1,3 @@
-# tests/test_dirconfig.py
 """Directory-scoped models.yaml: frontmatter defaults, scoped overrides,
 precedence (inner > outer > global), and validation.
 
@@ -40,10 +39,8 @@ def _discover(root, profiles_cfg=None):
     return Model.from_dir(root, generate_stubs=False, stack=stack)
 
 
-# ── Frontmatter defaults inheritance ──────────────────────────────────────
 
-def test_defaults_inherit_inner_beats_outer_beats_sidecar(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': a
+def test_defaults_inherit_inner_beats_outer_beats_sidecar(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     # directory's defaults are inherited inner > outer, and the sidecar's
     # own key wins over both.
     root = tmp_path / "models"
@@ -65,8 +62,7 @@ def test_defaults_inherit_inner_beats_outer_beats_sidecar(tmp_path):
     assert by_stem["plain"].frontmatter["context_length"] == 8192
 
 
-def test_forbidden_default_keys_rejected(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': a default that would set a per-model key is rejected by name.
+def test_forbidden_default_keys_rejected(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     d = tmp_path / "sub"
     d.mkdir()
     (d / "models.yaml").write_text("defaults:\n  name: evil\n")
@@ -74,7 +70,6 @@ def test_forbidden_default_keys_rejected(tmp_path):
         load_dir_config(d)
 
 
-# ── Scoped override rules ──────────────────────────────────────────────────
 
 def _pair_in(tmp_path, rel: str):
     """Write an <rel>.gguf + authored sidecar; return the sidecar path."""
@@ -85,8 +80,7 @@ def _pair_in(tmp_path, rel: str):
     return md
 
 
-def test_scoped_rule_applies_only_within_subtree(tmp_path):
-    # Validates: SPEC.md, 'Override Rules': a scoped rule reaches its own subtree and nothing outside it.
+def test_scoped_rule_applies_only_within_subtree(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     root = tmp_path / "models"
     qwen = root / "chat" / "qwen3"
     qwen.mkdir(parents=True)
@@ -102,8 +96,7 @@ def test_scoped_rule_applies_only_within_subtree(tmp_path):
     del inside
 
 
-def test_inner_scope_and_global_precedence(tmp_path):
-    # Validates: SPEC.md, 'Override Rules': an inner scope beats the global one, and untouched global keys still land.
+def test_inner_scope_and_global_precedence(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     root = tmp_path / "models"
     qwen = root / "chat" / "qwen3"
     qwen.mkdir(parents=True)
@@ -121,8 +114,7 @@ def test_inner_scope_and_global_precedence(tmp_path):
     assert m.frontmatter["cli_args"] == "--seed 7"
 
 
-def test_outer_scope_between_global_and_inner(tmp_path):
-    # Validates: SPEC.md, 'Override Rules': the order is sidecar, inner scope, outer scope, global scope.
+def test_outer_scope_between_global_and_inner(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     root = tmp_path / "models"
     outer = root / "chat"
     inner = root / "chat" / "qwen3"
@@ -140,8 +132,7 @@ def test_outer_scope_between_global_and_inner(tmp_path):
     assert by_stem["b"].frontmatter["chat_template"] == "outer.jinja"
 
 
-def test_malformed_scoped_rule_names_models_yaml(tmp_path):
-    # Validates: SPEC.md, 'Directory-scoped models.yaml': a malformed rule stops the run and names the file that carries it
+def test_malformed_scoped_rule_names_models_yaml(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     d = tmp_path / "chat"
     d.mkdir()
     (d / "models.yaml").write_text(
@@ -150,10 +141,9 @@ def test_malformed_scoped_rule_names_models_yaml(tmp_path):
         _discover(tmp_path)
 
 
-def test_defaults_and_rules_both_support_mmproj_false(tmp_path):
+def test_defaults_and_rules_both_support_mmproj_false(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     # The same key works at both precedence levels via the same engine:
     # directory defaults and pattern rules both disable the vision companion.
-    # Validates: SPEC.md, 'Override Rules': the same key works as a directory default and as a scoped rule.
     root = tmp_path / "models"
     for sub in ("d", "r"):
         (root / "vision" / sub).mkdir(parents=True)
@@ -170,10 +160,8 @@ def test_defaults_and_rules_both_support_mmproj_false(tmp_path):
     assert by_stem["r"].mmproj is None
 
 
-# ── Entry-id collision detection ───────────────────────────────────────────
 
-def test_emit_config_duplicate_id_raises(make_model):
-    # Validates: SPEC.md, 'Entry ids name the task, not the solve': two
+def test_emit_config_duplicate_id_raises(make_model):  # §SPEC_SPECIFICATION_FORMAT
     # sidecars that slug to the same id are a duplicate, and the run
     # stops.
     from llama_packer.writer import emit_config

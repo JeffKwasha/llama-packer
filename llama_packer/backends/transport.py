@@ -1,4 +1,3 @@
-# llama_packer/backends/transport.py
 """Transport — how a backend's server process is launched.
 
 A *backend* (engine) decides **what** to serve and composes its command line.
@@ -30,7 +29,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# In-container HF cache root (the upstream images' default HOME cache).  The
+#: In-container HF cache root (the upstream images' default HOME cache).  The
 # host HF_HOME root (the dir containing ``hub/``) is bind-mounted here and
 # HF_HUB_OFFLINE forbids downloads — llama-packer never fetches.
 CONTAINER_HF_HOME = "/root/.cache/huggingface"
@@ -42,7 +41,7 @@ TRANSPORT_PREFERENCE = ("host", "podman", "docker")
 
 
 @dataclass
-class PathMap:
+class PathMap:  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     """Host→process path translation for one command, plus its mounts."""
 
     refs: Mapping[Path, str] = field(default_factory=dict)
@@ -54,7 +53,7 @@ class PathMap:
 
 
 @dataclass(frozen=True)
-class Launch:
+class Launch:  # §DOCKER_TRANSPORT
     """Engine-supplied container launch details (ignored by the host)."""
 
     image: str | None = None
@@ -63,7 +62,7 @@ class Launch:
     env: tuple[str, ...] = ()
 
 
-class Transport(ABC):
+class Transport(ABC):  # §DOCKER_TRANSPORT
     """How a bound backend's process is launched and supervised."""
 
     name: str = "host"
@@ -94,13 +93,13 @@ class Transport(ABC):
         return serve_cmd
 
 
-class HostTransport(Transport):
+class HostTransport(Transport):  # §HOST_TRANSPORT
     """Launch the server as a bare child process on the host."""
 
     name = "host"
 
 
-def container_device_flags(vendor: str, runtime: str) -> str:
+def container_device_flags(vendor: str, runtime: str) -> str:  # §PODMAN_TRANSPORT
     """Vendor GPU pass-through flags for a container runtime.
 
     One home for GPU plumbing shared by every containerized engine.  docker
@@ -117,7 +116,7 @@ def container_device_flags(vendor: str, runtime: str) -> str:
     return ""
 
 
-class ContainerTransport(Transport):
+class ContainerTransport(Transport):  # §DOCKER_TRANSPORT
     """Launch the server inside a container runtime (docker, podman, …)."""
 
     container = True

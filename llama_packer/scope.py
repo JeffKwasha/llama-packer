@@ -1,4 +1,3 @@
-# llama_packer/scope.py
 """ScopeStack: the single select-and-set engine for sidecar data.
 
 Every way llama-packer sets key/value pairs on a model's frontmatter is one
@@ -38,14 +37,14 @@ logger = logging.getLogger(__name__)
 # what the model *is*); fleet layers are for how it *behaves*.  Setting one
 # in a scope's ``defaults:`` is legal but questionable — it papers over an
 # incomplete sidecar — so it warns.  (Rules cannot set most of these at all;
-# see ``overrides.OVERRIDE_KEYS``.)
+# see the override rule key set in ``overrides``.)
 INTRINSIC_KEYS = frozenset({
     "capabilities", "parameters", "quantization", "architecture",
     "base_model", "family", "finetune", "type",
 })
 
 
-class ScopeStack:
+class ScopeStack:  # §SPEC_SPECIFICATION_RULES
     """A depth-first stack of configuration scopes.
 
     Push one scope per level of the walk: the global ``overrides`` from

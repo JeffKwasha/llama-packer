@@ -31,7 +31,6 @@ CHECKSUMS_URL = "https://example.com/checksums.txt"
 CPP_URL = "https://example.com/llama-b11539-bin-ubuntu-vulkan-x64.tar.gz"
 
 
-# --- helpers ---------------------------------------------------------------
 
 
 def make_swap_tarball(text: str = "version: v262 (fake), built at 2026-10-03\n") -> bytes:
@@ -154,11 +153,9 @@ def _stub_plans(monkeypatch, calls, directories=None):
     monkeypatch.setattr(upd, "plan_engine", _engine)
 
 
-# --- version discovery / bookkeeping ---------------------------------------
 
 
-def test_highest_installed_ignores_non_numeric_suffix(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': Only an intact
+def test_highest_installed_ignores_non_numeric_suffix(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     # build counts; a truncated newer directory must not suppress a fetch.
     for name in ("llama-b11507", "llama-b8913"):
         entry = tmp_path / name
@@ -170,20 +167,17 @@ def test_highest_installed_ignores_non_numeric_suffix(tmp_path):
     assert upd.highest_installed(tmp_path) == 11507
 
 
-def test_highest_installed_empty(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': Highest installed llama.cpp build number among llama-b<NNNN> dirs.
+def test_highest_installed_empty(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     assert upd.highest_installed(tmp_path) == 0
 
 
-def test_cpp_build_number():
-    # Validates: docs/install.md, 'Where an update installs': 11507 from 'b11507'; None when the tag has no numeric build part.
+def test_cpp_build_number():  # §SPEC_SPECIFICATION_SELECTION
     assert upd.cpp_build_number("b11507") == 11507
     assert upd.cpp_build_number("11507") == 11507
     assert upd.cpp_build_number("v262") is None
 
 
-def test_prune_cpp_keeps_newest_n(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': Remove old llama-b<NNNN> dirs, keeping only the newest ``keep``.
+def test_prune_cpp_keeps_newest_n(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     for build in (10000, 11000, 11500, 11501, 11502):
         (tmp_path / f"llama-b{build}").mkdir()
     upd.prune_engine(upd.CPP, tmp_path, 3)
@@ -194,8 +188,7 @@ def test_prune_cpp_keeps_newest_n(tmp_path):
     ]
 
 
-def test_prune_cpp_noop_when_not_writable(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': cleanup only removes what this run may prune.
+def test_prune_cpp_noop_when_not_writable(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     for build in (10000, 11000, 11500, 11501):
         (tmp_path / f"llama-b{build}").mkdir()
     monkeypatch.setattr(upd, "_can_prune", lambda _p: False)
@@ -203,8 +196,7 @@ def test_prune_cpp_noop_when_not_writable(tmp_path, monkeypatch):
     assert len(list(tmp_path.iterdir())) == 4
 
 
-def test_prune_swap_keeps_newest_but_never_a_referenced_file(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': the newest is kept and a file something still points at is never removed.
+def test_prune_swap_keeps_newest_but_never_a_referenced_file(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     for version in (260, 261, 262):
         make_binary(tmp_path / f"llama-swap-v{version}", "stub")
     os.symlink("llama-swap-v260", tmp_path / "rollback-link")
@@ -217,16 +209,14 @@ def test_prune_swap_keeps_newest_but_never_a_referenced_file(tmp_path):
     assert (tmp_path / "llama-swap-v260").is_file()
 
 
-def test_prune_swap_removes_unreferenced(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': Remove old llama-swap-vNNN binaries.
+def test_prune_swap_removes_unreferenced(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     for version in (260, 261, 262):
         make_binary(tmp_path / f"llama-swap-v{version}", "stub")
     upd.prune_engine(upd.SWAP, tmp_path, 2)
     assert not (tmp_path / "llama-swap-v260").exists()
 
 
-def test_prune_swap_ignores_bak_and_foreign_files(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': Remove old llama-swap-vNNN binaries.
+def test_prune_swap_ignores_bak_and_foreign_files(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     for version in (260, 261):
         make_binary(tmp_path / f"llama-swap-v{version}", "stub")
     (tmp_path / "llama-swap.bak").write_bytes(b"x")
@@ -238,8 +228,7 @@ def test_prune_swap_ignores_bak_and_foreign_files(tmp_path):
     assert (tmp_path / "llama-swap").exists()
 
 
-def test_prune_swap_bogus_keep_defaults_to_one(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': Remove old llama-swap-vNNN binaries.
+def test_prune_swap_bogus_keep_defaults_to_one(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     for version in (260, 261, 262):
         make_binary(tmp_path / f"llama-swap-v{version}", "stub")
     upd.prune_engine(upd.SWAP, tmp_path, 0)
@@ -247,13 +236,11 @@ def test_prune_swap_bogus_keep_defaults_to_one(tmp_path):
     assert not (tmp_path / "llama-swap-v261").exists()
 
 
-# --- stable names ----------------------------------------------------------
 # The link is derived from the tree, not from the plan, so a run that died
 # between the promote and the link is finished by the next one.
 
 
-def test_ensure_links_follows_the_newest_installed_build(tmp_path):
-    # Validates: docs/install.md, 'The updater installs the engines': The stable symlink moves, superseded versions and the leftovers of interrupted runs are removed.
+def test_ensure_links_follows_the_newest_installed_build(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     for build in (11500, 11539):
         entry = tmp_path / f"llama-b{build}"
         entry.mkdir()
@@ -266,8 +253,7 @@ def test_ensure_links_follows_the_newest_installed_build(tmp_path):
         "./llama-b11539/llama-server"
 
 
-def test_ensure_links_creates_a_link_that_a_crash_never_wrote(tmp_path):
-    # Validates: docs/install.md, 'The updater installs the engines': Pruning runs on a no-op run too, so a tree that drifted converges.
+def test_ensure_links_creates_a_link_that_a_crash_never_wrote(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     entry = tmp_path / "llama-b11539"
     entry.mkdir()
     (entry / "llama-server").write_bytes(b"bin")
@@ -278,8 +264,7 @@ def test_ensure_links_creates_a_link_that_a_crash_never_wrote(tmp_path):
         "./llama-b11539/llama-server"
 
 
-def test_ensure_links_ignores_a_truncated_newer_entry(tmp_path):
-    # Validates: docs/install.md, 'The updater installs the engines': The stable symlink moves, superseded versions and the leftovers of interrupted runs are removed.
+def test_ensure_links_ignores_a_truncated_newer_entry(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     for build, write_binary in ((11500, True), (11539, False)):
         entry = tmp_path / f"llama-b{build}"
         entry.mkdir()
@@ -292,8 +277,7 @@ def test_ensure_links_ignores_a_truncated_newer_entry(tmp_path):
         "./llama-b11500/llama-server"
 
 
-def test_ensure_links_leaves_other_links_alone(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': each engine keeps its history beside the current one and is reached through a stable name
+def test_ensure_links_leaves_other_links_alone(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     make_binary(tmp_path / "llama-swap-v262", "stub")
     os.symlink("llama-swap-v261", tmp_path / "llama-swap")
     os.symlink("llama-b11507", tmp_path / "server")
@@ -304,8 +288,7 @@ def test_ensure_links_leaves_other_links_alone(tmp_path):
     assert os.readlink(tmp_path / "server") == "llama-b11507"
 
 
-def test_ensure_links_migrates_a_real_binary_and_reports_the_backup(tmp_path):
-    # Validates: docs/install.md, 'The updater installs the engines': the .bak copy once the stable name is a symlink (the versioned history is the rollback then).
+def test_ensure_links_migrates_a_real_binary_and_reports_the_backup(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     make_binary(tmp_path / "llama-swap", "old build")
     make_binary(tmp_path / "llama-swap-v262", "new build")
 
@@ -314,8 +297,7 @@ def test_ensure_links_migrates_a_real_binary_and_reports_the_backup(tmp_path):
     assert "old build" in (tmp_path / "llama-swap.bak").read_text()
 
 
-def test_an_explicit_pin_moves_the_stable_name_backwards(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater command line': an explicitly named version is installed as asked.
+def test_an_explicit_pin_moves_the_stable_name_backwards(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     make_binary(tmp_path / "llama-swap-v262", "v262")
     os.symlink("llama-swap-v262", tmp_path / "llama-swap")
     blob = make_swap_tarball()
@@ -338,8 +320,7 @@ def test_an_explicit_pin_moves_the_stable_name_backwards(tmp_path, monkeypatch):
         "a pinned older version must be the one served"
 
 
-def test_a_crash_before_the_link_is_finished_by_the_next_run(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': Pruning runs on a no-op run too, so a tree that drifted converges.
+def test_a_crash_before_the_link_is_finished_by_the_next_run(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     """Killed between promote() and the symlink: the entry exists, the link is stale.
 
     The plan then says "already installed", so if the link only moved on the
@@ -358,8 +339,7 @@ def test_a_crash_before_the_link_is_finished_by_the_next_run(tmp_path, monkeypat
         "./llama-b11539/llama-server"
 
 
-def test_two_runs_in_one_directory_serialize(tmp_path):
-    # Validates: docs/install.md, 'The updater installs the engines': Two runs in one directory do not overlap; the second waits.
+def test_two_runs_in_one_directory_serialize(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     import fcntl
     with upd.dir_lock(tmp_path):
         key = hashlib.sha256(str(tmp_path.resolve()).encode()).hexdigest()[:16]
@@ -372,34 +352,29 @@ def test_two_runs_in_one_directory_serialize(tmp_path):
             os.close(other)
 
 
-def test_ensure_links_with_nothing_intact_changes_nothing(tmp_path):
-    # Validates: docs/install.md, 'The updater installs the engines': The stable symlink moves, superseded versions and the leftovers of interrupted runs are removed.
+def test_ensure_links_with_nothing_intact_changes_nothing(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     (tmp_path / "llama-b11539").mkdir()          # empty: not an install
     assert upd.ensure_links(upd.CPP, tmp_path) == (True, False)
     assert not (tmp_path / "llama-server").exists()
 
 
-# --- argument parsing ------------------------------------------------------
 
 
-def test_help_exits_zero(capsys):
-    # Validates: docs/install.md, 'The updater command line': the tool's own help lists the targets, the flags and the precedence
+def test_help_exits_zero(capsys):  # §INSTALL_SYSTEMD_LINE
     with pytest.raises(SystemExit) as excinfo:
         upd.build_parser().parse_args(["--help"])
     assert excinfo.value.code == 0
     assert "usage:" in capsys.readouterr().out
 
 
-def test_unknown_option_exits_two(capsys):
-    # Validates: docs/install.md, 'The updater command line': an unknown option or a bad value stops the run rather than being ignored
+def test_unknown_option_exits_two(capsys):  # §INSTALL_SYSTEMD_LINE
     with pytest.raises(SystemExit) as excinfo:
         upd.build_parser().parse_args(["--bogus"])
     assert excinfo.value.code == 2
     assert "--bogus" in capsys.readouterr().err
 
 
-def test_keep_swap_rejects_non_positive():
-    # Validates: docs/install.md, 'The updater command line': a non-positive keep count is refused
+def test_keep_swap_rejects_non_positive():  # §INSTALL_SYSTEMD_LINE
     with pytest.raises(SystemExit):
         upd.build_parser().parse_args(["--keep-swap", "0"])
     with pytest.raises(SystemExit):
@@ -415,54 +390,46 @@ def _positional(args, **kw):
     return tokens, backend, version, swap, notes
 
 
-def test_positional_v_number_becomes_swap_version():
-    # Validates: docs/install.md, 'The updater command line': a bare v<N> is a llama-swap version and a bNNNN is a llama.cpp build
+def test_positional_v_number_becomes_swap_version():  # §INSTALL_SYSTEMD_LINE
     _, _, version, swap, notes = _positional(["v252"])
     assert (version, swap) == (upd.DEFAULT_VERSION, "v252")
     assert len(notes) == 1  # ambiguity note
 
 
-def test_positional_v_number_with_swap_only_is_silent():
-    # Validates: docs/install.md, 'The updater command line': --swap-only ignores a build number
+def test_positional_v_number_with_swap_only_is_silent():  # §INSTALL_SYSTEMD_LINE
     _, _, _, swap, notes = _positional(["v252"], swap_only=True)
     assert swap == "v252"
     assert notes == []
 
 
-def test_positional_cpp_only_ignores_v_number():
-    # Validates: docs/install.md, 'The updater command line': --cpp-only ignores a swap version
+def test_positional_cpp_only_ignores_v_number():  # §INSTALL_SYSTEMD_LINE
     _, _, version, swap, _ = _positional(["v252"], cpp_only=True)
     assert (version, swap) == ("v252", "")
 
 
-def test_positional_last_build_wins():
-    # Validates: docs/install.md, 'The updater command line': when two version positionals are given, the last one wins
+def test_positional_last_build_wins():  # §INSTALL_SYSTEMD_LINE
     _, _, version, swap, _ = _positional(["b8913", "v252", "b8902"])
     assert (version, swap) == ("b8902", "v252")
 
 
-def test_positional_backend_is_separate_from_version():
+def test_positional_backend_is_separate_from_version():  # §INSTALL_SYSTEMD_LINE
     # `sd rocm` has to read as "the sd target, the rocm backend" rather than
     # swallowing rocm as a version string.
-    # Validates: docs/install.md, 'Where an update installs': Turn positional target selectors into a deduplicated target list.
     tokens, backend, version, _, _ = _positional(["sd", "rocm"])
     assert upd.resolve_targets(tokens) == ("sd",)
     assert backend == "rocm"
     assert version == upd.DEFAULT_VERSION
 
 
-def test_main_rejects_mutually_exclusive(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater command line': --swap-only and --cpp-only are mutually exclusive
+def test_main_rejects_mutually_exclusive(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_LINE
     monkeypatch.chdir(tmp_path)
     assert upd.main(["--swap-only", "--cpp-only"]) == 1
     assert "mutually exclusive" in capsys.readouterr().err
 
 
-# --- GitHub API ------------------------------------------------------------
 
 
-def test_gh_api_parses_status_line(monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': GET a GitHub API URL and return the parsed JSON body. Uses curl rather than urllib: this box reaches the network through a.
+def test_gh_api_parses_status_line(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     def fake_run(cmd, **kwargs):
         class Result:
             stdout = '[{"tag_name": "b1"}]\n200'
@@ -474,8 +441,7 @@ def test_gh_api_parses_status_line(monkeypatch):
     assert upd.gh_api("https://example.com/") == [{"tag_name": "b1"}]
 
 
-def test_gh_api_401_is_auth_failure(monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': GET a GitHub API URL and return the parsed JSON body. Uses curl rather than urllib: this box reaches the network through a.
+def test_gh_api_401_is_auth_failure(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     def fake_run(cmd, **kwargs):
         class Result:
             stdout = '{"message": "Bad credentials"}\n401'
@@ -488,8 +454,7 @@ def test_gh_api_401_is_auth_failure(monkeypatch):
         upd.gh_api("https://example.com/")
 
 
-def test_gh_api_403_rate_limit(monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': GET a GitHub API URL and return the parsed JSON body. Uses curl rather than urllib: this box reaches the network through a.
+def test_gh_api_403_rate_limit(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     def fake_run(cmd, **kwargs):
         class Result:
             stdout = '{"message": "API rate limit exceeded"}\n403'
@@ -502,8 +467,7 @@ def test_gh_api_403_rate_limit(monkeypatch):
         upd.gh_api("https://example.com/")
 
 
-def test_gh_api_transport_failure(monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': GET a GitHub API URL and return the parsed JSON body. Uses curl rather than urllib: this box reaches the network through a.
+def test_gh_api_transport_failure(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     def fake_run(cmd, **kwargs):
         class Result:
             stdout = "\n000"
@@ -516,8 +480,7 @@ def test_gh_api_transport_failure(monkeypatch):
         upd.gh_api("https://example.com/")
 
 
-def test_gh_api_404_returns_body(monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': GET a GitHub API URL and return the parsed JSON body. Uses curl rather than urllib: this box reaches the network through a.
+def test_gh_api_404_returns_body(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     def fake_run(cmd, **kwargs):
         class Result:
             stdout = '{"message": "Not Found"}\n404'
@@ -529,8 +492,7 @@ def test_gh_api_404_returns_body(monkeypatch):
     assert upd.gh_api("https://example.com/") == {"message": "Not Found"}
 
 
-def test_find_asset_matches_regex():
-    # Validates: docs/install.md, 'The updater command line': an asset is chosen by matching a pattern over the release's download URLs
+def test_find_asset_matches_regex():  # §INSTALL_SYSTEMD_ENGINES
     payload = {
         "assets": [
             {"browser_download_url": "https://example.com/llama-b1-bin-ubuntu-rocm-6.4-x64.tar.gz"},
@@ -543,7 +505,6 @@ def test_find_asset_matches_regex():
     assert upd.find_asset([], "x64") == ""  # error payload
 
 
-# --- llama-swap install ----------------------------------------------------
 
 
 def install_swap(tmp_path, monkeypatch, *, tag="v262", blob=None, checksum=None,
@@ -557,8 +518,7 @@ def install_swap(tmp_path, monkeypatch, *, tag="v262", blob=None, checksum=None,
     return run_engine(upd.SWAP, tmp_path, keep=2, tag=tag) is not None
 
 
-def test_swap_install_creates_symlink_and_verifies(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': True when a tag lookup came back as an API error, not a release.
+def test_swap_install_creates_symlink_and_verifies(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     assert install_swap(tmp_path, monkeypatch) is True
     out = capsys.readouterr().out
     assert "Checksum verified:" in out
@@ -569,8 +529,7 @@ def test_swap_install_creates_symlink_and_verifies(tmp_path, monkeypatch, capsys
     assert not list(tmp_path.glob("**/*tmp*"))
 
 
-def test_swap_install_hash_mismatch_quarantines(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': True when a tag lookup came back as an API error, not a release.
+def test_swap_install_hash_mismatch_quarantines(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     blob = make_swap_tarball()
     wrong = "0" * 64 + "  llama-swap-v262-linux_amd64.tar.gz\n"
     assert install_swap(tmp_path, monkeypatch, blob=blob, checksum=wrong) is False
@@ -582,16 +541,14 @@ def test_swap_install_hash_mismatch_quarantines(tmp_path, monkeypatch, capsys):
     assert not (tmp_path / "llama-swap").exists()  # symlink untouched
 
 
-def test_swap_install_hash_lookup_single_space_works(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': True when a tag lookup came back as an API error, not a release.
+def test_swap_install_hash_lookup_single_space_works(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     blob = make_swap_tarball()
     checksum = checksums_line("llama-swap-v262-linux_amd64.tar.gz", blob, prefix=" ")
     assert install_swap(tmp_path, monkeypatch, blob=blob, checksum=checksum) is True
     assert os.readlink(tmp_path / "llama-swap") == "llama-swap-v262"
 
 
-def test_swap_install_backs_up_regular_file_then_symlinks(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': True when a tag lookup came back as an API error, not a release.
+def test_swap_install_backs_up_regular_file_then_symlinks(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     assert install_swap(tmp_path, monkeypatch, existing="old") is True
     out = capsys.readouterr().out
     assert "Backing up old llama-swap to llama-swap.bak" in out
@@ -600,8 +557,7 @@ def test_swap_install_backs_up_regular_file_then_symlinks(tmp_path, monkeypatch,
     assert os.readlink(tmp_path / "llama-swap") == "llama-swap-v262"
 
 
-def test_swap_install_symlink_branch_repoints_without_a_backup(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': a symlink repoint copies nothing; the versioned history is the rollback.
+def test_swap_install_symlink_branch_repoints_without_a_backup(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     make_binary(tmp_path / "llama-swap-v261", "version: v261 (fake), built at 2026-01-01\n")
     os.symlink("llama-swap-v261", tmp_path / "llama-swap")
 
@@ -613,8 +569,7 @@ def test_swap_install_symlink_branch_repoints_without_a_backup(tmp_path, monkeyp
         "a symlink repoint must not copy the old binary")
 
 
-def test_swap_install_backup_failure_keeps_old_binary(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': True when a tag lookup came back as an API error, not a release.
+def test_swap_install_backup_failure_keeps_old_binary(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     def failing_copy(*args, **kwargs):
         raise OSError("no space left on device")
 
@@ -627,22 +582,19 @@ def test_swap_install_backup_failure_keeps_old_binary(tmp_path, monkeypatch, cap
     assert not (tmp_path / "llama-swap").is_symlink()
 
 
-def test_swap_install_missing_asset(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': True when a tag lookup came back as an API error, not a release.
+def test_swap_install_missing_asset(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     api = fake_api(urls=[CHECKSUMS_URL, CHECKSUMS_URL])  # no tar.gz asset
     assert install_swap(tmp_path, monkeypatch, api=api) is False
     assert "Could not find llama-swap asset" in capsys.readouterr().err
 
 
-def test_swap_install_missing_checksums(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': True when a tag lookup came back as an API error, not a release.
+def test_swap_install_missing_checksums(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     api = fake_api(urls=[SWAP_URL, SWAP_URL])  # no checksums.txt asset
     assert install_swap(tmp_path, monkeypatch, api=api) is False
     assert "Could not find checksums.txt" in capsys.readouterr().err
 
 
-def test_swap_install_unknown_tag(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater command line': a release tag the release list does not carry is an error, not a silent skip
+def test_swap_install_unknown_tag(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     def api(_url):
         return {"message": "Not Found"}
 
@@ -650,8 +602,7 @@ def test_swap_install_unknown_tag(tmp_path, monkeypatch, capsys):
     assert "not found" in capsys.readouterr().err
 
 
-def test_swap_install_already_up_to_date(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': Check latest (or requested) release, verify sha256, atomically replace.
+def test_swap_install_already_up_to_date(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     make_binary(tmp_path / "llama-swap", "version: v262 (fake), built at 2026-10-03\n")
     monkeypatch.setattr(upd, "gh_api", fake_api())
     monkeypatch.setattr(
@@ -661,8 +612,7 @@ def test_swap_install_already_up_to_date(tmp_path, monkeypatch, capsys):
     assert "already up-to-date" in capsys.readouterr().out
 
 
-def test_swap_install_local_build_ahead_of_latest(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': Check latest (or requested) release, verify sha256, atomically replace.
+def test_swap_install_local_build_ahead_of_latest(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     make_binary(tmp_path / "llama-swap", "version: v300 (local build), built at 2027-01-01\n")
     monkeypatch.setattr(upd, "gh_api", fake_api())
     monkeypatch.setattr(
@@ -672,22 +622,19 @@ def test_swap_install_local_build_ahead_of_latest(tmp_path, monkeypatch, capsys)
     assert "already up-to-date" in capsys.readouterr().out
 
 
-def test_swap_install_explicit_tag_already_present(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': Check latest (or requested) release, verify sha256, atomically replace.
+def test_swap_install_explicit_tag_already_present(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     make_binary(tmp_path / "llama-swap", "version: v262 (fake), built at 2026-10-03\n")
     monkeypatch.setattr(upd, "gh_api", fake_api())
     assert run_engine(upd.SWAP, tmp_path, keep=2, tag="262") is not None
     assert "already installed" in capsys.readouterr().out
 
 
-def test_swap_install_accepts_bare_number_tag(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': True when a tag lookup came back as an API error, not a release.
+def test_swap_install_accepts_bare_number_tag(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     assert install_swap(tmp_path, monkeypatch, tag="262") is True
     assert (tmp_path / "llama-swap-v262").is_file()
 
 
-def test_swap_install_prunes_old_unreferenced_binaries(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': True when a tag lookup came back as an API error, not a release.
+def test_swap_install_prunes_old_unreferenced_binaries(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     for version in (260, 261):
         make_binary(tmp_path / f"llama-swap-v{version}", "stub")
     assert install_swap(tmp_path, monkeypatch) is True
@@ -696,8 +643,7 @@ def test_swap_install_prunes_old_unreferenced_binaries(tmp_path, monkeypatch):
     assert not (tmp_path / "llama-swap-v260").exists()
 
 
-def test_installed_swap_version_parses_v_number(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': each engine keeps its history beside the current one and is reached through a stable name
+def test_installed_swap_version_parses_v_number(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     binary = make_binary(
         tmp_path / "llama-swap", "version: v262 (079c35a), built at 2026-10-03\n"
     )
@@ -705,14 +651,12 @@ def test_installed_swap_version_parses_v_number(tmp_path):
     assert upd.installed_llama_swap_version(tmp_path / "missing") == 0
 
 
-def test_installed_swap_version_zero_from_unparseable(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': each engine keeps its history beside the current one and is reached through a stable name
+def test_installed_swap_version_zero_from_unparseable(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     binary = make_binary(tmp_path / "llama-swap", "no version here\n")
     assert upd.installed_llama_swap_version(binary) == 0
 
 
-def test_expected_sha256_double_and_single_space(tmp_path):
-    # Validates: docs/install.md, 'The updater installs the engines': the updater owns downloading, sha256 verification and pruning
+def test_expected_sha256_double_and_single_space(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     blob = b"payload"
     digest = hashlib.sha256(blob).hexdigest()
     (tmp_path / "checksums.txt").write_text(
@@ -724,15 +668,13 @@ def test_expected_sha256_double_and_single_space(tmp_path):
     assert upd.expected_sha256(tmp_path / "checksums.txt", "absent.tar.gz") == ""
 
 
-def test_sha256_file(tmp_path):
-    # Validates: docs/install.md, 'The updater installs the engines': the updater owns downloading, sha256 verification and pruning
+def test_sha256_file(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     blob = b"payload"
     path = tmp_path / "blob"
     path.write_bytes(blob)
     assert upd.sha256_file(path) == hashlib.sha256(blob).hexdigest()
 
 
-# --- llama.cpp install -----------------------------------------------------
 
 
 def install_cpp(tmp_path, monkeypatch, *, version=None, blob=None, url=CPP_URL,
@@ -763,8 +705,7 @@ def cpp_plan(install_dir, token, *, arch=""):
     return plan
 
 
-def test_cpp_install_extracts_into_version_dir(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': True when a tag lookup came back as an API error, not a release.
+def test_cpp_install_extracts_into_version_dir(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     ok, installed = install_cpp(tmp_path, monkeypatch)
     assert (ok, installed) == (True, "b11539")
     out = capsys.readouterr().out
@@ -772,8 +713,7 @@ def test_cpp_install_extracts_into_version_dir(tmp_path, monkeypatch, capsys):
     assert (tmp_path / "llama-b11539" / "llama-server").is_file()
 
 
-def test_cpp_install_prunes_and_rewires_links(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': an engine is updated in the directory it is already installed in
+def test_cpp_install_prunes_and_rewires_links(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     for build in (10000, 11000, 11500, 11501):
         (tmp_path / f"llama-b{build}").mkdir()
     os.symlink("llama-b11500", tmp_path / "server")
@@ -796,8 +736,7 @@ def test_cpp_install_prunes_and_rewires_links(tmp_path, monkeypatch):
         "./llama-b11539/llama-server"
 
 
-def test_cpp_already_present_is_noop_for_pruning(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': True when a tag lookup came back as an API error, not a release.
+def test_cpp_already_present_is_noop_for_pruning(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     (d := tmp_path / "llama-b11539").mkdir()
     (d / "llama-server").write_bytes(b"bin")
     (d / "llama-server").chmod(0o755)   # a real install, not a stub dir
@@ -810,17 +749,15 @@ def test_cpp_already_present_is_noop_for_pruning(tmp_path, monkeypatch):
     assert os.readlink(tmp_path / "server") == "llama-b10000"
 
 
-def test_cpp_truncated_dir_is_not_certified_as_installed(tmp_path,
+def test_cpp_truncated_dir_is_not_certified_as_installed(tmp_path,  # §INSTALL_SYSTEMD
                                                         monkeypatch, capsys):
     """An interrupted extraction must not read as a good install.
 
-    The gate used to be ``is_dir()``, so a half-extracted tree -- the
-    90% that landed before the disk filled or the user hit Ctrl-C -- was
-    reported as "already installed" forever after, and install.py wrote
-    its path into config.yaml as LLAMA_DIR. Requiring the binary is what
+    A half-extracted tree -- the
+    90% that landed before the disk filled or the user hit Ctrl-C -- is not
+    a good install. Requiring the binary is what
     makes a partial install invisible to both tools.
 
-    # Validates: DEPLOY_INSTALL_ATOMIC — docs/install.md
     tree is never certified as a good install.
     """
     (d := tmp_path / "llama-b11539").mkdir()          # directory exists...
@@ -832,9 +769,8 @@ def test_cpp_truncated_dir_is_not_certified_as_installed(tmp_path,
     assert not [p for p in tmp_path.iterdir() if p.name.startswith(".stage-")]
 
 
-def test_cpp_tarball_without_llama_server_is_rejected(tmp_path, monkeypatch,
+def test_cpp_tarball_without_llama_server_is_rejected(tmp_path, monkeypatch,  # §INSTALL_SYSTEMD_ENGINES
                                                       capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': True when a tag lookup came back as an API error, not a release.
     """A tarball that is not a llama.cpp release must not be installed."""
     import io as _io
     import tarfile as _tf
@@ -849,15 +785,13 @@ def test_cpp_tarball_without_llama_server_is_rejected(tmp_path, monkeypatch,
     assert not (tmp_path / "llama-b11539").exists()
 
 
-def test_cpp_unknown_version(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': llama.cpp half of the run. Returns (ok.
+def test_cpp_unknown_version(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     monkeypatch.setattr(upd, "gh_api", lambda _url: {"message": "Not Found"})
     assert cpp_plan(tmp_path, "b9999") is None
     assert "Version b9999 not found" in capsys.readouterr().err
 
 
-def test_cpp_no_matching_asset(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': llama.cpp half of the run. Returns (ok.
+def test_cpp_no_matching_asset(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     monkeypatch.setattr(
         upd,
         "gh_api",
@@ -867,15 +801,13 @@ def test_cpp_no_matching_asset(tmp_path, monkeypatch, capsys):
     assert "Could not find vulkan (x64) asset for b11539" in capsys.readouterr().err
 
 
-def test_cpp_rocm_non_x64_arch(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': llama.cpp half of the run. Returns (ok.
+def test_cpp_rocm_non_x64_arch(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     monkeypatch.setattr(upd, "gh_api", fake_api(cpp_tag="b11539"))
     assert cpp_plan(tmp_path, "rocm", arch="arm64") is None
     assert "rocm builds are Linux x64 only" in capsys.readouterr().err
 
 
-def test_cpp_download_failure_is_an_error(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': llama.cpp half of the run. Returns (ok.
+def test_cpp_download_failure_is_an_error(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     def failing_download(*_args, **_kwargs):
         raise subprocess.CalledProcessError(22, ["curl"])
 
@@ -891,19 +823,16 @@ def test_cpp_download_failure_is_an_error(tmp_path, monkeypatch, capsys):
     assert not (tmp_path / "llama-b11539").exists()
 
 
-def test_extract_tar_gz_processes_plain_tarball(tmp_path):
-    # Validates: docs/install.md, 'The updater installs the engines': the updater owns downloading, sha256 verification and pruning
+def test_extract_tar_gz_processes_plain_tarball(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     archive = tmp_path / "blob.tar.gz"
     archive.write_bytes(make_cpp_tarball())
     upd.extract_tar_gz(archive, tmp_path)
     assert (tmp_path / "llama-b11539" / "llama-server").is_file()
 
 
-# --- architecture detection ------------------------------------------------
 
 
-def test_cpp_arch_detection(monkeypatch):
-    # Validates: docs/install.md, 'The updater command line': --arch overrides the detected architecture for both downloads
+def test_cpp_arch_detection(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     for machine, expected in [
         ("x86_64", "x64"),
         ("amd64", "x64"),
@@ -916,15 +845,13 @@ def test_cpp_arch_detection(monkeypatch):
         assert upd.get_llama_cpp_arch() == expected
 
 
-def test_swap_arch_detection(monkeypatch):
-    # Validates: docs/install.md, 'The updater command line': --arch overrides the detected architecture for both downloads
+def test_swap_arch_detection(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     for machine, expected in [("x86_64", "linux_amd64"), ("aarch64", "linux_arm64")]:
         monkeypatch.setattr(upd.platform, "machine", lambda m=machine: m)
         assert upd.get_llama_swap_arch() == expected
 
 
-def test_cpp_arch_override_aliases():
-    # Validates: docs/install.md, 'The updater command line': --arch accepts x64/amd64/linux_amd64, arm64/aarch64/linux_arm64 and s390x
+def test_cpp_arch_override_aliases():  # §INSTALL_SYSTEMD_ENGINES
     for override, expected in [
         ("linux_amd64", "x64"),
         ("x64", "x64"),
@@ -935,8 +862,7 @@ def test_cpp_arch_override_aliases():
         assert upd.get_llama_cpp_arch(override) == expected
 
 
-def test_swap_arch_override_aliases():
-    # Validates: docs/install.md, 'The updater command line': --arch accepts x64/amd64/linux_amd64, arm64/aarch64/linux_arm64 and s390x
+def test_swap_arch_override_aliases():  # §INSTALL_SYSTEMD_ENGINES
     for override, expected in [
         ("linux_amd64", "linux_amd64"),
         ("x64", "linux_amd64"),
@@ -947,7 +873,6 @@ def test_swap_arch_override_aliases():
 
 
 
-# --- single-binary engines (audio.cpp, whisper.cpp) -------------------------
 
 
 AUDIO_URL = "https://example.com/audio-v0.9.2-bin-ubuntu-x64-vulkan-portable.tar.gz"
@@ -1006,11 +931,10 @@ def engine_api(releases, assets_by_tag=None):
     return _api
 
 
-def test_resolve_engine_tag_skips_assetless_semver_tag(monkeypatch):
+def test_resolve_engine_tag_skips_assetless_semver_tag(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     # whisper.cpp publishes v1.9.5 (no assets) and b5454 (assets) on the
     # same day. Taking "latest" would find a release with nothing to
     # download; matching the tag shape is what makes this correct.
-    # Validates: docs/install.md, 'The updater installs the engines': Newest tag matching ``tag_re`` that actually carries our asset. Reading the *release list* rather than ``/releases/latest`` is the point:.
     releases = [
         {"tag_name": "v1.9.5", "assets": []},
         {"tag_name": "b5454",
@@ -1021,9 +945,8 @@ def test_resolve_engine_tag_skips_assetless_semver_tag(monkeypatch):
     assert upd.resolve_engine_tag(upd.WHISPER, "x64") == "b5454"
 
 
-def test_resolve_engine_tag_skips_build_without_our_arch(monkeypatch):
+def test_resolve_engine_tag_skips_build_without_our_arch(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     # b5130 exists but only carries arm64 assets, so it cannot serve here.
-    # Validates: docs/install.md, 'The updater installs the engines': Newest tag matching ``tag_re`` that actually carries our asset. Reading the *release list* rather than ``/releases/latest`` is the point:.
     releases = [
         {"tag_name": "b5454",
          "assets": [{"browser_download_url": WHISPER_URL}]},
@@ -1035,9 +958,8 @@ def test_resolve_engine_tag_skips_build_without_our_arch(monkeypatch):
     assert upd.resolve_engine_tag(upd.WHISPER, "x64") == "b5454"
 
 
-def test_resolve_engine_tag_audio_cpp_uses_semver(monkeypatch):
+def test_resolve_engine_tag_audio_cpp_uses_semver(monkeypatch):  # §AUDIO_CPP_BACKEND_INSTALL
     # audio.cpp ships binaries on its semver tag, unlike whisper.
-    # Validates: docs/install.md, 'The updater installs the engines': Newest tag matching ``tag_re`` that actually carries our asset. Reading the *release list* rather than ``/releases/latest`` is the point:.
     releases = [
         {"tag_name": "v0.9.2",
          "assets": [{"browser_download_url": AUDIO_URL}]},
@@ -1046,23 +968,13 @@ def test_resolve_engine_tag_audio_cpp_uses_semver(monkeypatch):
     assert upd.resolve_engine_tag(upd.AUDIO_CPP, "x64") == "v0.9.2"
 
 
-def test_resolve_engine_tag_no_match_returns_empty(monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': Newest tag matching ``tag_re`` that actually carries our asset. Reading the *release list* rather than ``/releases/latest`` is the point:.
+def test_resolve_engine_tag_no_match_returns_empty(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     monkeypatch.setattr(upd, "gh_api", engine_api([{"tag_name": "v1.9.5",
                                                     "assets": []}]))
     assert upd.resolve_engine_tag(upd.WHISPER, "x64") == ""
 
 
-def test_audio_cpp_asset_pattern_picks_the_portable_build():
-    # Validates: docs/backends/audio-cpp.md, 'Build / install': Pattern for *backend*, falling back to the only one there is.
-    """The portable build is the one that works on this fleet.
-
-    Measured on the R9700/radv host: the plain ``-vulkan`` build of the same
-    tag answers /health and then dies with SIGILL on the first synthesis
-    request; ``-vulkan-portable`` returns a valid WAV. The pattern used to be
-    anchored to exclude ``-portable``, so this tool installed the build that
-    crashes while the deployment ran a hand-copied portable one.
-    """
+def test_audio_cpp_asset_pattern_picks_the_portable_build():  # §AUDIO_CPP_BACKEND_INSTALL
     payload = {"assets": [
         {"browser_download_url": AUDIO_URL},
         {"browser_download_url": AUDIO_PLAIN_URL},
@@ -1073,17 +985,15 @@ def test_audio_cpp_asset_pattern_picks_the_portable_build():
         {"browser_download_url": AUDIO_PLAIN_URL}]}, pattern)
 
 
-def test_audio_cpp_is_a_bundle_because_its_libs_must_travel():
+def test_audio_cpp_is_a_bundle_because_its_libs_must_travel():  # §AUDIO_CPP_BACKEND_INSTALL
     # The portable server loads libggml-vulkan.so from its own directory.
-    # Validates: docs/backends/audio-cpp.md, 'Build / install': the audio-cpp asset is a bundle, because its libraries have to travel with it.
     assert upd.AUDIO_CPP.kind == "bundle", "a solo binary would not find its backend"
 
 
-def test_verify_archive_warns_when_upstream_has_no_checksums(tmp_path,
+def test_verify_archive_warns_when_upstream_has_no_checksums(tmp_path,  # §INSTALL_SYSTEMD_ENGINES
                                                              capsys):
     # The chosen policy: install anyway, but say plainly that there was
     # nothing to verify against.
-    # Validates: docs/install.md, 'The updater installs the engines': Check the archive against ``checksums.txt`` when one is published.
     archive = tmp_path / "a.tar.gz"
     archive.write_bytes(b"x")
     assert upd.verify_archive(archive, "a.tar.gz", {"assets": []},
@@ -1093,20 +1003,18 @@ def test_verify_archive_warns_when_upstream_has_no_checksums(tmp_path,
     assert "no checksums.txt" in err
 
 
-def test_verify_archive_required_refuses_without_checksums(tmp_path):
-    # Validates: docs/install.md, 'The updater command line': --require-checksums refuses an archive the release did not checksum
+def test_verify_archive_required_refuses_without_checksums(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     archive = tmp_path / "a.tar.gz"
     archive.write_bytes(b"x")
     assert upd.verify_archive(archive, "a.tar.gz", {"assets": []},
                               "required", tmp_path) is False
 
 
-def test_verify_archive_quarantines_mismatch_in_install_dir(tmp_path,
+def test_verify_archive_quarantines_mismatch_in_install_dir(tmp_path,  # §INSTALL_SYSTEMD_ENGINES
                                                             monkeypatch,
                                                             capsys):
     # The quarantined file must land where it survives the temp dir that
     # holds the download, and without the execute bit.
-    # Validates: docs/install.md, 'The updater installs the engines': Check the archive against ``checksums.txt`` when one is published.
     blob = b"not what checksums.txt says"
     archive = tmp_path / "dl" / "a.tar.gz"
     archive.parent.mkdir()
@@ -1127,8 +1035,7 @@ def test_verify_archive_quarantines_mismatch_in_install_dir(tmp_path,
     assert not quarantined.stat().st_mode & 0o111
 
 
-def test_update_engine_installs_and_symlinks(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': Fetch, verify and install one engine.
+def test_update_engine_installs_and_symlinks(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     blob = make_audio_tarball()
     releases = [{"tag_name": "v0.9.2",
                  "assets": [{"browser_download_url": AUDIO_URL}]}]
@@ -1144,12 +1051,11 @@ def test_update_engine_installs_and_symlinks(tmp_path, monkeypatch):
     assert (bundle / "libggml-vulkan.so").is_file(), "libraries must travel"
 
 
-def test_update_engine_installs_bundle_with_its_libraries(tmp_path, monkeypatch):
+def test_update_engine_installs_bundle_with_its_libraries(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     # whisper.cpp's prebuilt server links against sibling .so files and
     # finds them via RUNPATH=$ORIGIN, so a copy of the binary alone is a
     # broken install. The whole directory has to land, and the symlink has
     # to point into it.
-    # Validates: docs/install.md, 'The updater installs the engines': Fetch, verify and install one engine.
     blob = make_engine_tarball(
         "whisper-server", wrap="whisper-bin-ubuntu-x64",
         extra=(("libwhisper.so.1", b"\x7fELF fake"),))
@@ -1171,8 +1077,7 @@ def test_update_engine_installs_bundle_with_its_libraries(tmp_path, monkeypatch)
     assert not (bundle / "whisper-bin-ubuntu-x64").exists()
 
 
-def test_update_engine_backs_up_the_replaced_binary(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': Fetch, verify and install one engine.
+def test_update_engine_backs_up_the_replaced_binary(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     make_binary(tmp_path / "audiocpp_server", "old build")
     blob = make_audio_tarball()
     releases = [{"tag_name": "v0.9.2",
@@ -1185,8 +1090,7 @@ def test_update_engine_backs_up_the_replaced_binary(tmp_path, monkeypatch):
     assert "old build" in (tmp_path / "audiocpp_server.bak").read_text()
 
 
-def test_update_engine_is_a_noop_when_already_present(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': Fetch, verify and install one engine.
+def test_update_engine_is_a_noop_when_already_present(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     bundle = tmp_path / "audiocpp_server-v0.9.2"
     bundle.mkdir()
     (bundle / "audiocpp_server").write_bytes(b"bin")
@@ -1197,8 +1101,7 @@ def test_update_engine_is_a_noop_when_already_present(tmp_path, monkeypatch):
     assert called == [], "must not hit the API when the version is already there"
 
 
-def test_cleanup_engine_versions_keeps_referenced(tmp_path):
-    # Validates: docs/install.md, 'The updater command line': a versioned file that a symlink still points at is never removed
+def test_cleanup_engine_versions_keeps_referenced(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     for tag in ("v2", "v3"):
         make_binary(tmp_path / f"audiocpp_server-{tag}", tag)
     # A stale symlink still pointing at v3: pruning must not dangle it.
@@ -1210,9 +1113,7 @@ def test_cleanup_engine_versions_keeps_referenced(tmp_path):
     assert not (tmp_path / "audiocpp_server-v2").exists()
 
 
-def test_bare_run_plans_every_engine(monkeypatch, tmp_path):
-    # Validates: docs/install.md, 'One mode: update': the name is the whole
-    # Validates: DEPLOY_UPDATE_ALL_ENGINES — tests/test_update.py
+def test_bare_run_plans_every_engine(monkeypatch, tmp_path):  # §INSTALL_SYSTEMD
     # contract — a bare run plans every engine, including the unverified ones.
     monkeypatch.setattr(upd.sys, "argv", ["update.py"])
     seen = []
@@ -1227,16 +1128,14 @@ def test_bare_run_plans_every_engine(monkeypatch, tmp_path):
     assert set(seen) == set(upd.ALL_TARGETS)
 
 
-# --- target selection ------------------------------------------------------
 
 
 def _sel(token):
     return upd.resolve_target(token, upd._alias_index())
 
 
-def test_target_prefix_shorthands():
+def test_target_prefix_shorthands():  # §INSTALL_SYSTEMD_LINE
     # The one-letter forms the CLI advertises.
-    # Validates: docs/install.md, 'Where an update installs': Every accepted spelling -> canonical group name.
     assert _sel("ll") == ("cpp", "swap")
     assert _sel("llama") == ("cpp", "swap")
     assert _sel("a") == ("audio",)
@@ -1245,10 +1144,9 @@ def test_target_prefix_shorthands():
     assert _sel("stable") == ("sd",)
 
 
-def test_all_needs_a_full_match():
+def test_all_needs_a_full_match():  # §INSTALL_SYSTEMD_LINE
     # `a` is an alias for audio.cpp, so `all` must not be reachable by
     # prefix or glob -- otherwise the one-letter shorthand is ambiguous.
-    # Validates: docs/install.md, 'Where an update installs': Every accepted spelling -> canonical group name.
     assert _sel("all") == upd.ALL_TARGETS
     for token in ("al", "alls", "a*", "*l*l*"):
         assert _sel(token) != upd.ALL_TARGETS, token
@@ -1256,15 +1154,13 @@ def test_all_needs_a_full_match():
     assert _sel("a") == ("audio",)
 
 
-def test_target_glob_selects_a_set():
-    # Validates: docs/install.md, 'Where an update installs': Every accepted spelling -> canonical group name.
+def test_target_glob_selects_a_set():  # §INSTALL_SYSTEMD_LINE
     assert _sel("s*") == ("swap", "sd")
     assert _sel("*") == upd.ALL_TARGETS
 
 
-def test_ambiguous_prefix_is_an_error_not_a_guess():
+def test_ambiguous_prefix_is_an_error_not_a_guess():  # §INSTALL_SYSTEMD
     """
-    # Validates: DEPLOY_AMBIGUOUS_SELECTOR_EXITS_NONZERO — docs/install.md
     non-zero instead of falling through to the default targets.
     """
     # Guessing wrong here installs the wrong engine's binary.
@@ -1272,29 +1168,25 @@ def test_ambiguous_prefix_is_an_error_not_a_guess():
         _sel("s")
 
 
-def test_non_target_positional_is_left_for_the_version_parser():
-    # Validates: docs/install.md, 'The updater command line': a positional that is not a target is left to the version parser
+def test_non_target_positional_is_left_for_the_version_parser():  # §INSTALL_SYSTEMD_LINE
     for token in ("b8913", "v252", "rocm", "vulkan", "latest"):
         assert _sel(token) is None, token
 
 
-def test_resolve_targets_dedupes_and_keeps_install_order():
-    # Validates: docs/install.md, 'The updater command line': the targets are de-duplicated and keep the install order
+def test_resolve_targets_dedupes_and_keeps_install_order():  # §INSTALL_SYSTEMD_LINE
     assert upd.resolve_targets(["whisper", "ll", "w"]) == (
         "cpp", "swap", "whisper")
 
 
-def test_every_target_is_selectable_and_named():
+def test_every_target_is_selectable_and_named():  # §INSTALL_SYSTEMD_LINE
     # No orphan engine: each one must be reachable, or it is unreachable.
-    # Validates: docs/install.md, 'Where an update installs': Target names a selector token.
     reachable = set()
     for token in list(upd.TARGET_ALIASES) + list(upd.ALL_ALIASES):
         reachable.update(_sel(token) or ())
     assert reachable == set(upd.ALL_TARGETS)
 
 
-def test_main_selects_only_named_targets(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater command line': only the named targets are selected
+def test_main_selects_only_named_targets(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_LINE
     monkeypatch.chdir(tmp_path)
     calls = []
     _stub_plans(monkeypatch, calls)
@@ -1303,8 +1195,7 @@ def test_main_selects_only_named_targets(tmp_path, monkeypatch, capsys):
     assert "audio.cpp" in capsys.readouterr().out
 
 
-def test_bare_run_defaults_to_every_engine(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater command line': no target means
+def test_bare_run_defaults_to_every_engine(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_LINE
     # all five engines; 'all' is the same run spelled out.
     monkeypatch.chdir(tmp_path)
     calls = []
@@ -1313,8 +1204,7 @@ def test_bare_run_defaults_to_every_engine(tmp_path, monkeypatch):
     assert set(calls) == set(upd.ALL_TARGETS)
 
 
-def test_main_all_selects_every_target(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater command line': all selects every engine
+def test_main_all_selects_every_target(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_LINE
     monkeypatch.chdir(tmp_path)
     calls = []
     _stub_plans(monkeypatch, calls)
@@ -1322,19 +1212,16 @@ def test_main_all_selects_every_target(tmp_path, monkeypatch):
     assert set(calls) == set(upd.ALL_TARGETS)
 
 
-def test_main_rejects_selector_plus_legacy_only_flag(tmp_path, monkeypatch,
+def test_main_rejects_selector_plus_legacy_only_flag(tmp_path, monkeypatch,  # §INSTALL_SYSTEMD_LINE
                                                     capsys):
-    # Validates: docs/install.md, 'The updater command line': a selector together with the legacy --only flag is refused rather than guessed at
     monkeypatch.chdir(tmp_path)
     assert upd.main(["audio", "--cpp-only"]) == 1
     assert "alternatives" in capsys.readouterr().err
 
 
-# --- stable-diffusion specifics --------------------------------------------
 
 
-def test_sd_asset_patterns_are_backend_specific():
-    # Validates: docs/backends/audio-cpp.md, 'Build / install': Pattern for *backend*, falling back to the only one there is.
+def test_sd_asset_patterns_are_backend_specific():  # §SD_SERVER_BACKEND_INSTALL
     sd = upd.STABLE_DIFFUSION
     vulkan = sd.asset_pattern("vulkan").format(arch="x86_64")
     rocm = sd.asset_pattern("rocm").format(arch="x86_64")
@@ -1344,22 +1231,19 @@ def test_sd_asset_patterns_are_backend_specific():
     assert sd.asset_pattern("metal") == ""
 
 
-def test_sd_uses_x86_64_not_x64():
+def test_sd_uses_x86_64_not_x64():  # §SD_SERVER_BACKEND_INSTALL
     # stable-diffusion.cpp spells it differently from every other project.
-    # Validates: docs/install.md, 'Engines an update cannot reach': engine_arch.
     assert upd.engine_arch(upd.STABLE_DIFFUSION, "x64") == "x86_64"
     assert upd.engine_arch(upd.WHISPER, "x64") == "x64"
 
 
-def test_sd_is_a_zip_bundle():
-    # Validates: docs/backends/audio-cpp.md, 'Build / install': the sd-server asset is a zip bundle.
+def test_sd_is_a_zip_bundle():  # §SD_SERVER_BACKEND_INSTALL
     sd = upd.STABLE_DIFFUSION
     assert sd.fmt == "zip"
     assert sd.kind == "bundle", "sd-server links against sibling .so via RUNPATH=$ORIGIN"
 
 
-def test_zip_extraction_roundtrip(tmp_path):
-    # Validates: docs/install.md, 'The updater installs the engines': the updater owns downloading, sha256 verification and pruning
+def test_zip_extraction_roundtrip(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     import zipfile as _zip
     archive = tmp_path / "rel.zip"
     with _zip.ZipFile(archive, "w") as zf:
@@ -1369,19 +1253,16 @@ def test_zip_extraction_roundtrip(tmp_path):
     assert (dest / "sd-server").is_file()
 
 
-def test_sd_tag_pattern_matches_and_rejects():
-    # Validates: docs/backends/audio-cpp.md, 'Build / install': the tag pattern accepts the sd-server tags and rejects the others.
+def test_sd_tag_pattern_matches_and_rejects():  # §SD_SERVER_BACKEND_INSTALL
     import re as _re
     assert _re.fullmatch(upd.STABLE_DIFFUSION.tag_re, "master-968-8cd731e")
     assert not _re.fullmatch(upd.STABLE_DIFFUSION.tag_re, "v1.9.5")
     assert not _re.fullmatch(upd.STABLE_DIFFUSION.tag_re, "b5454")
 
 
-def test_llama_swap_honours_arch_override(tmp_path, monkeypatch):
-    # --arch used to be silently dropped here, while every other target
+def test_llama_swap_honours_arch_override(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     # honoured it -- so `update.py all --arch arm64` installed an x86
     # llama-swap next to arm64 everything else.
-    # Validates: docs/install.md, 'The updater installs the engines': Check latest (or requested) release, verify sha256, atomically replace.
     seen = {}
 
     def _plan(engine, directory, **kw):
@@ -1394,21 +1275,18 @@ def test_llama_swap_honours_arch_override(tmp_path, monkeypatch):
     assert seen["arch"] == "linux_arm64"
 
 
-def test_single_backend_engine_says_it_ignored_the_request(capsys):
+def test_single_backend_engine_says_it_ignored_the_request(capsys):  # §INSTALL_SYSTEMD_ENGINES
     # whisper.cpp publishes one Linux build; asking for rocm must not look
     # like it was honoured.
-    # Validates: docs/backends/audio-cpp.md, 'Build / install': Pattern for *backend*, falling back to the only one there is.
     pattern = upd.WHISPER.asset_pattern("rocm")
     assert pattern, "there is exactly one build, so one is used"
     assert "Note:" in capsys.readouterr().out
 
 
-def test_latest_cpp_tag_skips_the_assetless_semver_tag(monkeypatch):
+def test_latest_cpp_tag_skips_the_assetless_semver_tag(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     # llama.cpp publishes v0.7.0 (source only) and b11669 (36 assets) on the
     # same day. Taking the newest tag outright returned v0.7.0 and then
-    # failed with "Could not find Vulkan asset" — so `update.py` was unable
     # to update llama.cpp at all.
-    # Validates: docs/install.md, 'The updater installs the engines': Newest llama.cpp tag that actually carries a prebuilt Linux asset.
     releases = [
         {"tag_name": "v0.7.0",
          "assets": [{"browser_download_url": "https://x/source.tar.gz"}]},
@@ -1421,14 +1299,12 @@ def test_latest_cpp_tag_skips_the_assetless_semver_tag(monkeypatch):
     assert upd.latest_llama_cpp_tag("ubuntu-vulkan-x64") == "b11669"
 
 
-def test_latest_cpp_tag_returns_empty_when_nothing_matches(monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': Newest llama.cpp tag that actually carries a prebuilt Linux asset.
+def test_latest_cpp_tag_returns_empty_when_nothing_matches(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     monkeypatch.setattr(upd, "gh_api",
                         lambda url: [{"tag_name": "v0.7.0", "assets": []}])
     assert upd.latest_llama_cpp_tag("ubuntu-vulkan-x64") == ""
 
 
-# --- pruning: the guard that silently did nothing for bundles --------------
 
 
 def _bundle(install_dir, name):
@@ -1438,15 +1314,9 @@ def _bundle(install_dir, name):
     return d
 
 
-def test_prune_never_removes_the_bundle_a_symlink_points_at(tmp_path):
+def test_prune_never_removes_the_bundle_a_symlink_points_at(tmp_path):  # §INSTALL_SYSTEMD
     """A bundle symlink names ``<dir>/<binary>``, not ``<dir>``.
 
-    Comparing that against a bare directory name never matched, so the
-    "never delete what a symlink points at" guarantee was a no-op for
-    whisper.cpp and stable-diffusion.cpp -- and the engine just installed
-    was the one deleted, leaving a dangling link.
-
-    # Validates: DEPLOY_PRUNE_KEEPS_SYMLINK_TARGET — docs/install.md
     bundle a symlink points at.
     """
     keep = _bundle(tmp_path, "sd-server-v1000")
@@ -1454,7 +1324,6 @@ def test_prune_never_removes_the_bundle_a_symlink_points_at(tmp_path):
     # A newer bundle, so the referenced one is NOT the newest: with keep=1
     # it survives only because the guard protects it, not because it is
     # inside the keep count. Without the third bundle the test stayed green
-    # with the guard removed.
     _bundle(tmp_path, "sd-server-v1001")
     os.symlink("sd-server-v1000/sd-server", tmp_path / "sd-server")
 
@@ -1464,13 +1333,7 @@ def test_prune_never_removes_the_bundle_a_symlink_points_at(tmp_path):
     assert os.readlink(tmp_path / "sd-server") == "sd-server-v1000/sd-server"
 
 
-def test_prune_keeps_the_newest_by_number_not_by_spelling(tmp_path):
-    # Validates: docs/install.md, 'The updater command line': the newest is kept by number, not by spelling
-    """master-999 must not outrank master-1000.
-
-    Sorted as text, '9' > '1', so the pruner kept the older build and
-    deleted the newer one.
-    """
+def test_prune_keeps_the_newest_by_number_not_by_spelling(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     for tag in ("sd-server-v9", "sd-server-v10", "sd-server-v11"):
         _bundle(tmp_path, tag)
     os.symlink("sd-server-v11/sd-server", tmp_path / "sd-server")
@@ -1480,8 +1343,7 @@ def test_prune_keeps_the_newest_by_number_not_by_spelling(tmp_path):
     assert not (tmp_path / "sd-server-v9").exists()
 
 
-def test_version_sort_key_orders_mixed_naming_schemes():
-    # Validates: docs/install.md, 'Where an update installs': Order versioned names by their numbers.
+def test_version_sort_key_orders_mixed_naming_schemes():  # §INSTALL_SYSTEMD_ENGINES
     names = ["whisper-server-b999", "sd-server-master-1000-bbb",
              "audiocpp_server-v0.9.2", "audiocpp_server-v0.10.0",
              "llama-b5454"]
@@ -1490,18 +1352,14 @@ def test_version_sort_key_orders_mixed_naming_schemes():
     assert ordered.index("audiocpp_server-v0.10.0") < ordered.index("audiocpp_server-v0.9.2")
 
 
-# --- one backend table, and no silent fallback to Vulkan -------------------
 
 
-def test_cpu_backend_does_not_install_vulkan(tmp_path, monkeypatch):
-    """`update.py cpu` used to fetch the Vulkan tarball and say nothing.
+def test_cpu_backend_does_not_install_vulkan(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD
+    """`update.py cpu` never installs Vulkan.
 
-    DEFAULT_VERSION is "latest-vulkan", and the old folding saw a backend
-    word already present and returned it untouched, so the Vulkan branch
-    claimed the request. An operator on a box without Vulkan silently got
-    a build they did not ask for.
+    DEFAULT_VERSION is "latest-vulkan", but an explicit backend
+    word already present in the token wins.
 
-    # Validates: DEPLOY_CPU_CUDA_NEVER_VULKAN — docs/install.md
     Vulkan.
     """
     seen = {}
@@ -1529,8 +1387,7 @@ def test_cpu_backend_does_not_install_vulkan(tmp_path, monkeypatch):
     ("latest-vulkan", r"/llama-[^/]*-bin-ubuntu-vulkan-x64\.tar\.gz$"),
     ("latest-rocm", r"/llama-[^/]*-bin-ubuntu-rocm-[^-/]*-x64\.tar\.gz$"),
 ])
-def test_each_backend_matches_its_own_asset(backend, expected):
-    # Validates: docs/backends/audio-cpp.md, 'Build / install': each backend matches its own asset, never another's.
+def test_each_backend_matches_its_own_asset(backend, expected):  # §INSTALL_SYSTEMD_ENGINES
     """The CPU build carries no backend word; the others do.
 
     Patterns come from the b11658 release listing, so this is the one place
@@ -1542,8 +1399,7 @@ def test_each_backend_matches_its_own_asset(backend, expected):
     assert pattern == expected
 
 
-def test_cpu_pattern_does_not_match_a_vulkan_asset():
-    # Validates: docs/backends/audio-cpp.md, 'Build / install': a cpu build does not match a vulkan asset.
+def test_cpu_pattern_does_not_match_a_vulkan_asset():  # §INSTALL_SYSTEMD_ENGINES
     """The whole point of spelling cpu out: no overlap with vulkan/rocm."""
     vulkan = "https://x/llama-b11658-bin-ubuntu-vulkan-x64.tar.gz"
     rocm = "https://x/llama-b11658-bin-ubuntu-rocm-10.0-x64.tar.gz"
@@ -1555,14 +1411,7 @@ def test_cpu_pattern_does_not_match_a_vulkan_asset():
     assert _re.search(cpu, plain)
 
 
-def test_already_latest_does_not_claim_an_install(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': llama.cpp half of the run. Returns (ok.
-    """A no-op run must not report a tag, or main prunes and rewires anyway.
-
-    The latest-build path used to discard install_llama_cpp's "installed"
-    flag and return the tag regardless, so a run that found b11539 already
-    present still counted as an install.
-    """
+def test_already_latest_does_not_claim_an_install(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     d = tmp_path / "llama-b11539"
     d.mkdir()
     (d / "llama-server").write_bytes(b"bin")
@@ -1576,26 +1425,17 @@ def test_already_latest_does_not_claim_an_install(tmp_path, monkeypatch):
     assert not list(tmp_path.glob(".stage-*"))
 
 
-# --- a bad --arch is refused, not interpolated into a regex ----------------
 
 
 @pytest.mark.parametrize("bad", ["x64.*", "(a+)+$", "nonsense"])
-def test_unknown_arch_is_refused(bad):
-    # Validates: docs/install.md, 'The updater command line': an architecture the tool does not know is refused rather than guessed
-    """It used to flow verbatim into re.search.
-
-    Not a trust boundary -- the operator supplies it -- but it failed open:
-    an unrecognised spelling became a successful lookup of a different
-    tarball, which is the one outcome a wrong --arch must never have.
-    """
+def test_unknown_arch_is_refused(bad):  # §INSTALL_SYSTEMD_ENGINES
     for fn in (upd.get_llama_cpp_arch, upd.get_llama_swap_arch):
         with pytest.raises(upd.ArchError) as exc:
             fn(bad)
         assert "expected one of" in str(exc.value)
 
 
-def test_known_arch_aliases_still_resolve():
-    # Validates: docs/install.md, 'The updater command line': --arch accepts x64/amd64/linux_amd64, arm64/aarch64/linux_arm64 and s390x
+def test_known_arch_aliases_still_resolve():  # §INSTALL_SYSTEMD_ENGINES
     assert upd.get_llama_cpp_arch("amd64") == "x64"
     assert upd.get_llama_cpp_arch("aarch64") == "arm64"
     assert upd.get_llama_swap_arch("x86_64") == "linux_amd64"
@@ -1603,12 +1443,7 @@ def test_known_arch_aliases_still_resolve():
     assert upd.get_llama_cpp_arch("") in ("x64", "arm64", "s390x")
 
 
-def test_keep_engine_versions_env_var_is_reachable(monkeypatch):
-    # Validates: docs/install.md, 'The updater command line': KEEP_SWAP_VERSIONS and KEEP_ENGINE_VERSIONS are the environment equivalents
-    """default=2 made `if not keep_engines` permanently False.
-
-    So KEEP_ENGINE_VERSIONS was documented in --help and never read.
-    """
+def test_keep_engine_versions_env_var_is_reachable(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     p = upd.build_parser()
     assert p.parse_args([]).keep_engine_versions is None
     assert p.parse_args(["--keep-engine-versions", "4"]).keep_engine_versions == 4
@@ -1617,22 +1452,14 @@ def test_keep_engine_versions_env_var_is_reachable(monkeypatch):
     assert resolved == 7
 
 
-def test_bad_arch_is_rejected_at_parse_time():
-    # Validates: docs/install.md, 'The updater command line': a bad value is refused at parse time
-    """It used to survive every early return.
-
-    `update.py swap --arch 'x64.*'` against a current version printed
-    "already up-to-date" and exited 0 — the value was never looked at,
-    because the download it would have poisoned had been skipped.
-    """
+def test_bad_arch_is_rejected_at_parse_time():  # §INSTALL_SYSTEMD_ENGINES
     with pytest.raises(SystemExit):
         upd.build_parser().parse_args(["--arch", "x64.*"])
     assert upd.build_parser().parse_args(["--arch", "aarch64"]).arch == "aarch64"
     assert upd.build_parser().parse_args([]).arch == ""   # detect
 
 
-def test_arch_tables_are_consistent():
-    # Validates: docs/install.md, 'The updater command line': --arch accepts x64/amd64/linux_amd64, arm64/aarch64/linux_arm64 and s390x
+def test_arch_tables_are_consistent():  # §INSTALL_SYSTEMD_ENGINES
     """Each upstream spells the arch its own way; the union validates all."""
     assert upd.get_llama_cpp_arch("amd64") == "x64"
     assert upd.get_llama_swap_arch("amd64") == "linux_amd64"
@@ -1640,30 +1467,15 @@ def test_arch_tables_are_consistent():
     assert upd.get_sd_arch("arm64") == "aarch64"
 
 
-def test_ambiguous_target_selector_is_refused(monkeypatch, capsys):
-    """An unresolvable selector stops the run; it does not fall through.
-
-    `resolve_positionals` used to append the error to `notes`, which left
-    `selected` empty and fell through to the default targets — so
-    `update.py s` printed "ambiguous: matches sd, swap" and then went ahead
-    and installed several gigabytes, exiting 0.
-
-    Validates: docs/plans/requirement-trace.md #39 -- an ambiguous target
-    selector exits non-zero.
-    """
+def test_ambiguous_target_selector_is_refused(monkeypatch, capsys):  # §INSTALL_SYSTEMD_LINE
     monkeypatch.setattr(upd, "gh_api", lambda _u: {"assets": []})
     rc = upd.main(["s"])
     assert rc == 1, "an ambiguous selector must not install anything"
     assert "ambiguous" in capsys.readouterr().err
 
 
-# --- install-location resolution -------------------------------------------
-#
 # The rule these tests defend: running `update.py` from anywhere on the box
 # updates the engine that is already installed, in the directory it is
-# already in. Before this, the install directory was `Path.cwd()`, so the only
-# way to update audio.cpp was to cd into its directory first -- and running it
-# from the wrong place installed a second copy of an engine that was already
 # there.
 
 
@@ -1674,8 +1486,7 @@ def _clean_env(monkeypatch):
         monkeypatch.delenv(var, raising=False)
 
 
-def test_discovery_ignores_a_venv(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': an environment is managed by pip/uv, not updated in place.
+def test_discovery_ignores_a_venv(tmp_path):  # §INSTALL_SYSTEMD_INSTALLS
     venv = tmp_path / "env"
     (venv / "bin").mkdir(parents=True)
     (venv / "pyvenv.cfg").write_text("home = /usr/bin\n")
@@ -1685,8 +1496,7 @@ def test_discovery_ignores_a_venv(tmp_path):
     assert swap.lives_in(venv) is False, "a venv root is not an install"
 
 
-def test_existing_install_is_updated_in_place_from_anywhere(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': ``{engine key: (directory.
+def test_existing_install_is_updated_in_place_from_anywhere(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_INSTALLS
     _clean_env(monkeypatch)
     elsewhere = tmp_path / "somewhere-else"
     elsewhere.mkdir()
@@ -1702,8 +1512,7 @@ def test_existing_install_is_updated_in_place_from_anywhere(tmp_path, monkeypatc
     assert dirs["audio"] == (home / "audiocpp", "existing install")
 
 
-def test_the_stable_name_wins_over_a_nested_binary(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': ``{engine key: (directory.
+def test_the_stable_name_wins_over_a_nested_binary(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_INSTALLS
     """A root holding the primary name *is* the home; no descending."""
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
@@ -1715,11 +1524,10 @@ def test_the_stable_name_wins_over_a_nested_binary(tmp_path, monkeypatch):
     assert upd.resolve_install_dirs()["swap"][0] == root
 
 
-def test_descends_into_a_per_engine_directory(tmp_path, monkeypatch):
+def test_descends_into_a_per_engine_directory(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_INSTALLS
     # The fleet shape: tools/ holds tools/audiocpp/, and tools/audiocpp/ is
     # where the engine lives. Installing into tools/ instead would put a
     # second audiocpp_server beside the first.
-    # Validates: docs/install.md, 'Where an update installs': ``{engine key: (directory.
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     root = tmp_path / "tools"
@@ -1730,8 +1538,7 @@ def test_descends_into_a_per_engine_directory(tmp_path, monkeypatch):
     assert upd.resolve_install_dirs()["audio"][0] == root / "audiocpp"
 
 
-def test_never_descends_into_a_versioned_build_dir(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': ``{engine key: (directory.
+def test_never_descends_into_a_versioned_build_dir(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_INSTALLS
     """llama-b11658/ holds llama-server; that is not the cpp home."""
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
@@ -1744,8 +1551,7 @@ def test_never_descends_into_a_versioned_build_dir(tmp_path, monkeypatch):
     assert upd.resolve_install_dirs()["cpp"][0] == root
 
 
-def test_two_installs_in_one_root_are_not_a_guess(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'Where an update installs': ``{engine key: (directory.
+def test_two_installs_in_one_root_are_not_a_guess(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_INSTALLS
     """audiocpp/ and old_audiocpp/ both hold an engine: ask, do not pick."""
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
@@ -1763,8 +1569,7 @@ def test_two_installs_in_one_root_are_not_a_guess(tmp_path, monkeypatch, capsys)
     assert dirs["audio"][0] == root   # the root, not one of the two
 
 
-def test_dir_override_beats_everything(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': --dir wins.
+def test_dir_override_beats_everything(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_DIRECTORY
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
 
@@ -1773,9 +1578,8 @@ def test_dir_override_beats_everything(tmp_path, monkeypatch):
     assert dirs["audio"] == (tmp_path / "explicit", "--dir")
 
 
-def test_bin_dir_env_is_shared_with_llama_packer(tmp_path, monkeypatch):
-    # The packer resolves $AUDIOCPP_BIN_DIR too; one variable, both tools.
-    # Validates: docs/install.md, 'Where an update installs': the same names.
+def test_bin_dir_env_is_shared_with_llama_packer(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_DIRECTORY
+    """The packer resolves the same audio bin-dir variable."""
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("AUDIOCPP_BIN_DIR", str(tmp_path / "engines"))
@@ -1785,8 +1589,7 @@ def test_bin_dir_env_is_shared_with_llama_packer(tmp_path, monkeypatch):
         tmp_path / "engines", "$AUDIOCPP_BIN_DIR")
 
 
-def test_bin_dir_env_accepts_a_binary_path(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': a file names its directory.
+def test_bin_dir_env_accepts_a_binary_path(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_DIRECTORY
     _clean_env(monkeypatch)
     binary = tmp_path / "engines" / "whisper-server"
     binary.parent.mkdir()
@@ -1797,8 +1600,7 @@ def test_bin_dir_env_accepts_a_binary_path(tmp_path, monkeypatch):
     assert upd.resolve_install_dirs()["whisper"][0] == tmp_path / "engines"
 
 
-def test_llama_dir_takes_over_when_nothing_is_installed(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': $LLAMA_DIR is the root.
+def test_llama_dir_takes_over_when_nothing_is_installed(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_DIRECTORY
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("LLAMA_DIR", str(tmp_path / "declared"))
@@ -1808,8 +1610,7 @@ def test_llama_dir_takes_over_when_nothing_is_installed(tmp_path, monkeypatch):
     assert dirs["audio"] == (tmp_path / "declared", "$LLAMA_DIR")
 
 
-def test_fallback_without_env_is_the_run_directorys_tools(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': a new install
+def test_fallback_without_env_is_the_run_directorys_tools(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_DIRECTORY
     # goes to <run>/tools, whether or not the directory exists yet.
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
@@ -1819,21 +1620,17 @@ def test_fallback_without_env_is_the_run_directorys_tools(tmp_path, monkeypatch)
                                                 "run directory")
 
 
-# --- CLI surface ------------------------------------------------------------
 
 
-def test_dir_override_must_be_engine_equals_path():
-    # Validates: docs/install.md, 'Where an update installs': ``["audio=/x".
+def test_dir_override_must_be_engine_equals_path():  # §INSTALL_SYSTEMD_DIRECTORY
     with pytest.raises(upd.TargetError, match=r"expects <engine>=<path>"):
         upd.parse_dir_overrides(["audio"])
     with pytest.raises(upd.TargetError, match="unknown engine"):
         upd.parse_dir_overrides(["nope=/x"])
 
 
-def test_a_failed_target_is_reported_with_its_reason(
+def test_a_failed_target_is_reported_with_its_reason(  # §INSTALL_SYSTEMD
         tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'One mode: update': the readout names what
-    # Validates: DEPLOY_UPDATE_ALL_ENGINES — tests/test_update.py
     # was not updated and why, instead of calling everything up to date.
     def _plan(engine, directory, *a, **k):
         if engine.key == "cpp":
@@ -1868,9 +1665,8 @@ def _stub_current_plan(monkeypatch, tag="b11539"):
     monkeypatch.setattr(upd, "plan_engine", _plan)
 
 
-def test_a_tool_the_service_user_cannot_execute_is_not_linked(
+def test_a_tool_the_service_user_cannot_execute_is_not_linked(  # §INSTALL_SYSTEMD
         tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'Where an update installs': only a tool the
     # service account can execute is linked.
     binary = _installed_build(tmp_path, "b11539") / "llama-server"
     binary.chmod(0o644)
@@ -1891,9 +1687,8 @@ def test_a_tool_the_service_user_cannot_execute_is_not_linked(
     assert "not executable by svc" in capsys.readouterr().err
 
 
-def test_a_tool_the_service_user_can_execute_is_linked(
+def test_a_tool_the_service_user_can_execute_is_linked(  # §INSTALL_SYSTEMD
         tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': the execute bit
     # is checked as the service account, not as the caller.
     _installed_build(tmp_path, "b11539")
     _stub_current_plan(monkeypatch)
@@ -1915,8 +1710,7 @@ def test_a_tool_the_service_user_can_execute_is_linked(
         "./llama-b11539/llama-server"
 
 
-def test_a_real_primary_is_left_alone(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'Where an update installs': a real binary is
+def test_a_real_primary_is_left_alone(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     # not replaced by a link without an explicit migration.
     _installed_build(tmp_path, "b11539")
     real = tmp_path / "llama-server"
@@ -1932,8 +1726,7 @@ def test_a_real_primary_is_left_alone(tmp_path, monkeypatch, capsys):
     assert "real file" in out + err
 
 
-def test_a_current_target_keeps_its_symlink(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'One mode: update': a repeated run touches
+def test_a_current_target_keeps_its_symlink(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     # nothing it does not have to.
     make_binary(tmp_path / "llama-swap-v262", "stub")
     os.symlink("llama-swap-v262", tmp_path / "llama-swap")
@@ -1947,8 +1740,7 @@ def test_a_current_target_keeps_its_symlink(tmp_path, monkeypatch):
                                                  before.st_mtime_ns)
 
 
-def test_a_pin_not_found_upstream_is_reported(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater command line': a version that
+def test_a_pin_not_found_upstream_is_reported(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     # cannot be resolved is reported with the reason, never silently ignored.
     monkeypatch.setattr(upd, "gh_api",
                         lambda *a, **k: {"message": "Not Found"})
@@ -1957,9 +1749,8 @@ def test_a_pin_not_found_upstream_is_reported(tmp_path, monkeypatch, capsys):
     assert "b9999" in out and "not found" in out
 
 
-def test_the_gate_fails_closed_when_runuser_is_missing(tmp_path, monkeypatch,
+def test_the_gate_fails_closed_when_runuser_is_missing(tmp_path, monkeypatch,  # §INSTALL_SYSTEMD
                                                        capsys):
-    # Validates: docs/install.md, 'Where an update installs': the check runs as
     # the account, and an unanswerable check is not a pass.
     _installed_build(tmp_path, "b11539")
     _stub_current_plan(monkeypatch)
@@ -1971,8 +1762,7 @@ def test_the_gate_fails_closed_when_runuser_is_missing(tmp_path, monkeypatch,
     assert not (tmp_path / "llama-server").exists()
 
 
-def test_print_paths_downloads_nothing(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater command line': --print-paths prints where each engine would be updated and why, and downloads nothing
+def test_print_paths_downloads_nothing(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_LINE
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(upd, "_discovery_candidates", lambda: [tmp_path])
@@ -1986,8 +1776,7 @@ def test_print_paths_downloads_nothing(tmp_path, monkeypatch, capsys):
     assert "audiocpp_server" in out
 
 
-def test_main_passes_each_engine_its_own_directory(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': an engine is updated in the directory it is already installed in
+def test_main_passes_each_engine_its_own_directory(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_LINE
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(upd, "_discovery_candidates", lambda: [tmp_path])
@@ -1998,8 +1787,7 @@ def test_main_passes_each_engine_its_own_directory(tmp_path, monkeypatch):
     assert seen["audio"] == Path("/srv/audio")
 
 
-def test_bad_dir_stops_before_any_download(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater command line': a bad --dir stops the run before anything is downloaded
+def test_bad_dir_stops_before_any_download(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_DIRECTORY
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(upd, "plan_engine",
@@ -2008,14 +1796,12 @@ def test_bad_dir_stops_before_any_download(tmp_path, monkeypatch, capsys):
     assert "--dir expects" in capsys.readouterr().err
 
 
-# --- the stable llama-server name ------------------------------------------
 
 
-def test_cpp_install_creates_the_stable_server_link(tmp_path, monkeypatch):
+def test_cpp_install_creates_the_stable_server_link(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     # tools/llama-server -> ./llama-bNNNN/llama-server: the name a config can
     # pin, so moving to a new build is a symlink change and nothing that
     # references it has to be edited.
-    # Validates: docs/install.md, 'Where an update installs': main.
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(upd, "_discovery_candidates", lambda: [tmp_path])
     monkeypatch.setattr(
@@ -2031,8 +1817,7 @@ def test_cpp_install_creates_the_stable_server_link(tmp_path, monkeypatch):
     assert server.resolve().is_file(), "the stable name must not dangle"
 
 
-def test_stable_server_link_follows_a_new_build(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': Repoint top-level symlinks that target an old llama-b* dir.
+def test_stable_server_link_follows_a_new_build(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     (build := tmp_path / "llama-b11539").mkdir()
     make_binary(build / "llama-server", "server")
     (build2 := tmp_path / "llama-b11600").mkdir()
@@ -2044,8 +1829,7 @@ def test_stable_server_link_follows_a_new_build(tmp_path, monkeypatch):
     assert os.readlink(tmp_path / "llama-server") == "./llama-b11600/llama-server"
 
 
-def test_a_real_llama_server_file_is_never_replaced(tmp_path, capsys):
-    # Validates: docs/install.md, 'Where an update installs': Repoint top-level symlinks that target an old llama-b* dir.
+def test_a_real_llama_server_file_is_never_replaced(tmp_path, capsys):  # §INSTALL_SYSTEMD_ENGINES
     """A hand-placed binary is somebody's deliberate choice."""
     make_binary(tmp_path / "llama-server", "hand-built")
     build = tmp_path / "llama-b11600"
@@ -2058,11 +1842,9 @@ def test_a_real_llama_server_file_is_never_replaced(tmp_path, capsys):
     assert "is a real file" in capsys.readouterr().err
 
 
-# --- unified release selection and pruning ---------------------------------
 
 
-def test_release_selection_is_by_channel_word_and_date(monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': stable targets never take a prerelease, flagged releases are skipped, and candidates are ordered by date.
+def test_release_selection_is_by_channel_word_and_date(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     releases = [
         {"tag_name": "v226", "published_at": "2026-05-01T00:00:00Z"},
         {"tag_name": "v225", "published_at": "2026-05-02T00:00:00Z"},
@@ -2079,8 +1861,7 @@ def test_release_selection_is_by_channel_word_and_date(monkeypatch):
     assert upd.latest_llama_swap_tag() == "v225"
 
 
-def test_build_channel_accepts_prerelease(monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': build targets take the prereleases their projects mark the binaries as.
+def test_build_channel_accepts_prerelease(monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     releases = [
         {"tag_name": "b2", "prerelease": True,
          "assets": [{"browser_download_url": WHISPER_URL}]},
@@ -2091,8 +1872,7 @@ def test_build_channel_accepts_prerelease(monkeypatch):
     assert upd.resolve_engine_tag(upd.WHISPER, "x64") == "b2"
 
 
-def test_explicit_pin_installs_with_a_warning(tmp_path, monkeypatch, capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': a pinned version is installed as asked, with a warning.
+def test_explicit_pin_installs_with_a_warning(tmp_path, monkeypatch, capsys):  # §INSTALL_SYSTEMD_ENGINES
     blob = make_audio_tarball()
     payload = {"assets": [{"browser_download_url": AUDIO_URL}],
                "name": "v0.9.2 (unusable)", "tag_name": "v0.9.2"}
@@ -2104,8 +1884,7 @@ def test_explicit_pin_installs_with_a_warning(tmp_path, monkeypatch, capsys):
     assert (tmp_path / "audiocpp_server-v0.9.2").is_dir()
 
 
-def test_prune_removes_leftovers_and_stale_backup(tmp_path):
-    # Validates: docs/install.md, 'The updater installs the engines': the same pass removes interrupted staging, old quarantines and a .bak whose stable name is a symlink.
+def test_prune_removes_leftovers_and_stale_backup(tmp_path):  # §INSTALL_SYSTEMD_ENGINES
     for tag in ("v1", "v2"):
         make_binary(tmp_path / f"audiocpp_server-{tag}", tag)
     os.symlink("audiocpp_server-v2", tmp_path / "audiocpp_server")
@@ -2127,8 +1906,7 @@ def test_prune_removes_leftovers_and_stale_backup(tmp_path):
     assert (tmp_path / "audiocpp_server-v2").exists()
 
 
-def test_prune_runs_even_when_the_engine_is_current(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'The updater installs the engines': pruning runs on a no-op run too, so a tree that drifted converges.
+def test_prune_runs_even_when_the_engine_is_current(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_ENGINES
     bundle = tmp_path / "audiocpp_server-v0.9.2"
     bundle.mkdir()
     make_binary(bundle / "audiocpp_server", "audio")
@@ -2147,9 +1925,8 @@ def test_prune_runs_even_when_the_engine_is_current(tmp_path, monkeypatch):
     assert not (tmp_path / ".stage-audio-dead").exists()
 
 
-def test_plan_prints_versions_and_stops_before_installing(tmp_path, monkeypatch,
+def test_plan_prints_versions_and_stops_before_installing(tmp_path, monkeypatch,  # §INSTALL_SYSTEMD_ENGINES
                                                           capsys):
-    # Validates: docs/install.md, 'The updater installs the engines': the plan names current -> candidate, size and destination, and --plan stops there.
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(upd, "_discovery_candidates", lambda: [tmp_path])

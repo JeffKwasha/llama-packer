@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Prove each traced requirement fails when its implementation is broken.
+Taxonomy: §DEVELOPMENT_CODEBASE_TESTS.
 
     python extras/check_mutation.py
 
@@ -20,9 +21,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TRACE = ROOT / "docs/plans/requirement-trace.md"
-# requirement -> (file, substring[, replacement]) whose removal/replacement
-# should break the tests
 MUTATIONS = {
     "test_every_category_gets_an_entry": ("llama_packer/writer.py", "for demand in (*self.demands_for(model), fallback):"),
     "test_untagged_gets_a_bare_id": (
@@ -64,7 +62,6 @@ MUTATIONS = {
         "llama_packer/__main__.py",
         "level = max(0, logging.WARNING - 10 * max(0, verbosity))",
         "level = logging.WARNING"),
-    # ── CPU-residency measurement ──
     "test_parse_host_buffers_reads_final_pass": (
         "llama_packer/vram.py",
         "    if final_pass:\n        log_text = _final_pass_scope(log_text)\n"),
@@ -159,7 +156,6 @@ MUTATIONS = {
         "llama_packer/vram.py",
         '        if getattr(self.model, "on_cpu", False) and not allow_cpu:',
         "        if False:"),
-    # ── set composition: pricing, worst set, per-role pin ──
     "test_unknown_device_value_warns": (
         "llama_packer/discover.py",
         "    if problem:",
@@ -199,11 +195,6 @@ MUTATIONS = {
         '            artifact.write_text("\\n".join(header + body) + "\\n")',
         "            pass"),
 }
-
-
-def tests_for(req: str, trace: str) -> list[str]:
-    row = re.search(rf"^\| {re.escape(req)} \|(.+)$", trace, re.MULTILINE)
-    return re.findall(r"`(test_[A-Za-z0-9_]+)`", row.group(1)) if row else []
 
 
 #: Entries a test run never reads: VCS metadata, caches, and the dev engine
@@ -264,23 +255,40 @@ def outcomes(output: str) -> dict[str, set[str]]:
 WORK = ROOT.parent / ".mutation-check.tmp"
 
 
+def sibling_tests(root: Path) -> dict[str, set[str]]:
+    """test name -> other tests citing a shared taxonomy id."""
+    from check_trace import scan_tests
+    _, cited, _ = scan_tests()
+    inverse: dict[str, set[str]] = {}
+    for name, ids in cited.items():
+        for ident in ids:
+            inverse.setdefault(ident, set()).add(name)
+    sibling: dict[str, set[str]] = {}
+    for name, ids in cited.items():
+        peers: set[str] = set()
+        for ident in ids:
+            peers |= inverse.get(ident, set())
+        peers.discard(name)
+        sibling[name] = peers
+    return sibling
+
+
 def main() -> int:
-    trace = TRACE.read_text()
     index = test_index(ROOT)
+    sibling = sibling_tests(ROOT)
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir()
     try:
         scratch_copy(WORK)
-        return _run(trace, index, WORK)
+        return _run(sibling, index, WORK)
     finally:
         shutil.rmtree(WORK, ignore_errors=True)
 
 
-def _run(trace: str, index: dict[str, list[str]], work: Path) -> int:
+def _run(sibling: dict[str, set[str]], index: dict[str, list[str]], work: Path) -> int:
     bad = 0
     for test_name, (rel, needle, *replacement) in sorted(MUTATIONS.items()):
-        row = next((ln for ln in trace.splitlines() if f"`{test_name}`" in ln), "")
-        names = [test_name] + [n for n in re.findall(r"`(test_[A-Za-z0-9_]+)`", row) if n != test_name]
+        names = [test_name] + sorted(sibling.get(test_name, set()))
         missing = [n for n in names if n not in index]
         if missing:
             print(f"  {test_name} no tests named: {', '.join(missing)}")

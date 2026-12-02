@@ -1,4 +1,3 @@
-# llama_packer/backends/audio_cpp.py
 """audio-cpp backend: text-to-speech / speech-to-text via audio.cpp.
 
 Runs the native ggml ``audiocpp_server`` (0xShug0/audio.cpp) as a proxied HTTP
@@ -60,7 +59,6 @@ _FAMILY_TASK_DEFAULTS = {
     "qwen3_tts": "tts", "pocket_tts": "tts",
     "qwen3_asr": "asr", "parakeet_tdt": "asr", "nemotron_asr": "asr",
 }
-# text→audio vs audio→text task families, for role-consistency warnings.
 _T2S_TASKS = frozenset({"tts", "clon", "music", "gen", "sfx", "dialogue",
                         "edit", "design", "ctrl"})
 _S2T_TASKS = frozenset({"asr", "vad", "align", "diar"})
@@ -83,7 +81,7 @@ def _first_int(model: "Model", default: int, *candidates) -> int:
     return default
 
 
-class AudioCppBackend(BaseBackend):
+class AudioCppBackend(BaseBackend):  # §AUDIO_CPP_BACKEND
     """The audio.cpp engine (TTS/ASR/music); host process."""
 
     name = "audio-cpp"

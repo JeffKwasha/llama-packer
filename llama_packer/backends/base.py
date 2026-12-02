@@ -1,4 +1,3 @@
-# llama_packer/backends/base.py
 """Backend abstraction: launch-command composition per serving engine.
 
 A *backend* turns a resolved ``Model`` (plus its effective settings and a
@@ -35,7 +34,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Settings keys that override rules / sidecars may declare.  Each backend
+#: Settings keys that override rules / sidecars may declare.  Each backend
 # declares which it renders via ``handles``.  ``FRAMEWORK_CONSUMED`` keys are
 # consumed by the framework, not rendered per-backend: ``backend`` is the
 # selection itself; ``hf_repo`` drives hub-cache resolution of the model file
@@ -44,8 +43,6 @@ logger = logging.getLogger(__name__)
 SETTING_KEYS = frozenset({
     "backend", "hf_repo", "chat_template", "chat_template_kwargs",
     "loras", "cli_args", "reasoning-format", "reasoning-preserve",
-    # First-class batch keys (llama-server renders them explicitly; other
-    # backends warn the declaration as unhandled).
     "batch", "ubatch",
     # vLLM recipe keys (rendered by the vllm / vllm-docker backends)
     "vllm_quantization", "moe_backend", "mamba", "tool_call_parser",
@@ -58,7 +55,7 @@ FRAMEWORK_CONSUMED = frozenset({"backend", "hf_repo"})
 METADATA_ONLY = frozenset({"chat_template_kwargs"})
 
 
-class BaseBackend(ABC):
+class BaseBackend(ABC):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     """A serving engine that renders a Model into a llama-swap ``cmd``."""
 
     name: str
@@ -68,7 +65,6 @@ class BaseBackend(ABC):
     #: Transports this engine can run under (see ``transport.py``).  The
     #: registry materialises one bound backend per supported pair.
     transports: ClassVar[frozenset[str]] = frozenset({"host"})
-    #: ``avail`` keys the engine needs to launch, split by transport kind.
     host_requires: ClassVar[frozenset[str]] = frozenset()
     container_requires: ClassVar[frozenset[str]] = frozenset()
     #: The launcher this engine is bound to (set by the registry binding;

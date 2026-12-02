@@ -1,4 +1,4 @@
-# vLLM / DGX Spark backend — design proposal
+# proposal: vLLM / DGX Spark backend — design proposal
 
 **Status:** in progress — docker-VLLM scaffold, recipe keys and container
 correctness merged to `main` (git history has the gb10 plan); the remaining
@@ -8,7 +8,7 @@ followers are listed under "Planned" below.
 **Primary backend:** llama-swap / llama.cpp (unchanged). vLLM is a second backend
 *inside llama-swap* for the DGX Spark, not a separate toolchain.
 
-## Decision (2026-08-15)
+## 2026-08-15: Decision (2026-08-15)
 
 Earlier research proposed emitting eugr `spark-vllm-docker` recipes as a separate
 output. That approach is **dropped**. Instead:
@@ -29,9 +29,9 @@ output. That approach is **dropped**. Instead:
      Supported for Qwen3-Next / Qwen3.5; DeepSeek-style under V1 only. Translate sidecar
      `mtp`/`speculative` to `--num-speculative-tokens` etc.
 
-## Scope so far (implemented on `vllm-gb10`)
+## vllm-gb10: Scope so far (implemented on `vllm-gb10`)
 
-### vLLM docker backend scaffold
+### scaffold: vLLM docker backend scaffold
 
 A chat model opts into vLLM via an `overrides:` rule that sets `backend: vllm-docker`
 (see SPEC.md "Override Rules"):
@@ -63,7 +63,7 @@ models:
 (last-match-wins per setting key). Aliases/modes, metadata, capabilities, matrix
 all flow through unchanged.
 
-### Image specification
+### specification: Image specification
 
 Precedence, highest to lowest:
 
@@ -87,7 +87,7 @@ Model resolution: `hf_repo` frontmatter wins; else parsed from `hf_url`
 (`huggingface.co/{owner}/{repo}`); else the local GGUF path. vLLM serves
 safetensors, so the GGUF fallback is a last resort.
 
-### Files changed
+### changed: Files changed
 
 - `llama_packer/backends/` — backend package (`base`, `llama_server`, `vllm`) composing
   per-engine `cmd`s; `VLLM_DEFAULT_*` constants remain in `utils.py`
@@ -99,7 +99,7 @@ safetensors, so the GGUF fallback is a last resort.
 - `README.md`, `SPEC.md` — documented
 - `docs/plans/vllm-gb10.md` — this file
 
-## Implemented (since scaffold)
+## scaffold: Implemented (since scaffold)
 
 - **vLLM memory estimator** (`llama_packer/vllm_estimate.py`) — `vllm-memory-estimator`
   (optional, Python API) produces `model_mib`/`ctx_factor`/`compute_mib` for vLLM models,
@@ -111,7 +111,7 @@ safetensors, so the GGUF fallback is a last resort.
 - **`hf_repo`-only models** — `Model.gguf_path` is optional for vLLM backends; a sidecar
   with only `hf_repo`/`hf_url` is valid.
 
-## Implemented 2026-09-09 (branch `gb10-support`)
+## gb10-support: Implemented 2026-09-09 (branch `gb10-support`)
 
 Per the gb10 implementation:
 
@@ -134,20 +134,20 @@ Per the gb10 implementation:
 Still open from the old list: MTP/spec translation beyond `speculative_config:` (the
 explicit JSON key covers dspark/MTP today).
 
-## Planned (not yet implemented)
+## implemented: Planned (not yet implemented)
 
 - **tensor-parallel / multi-GPU** — emit `--tensor-parallel-size` and size the estimator
   accordingly (currently TP is fixed at 1).
 - **update design for matrix evict_costs** on vLLM entries (slow cold starts) and
   higher health check timeout where the computed `hct` is too small.
 
-## Open questions / notes
+## notes: Open questions / notes
 
 - Embed/rerank stay on llama.cpp even in vLLM mode (llama.cpp is first-class for them).
 - eugr recipe export is out of scope for v1.
 - Cluster/multi-node (`--discover`) emission is future work — solo Spark first.
 
-## References
+## References: References
 
 - llama-swap: `docs/configuration.md`, `config.example.yaml` (docker vLLM entry,
   `evict_costs` vLLM note).

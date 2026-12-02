@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """bench — measure serving engines and keep the results as history.
+Taxonomy: §BENCH_TOOL.
 
 llama.cpp ships prebuilt binaries and changes its defaults often enough that
 "it used to be faster" is not a question anyone can answer after the fact.
@@ -51,19 +52,18 @@ import update as upd  # noqa: E402  (needs the path above)
 HISTORY_NAME = "bench.jsonl"
 
 
-class BenchError(RuntimeError):
+class BenchError(RuntimeError):  # §BENCH_TOOL
     """A measurement that could not be taken."""
 
 
-# --- where results live ----------------------------------------------------
 
 
-def history_path() -> Path:
+def history_path() -> Path:  # §BENCH_TOOL_APPEND_ONLY
     base = os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache")
     return Path(base) / "llama-packer" / HISTORY_NAME
 
 
-def append_history(record: dict, path: Path | None = None) -> Path:
+def append_history(record: dict, path: Path | None = None) -> Path:  # §BENCH_TOOL_APPEND_ONLY
     """Append one record. Returns the file it went to.
 
     Append-only and line-delimited on purpose: a benchmark history is
@@ -79,7 +79,7 @@ def append_history(record: dict, path: Path | None = None) -> Path:
     return path
 
 
-def load_history(path: Path | None = None) -> list[dict]:
+def load_history(path: Path | None = None) -> list[dict]:  # §BENCH_TOOL_APPEND_ONLY
     path = path or history_path()
     if not path.is_file():
         return []
@@ -95,10 +95,9 @@ def load_history(path: Path | None = None) -> list[dict]:
     return out
 
 
-# --- what to measure against ----------------------------------------------
 
 
-def measurement_key(record: dict) -> tuple:
+def measurement_key(record: dict) -> tuple:  # §BENCH_TOOL_MEASUREMENT
     """Identity of "the same measurement", for comparison purposes.
 
     Deliberately excludes wall-clock time, host load and repetition counts:
@@ -113,23 +112,22 @@ def measurement_key(record: dict) -> tuple:
     )
 
 
-def previous_for(record: dict, history: list[dict]) -> dict | None:
+def previous_for(record: dict, history: list[dict]) -> dict | None:  # §BENCH_TOOL_MEASUREMENT
     """The most recent earlier record with the same key, or None."""
     key = measurement_key(record)
     earlier = [r for r in history if measurement_key(r) == key]
     return earlier[-1] if earlier else None
 
 
-def delta_pct(new: float, old: float) -> float | None:
+def delta_pct(new: float, old: float) -> float | None:  # §BENCH_TOOL_MEASUREMENT
     if not old:
         return None
     return (new - old) / old * 100.0
 
 
-# --- engines ---------------------------------------------------------------
 
 
-def engine_version(binary: Path, timeout: int = 60) -> str:
+def engine_version(binary: Path, timeout: int = 60) -> str:  # §BENCH_TOOL_BUILDS
     """``version: 0.7.0-dev (build 11717, commit c0fd78626)`` -> ``b11717``.
 
     Falls back to the file's mtime and size when the binary cannot be run —
@@ -151,7 +149,7 @@ def engine_version(binary: Path, timeout: int = 60) -> str:
     return f"unknown (mtime {int(binary.stat().st_mtime)})"
 
 
-def detect_devices(binary: Path, timeout: int = 60) -> list[str]:
+def detect_devices(binary: Path, timeout: int = 60) -> list[str]:  # §BENCH_TOOL_BUILDS
     """``Vulkan0: AMD Radeon AI Pro R9700 (RADV GFX1201)`` -> the full string.
 
     Device *name* is part of the measurement key on purpose: the same binary
@@ -172,7 +170,7 @@ def detect_devices(binary: Path, timeout: int = 60) -> list[str]:
     return found
 
 
-def device_identity(device_line: str) -> str:
+def device_identity(device_line: str) -> str:  # §BENCH_TOOL_MEASUREMENT
     """The stable part of a device line — card name and architecture.
 
     ``--list-devices`` ends the line with the card's total and free memory,
@@ -186,12 +184,12 @@ def device_identity(device_line: str) -> str:
                   device_line).strip()
 
 
-def backend_of(device_line: str) -> str:
+def backend_of(device_line: str) -> str:  # §BENCH_TOOL_BUILDS
     match = re.match(r"^\s*(Vulkan|HIP|CUDA|CPU|ROCm|OpenCL)\s*\d+", device_line)
     return (match.group(1).lower() if match else "unknown")
 
 
-def vram_mib(device: str = "card1") -> int:
+def vram_mib(device: str = "card1") -> int:  # §BENCH_TOOL_BUILDS
     """Current VRAM use, or -1 when there is no readable counter."""
     path = Path(f"/sys/class/drm/{device}/device/mem_info_vram_used")
     try:
@@ -200,7 +198,7 @@ def vram_mib(device: str = "card1") -> int:
         return -1
 
 
-class VramSampler:
+class VramSampler:  # §BENCH_TOOL_MEASUREMENT
     """Samples VRAM on a thread while a benchmark runs.
 
     Peak VRAM is the number that decides how many servers fit, and it cannot
@@ -233,10 +231,9 @@ class VramSampler:
             self._thread.join(timeout=2)
 
 
-# --- isolated: llama-bench -------------------------------------------------
 
 
-def llama_bench_rows(bench: Path, model: Path, batch: int, ubatch: int,
+def llama_bench_rows(bench: Path, model: Path, batch: int, ubatch: int,  # §BENCH_TOOL_ROW
                      n_prompt: int, n_gen: int, reps: int,
                      n_gpu_layers: int = 999, timeout: int = 300,
                      extra: list[str] | None = None) -> list[dict]:
@@ -265,7 +262,7 @@ def llama_bench_rows(bench: Path, model: Path, batch: int, ubatch: int,
         raise BenchError(f"llama-bench output was not JSON: {exc}") from exc
 
 
-def pick_row(rows: list[dict], n_prompt: int, n_gen: int) -> dict:
+def pick_row(rows: list[dict], n_prompt: int, n_gen: int) -> dict:  # §BENCH_TOOL_ROW
     """The row for one (prompt, gen) pair, by decoded-token count.
 
     ``llama-bench`` emits a row per test case, and with ``-p 0``/``-n 0`` a
@@ -283,7 +280,7 @@ def pick_row(rows: list[dict], n_prompt: int, n_gen: int) -> dict:
     raise BenchError(f"llama-bench returned no row for p={n_prompt} n={n_gen}")
 
 
-def record_from_row(row: dict) -> dict:
+def record_from_row(row: dict) -> dict:  # §BENCH_TOOL_ROW
     """``avg_ts`` -> tok/s, with the sample count kept alongside it.
 
     ``stddev`` travels with the mean on purpose: a run whose spread is large
@@ -300,7 +297,6 @@ def record_from_row(row: dict) -> dict:
     }
 
 
-# --- live: the audio engines ----------------------------------------------
 
 
 def _post(url: str, payload: dict, out: Path, timeout: int = 300,
@@ -336,7 +332,7 @@ def _post(url: str, payload: dict, out: Path, timeout: int = 300,
             "bytes": out.stat().st_size if out.is_file() else 0}
 
 
-def bench_audio_live(base_url: str, models: list[str], tmp: Path,
+def bench_audio_live(base_url: str, models: list[str], tmp: Path,  # §BENCH_TOOL_MEASURE
                      device: str = "card1") -> list[dict]:
     """Real-time factor for TTS and ASR through the running service.
 
@@ -393,16 +389,15 @@ def bench_audio_live(base_url: str, models: list[str], tmp: Path,
     return records
 
 
-def shutil_copy(dest: Path, src: Path) -> Path:
+def shutil_copy(dest: Path, src: Path) -> Path:  # §BENCH_TOOL_MEASURE
     import shutil
     shutil.copyfile(src, dest)
     return dest
 
 
-# --- report ----------------------------------------------------------------
 
 
-def metric_unit(metric: str) -> tuple[str, str]:
+def metric_unit(metric: str) -> tuple[str, str]:  # §BENCH_TOOL_REPORT
     """``(value_field, unit)`` for a metric name.
 
     Matching on the exact name rather than the shape of it is how a
@@ -416,7 +411,7 @@ def metric_unit(metric: str) -> tuple[str, str]:
     return "tok_per_s", metric or "?"
 
 
-def compare_and_print(record: dict, history: list[dict]) -> None:
+def compare_and_print(record: dict, history: list[dict]) -> None:  # §BENCH_TOOL_REPORT
     """Print the measurement and, when possible, the last one's delta."""
     metric = record.get("metric", "")
     field, label = metric_unit(metric)
@@ -440,7 +435,7 @@ def compare_and_print(record: dict, history: list[dict]) -> None:
           f" -> {change:+.1f}%")
 
 
-def print_report(history: list[dict], limit: int = 40) -> None:
+def print_report(history: list[dict], limit: int = 40) -> None:  # §BENCH_TOOL_REPORT
     if not history:
         print(f"no history yet at {history_path()}")
         return
@@ -459,19 +454,18 @@ def print_report(history: list[dict], limit: int = 40) -> None:
               f"{str(record.get('metric', '?')):<10} {value}")
 
 
-# --- CLI -------------------------------------------------------------------
 
 DEFAULT_GRID = [(256, 256), (512, 512), (1024, 1024)]
 QUICK_GRID = [(512, 512)]
 
 
-def resolve_tools_dir(args: argparse.Namespace) -> Path:
+def resolve_tools_dir(args: argparse.Namespace) -> Path:  # §BENCH_TOOL_BUILDS
     if args.dir:
         return Path(args.dir)
     return upd.resolve_install_dirs()["cpp"][0]
 
 
-def llama_binaries(tools: Path) -> list[Path]:
+def llama_binaries(tools: Path) -> list[Path]:  # §BENCH_TOOL_BUILDS
     """Every installed llama.cpp build, newest first.
 
     Old builds are kept deliberately (``update.py --keep-swap N``), so this is
@@ -488,7 +482,7 @@ def llama_binaries(tools: Path) -> list[Path]:
                   reverse=True)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # §BENCH_TOOL
     parser = argparse.ArgumentParser(
         description="Measure serving engines and keep the results as history.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -641,7 +635,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def config_models(config: str) -> list[tuple[Path, float, str]]:
+def config_models(config: str) -> list[tuple[Path, float, str]]:  # §BENCH_TOOL_MEASURE
     """``(path, size_gib, entry_id)`` for every model the config serves.
 
     Paths come out of the served commands rather than a model directory
@@ -673,7 +667,7 @@ def config_models(config: str) -> list[tuple[Path, float, str]]:
     return out
 
 
-def default_models(config: str, mode: str = "largest",
+def default_models(config: str, mode: str = "largest",  # §BENCH_TOOL_MEASURE
                    cap_gib: float = 24.0) -> list[Path]:
     """What to measure when nobody named a model.
 
@@ -700,7 +694,7 @@ def default_models(config: str, mode: str = "largest",
     return [path for path, _size, _eid in chosen]
 
 
-def audio_models(config: str) -> list[str]:
+def audio_models(config: str) -> list[str]:  # §BENCH_TOOL_MEASURE
     try:
         import yaml
         data = yaml.safe_load(Path(config).read_text())
@@ -710,7 +704,7 @@ def audio_models(config: str) -> list[str]:
             if eid.endswith((".s", ".a"))]
 
 
-def audio_backend(config: str) -> str:
+def audio_backend(config: str) -> str:  # §BENCH_TOOL_MEASURE
     try:
         import yaml
         data = yaml.safe_load(Path(config).read_text())

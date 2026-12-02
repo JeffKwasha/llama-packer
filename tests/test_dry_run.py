@@ -76,13 +76,11 @@ def _bound_model(dir_: Path) -> Model:
     return model
 
 
-# --- 1. stub sidecars ------------------------------------------------------
 
 
-def test_discovery_creates_no_stub_when_stubs_disabled(tmp_path):
+def test_discovery_creates_no_stub_when_stubs_disabled(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
     # The pre-existing escape hatch. Kept: --no-stubs means "never", and must
     # keep working when not dry-running. --dry-run turns it on implicitly.
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': stub
     # creation is off, so no sidecar is written beside a lone weight file.
     d = tmp_path / "chat"
     d.mkdir()
@@ -91,11 +89,9 @@ def test_discovery_creates_no_stub_when_stubs_disabled(tmp_path):
     assert not (d / "lonely.md").exists()
 
 
-# --- 2. the derived: block -------------------------------------------------
 
 
-def test_discovery_writes_no_file_fingerprint_when_cache_disabled(tmp_path):
-    # Validates: SPEC.md, 'Measured-Block Persistence': a preview does not rewrite the file: fingerprint of a sidecar it merely looked at.
+def test_discovery_writes_no_file_fingerprint_when_cache_disabled(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
     """The write that fires on *every* pack, measured or not.
 
     Discovery refreshes the ``derived: file:`` intrinsics (size/mtime/arch)
@@ -112,9 +108,8 @@ def test_discovery_writes_no_file_fingerprint_when_cache_disabled(tmp_path):
     assert md.read_bytes() == before, "discovery wrote the file: fingerprint"
 
 
-def test_persist_measured_writes_when_enabled(tmp_path):
+def test_persist_measured_writes_when_enabled(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
     # Guards against over-gating: the cache is the feature, not the bug.
-    # Validates: SPEC.md, 'Measured-Block Persistence': the cache is a feature: with it on, the measured block is written to the sidecar.
     m = _bound_model(tmp_path)
     persisted_sidecars_reset()
     m.persist_measured({"model_mib": 4800, "source": "fit-estimate"})
@@ -122,8 +117,7 @@ def test_persist_measured_writes_when_enabled(tmp_path):
     assert "documented" in persisted_sidecars()
 
 
-def test_persist_measured_skips_the_write_when_cache_disabled(tmp_path):
-    # Validates: SPEC.md, 'Measured-Block Persistence': with the cache off the file is untouched, but the value is still in memory for the rest of the run.
+def test_persist_measured_skips_the_write_when_cache_disabled(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
     m = _bound_model(tmp_path)
     persisted_sidecars_reset()   # construction writes the file: fingerprint
     before = m.md_path.read_bytes()
@@ -138,8 +132,7 @@ def test_persist_measured_skips_the_write_when_cache_disabled(tmp_path):
     assert persisted_sidecars() == []
 
 
-def test_dry_run_creates_no_stub_via_the_cli_gate(tmp_path):
-    # Validates: SPEC.md, 'Measured-Block Persistence': --dry-run is contractually read-only: it creates, modifies and deletes no files
+def test_dry_run_creates_no_stub_via_the_cli_gate(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
     """Same gate the CLI sets, reached the way the CLI reaches it."""
     d = tmp_path / "chat"
     d.mkdir()
@@ -158,11 +151,9 @@ def test_dry_run_creates_no_stub_via_the_cli_gate(tmp_path):
     assert _tree(tmp_path) == snapshot
 
 
-# --- 3. the CLI's own switches ---------------------------------------------
 
 
-def test_dry_run_previews_agents_instead_of_writing_it(tmp_path, caplog):
-    # Validates: SPEC.md, 'Measured-Block Persistence': it composes with --agents: those previews report what they would write rather than being refused
+def test_dry_run_previews_agents_instead_of_writing_it(tmp_path, caplog):  # §SPEC_SPECIFICATION_PERSISTENCE
     """--agents previews too. "Show me what you would write" is the point of
     a dry run, so the combination is answerable rather than refused."""
     from llama_packer.__main__ import write_agents_md
@@ -176,18 +167,15 @@ def test_dry_run_previews_agents_instead_of_writing_it(tmp_path, caplog):
     assert not (models / "AGENTS.md").exists()
 
 
-def test_dry_run_parses_and_defaults_off():
-    # Validates: SPEC.md, 'Measured-Block Persistence': one flag (utils.DRY_RUN) and one reporting function (utils.note_fs_op) serve all of it
+def test_dry_run_parses_and_defaults_off():  # §SPEC_SPECIFICATION_PERSISTENCE
     from llama_packer.__main__ import parse_args
     assert parse_args(["llama-packer", "--dry-run"]).dry_run is True
     assert parse_args(["llama-packer"]).dry_run is False
 
 
-# --- 4. the preview reports what it withheld -------------------------------
 
 
-def test_dry_run_reports_each_withheld_write(tmp_path, caplog):
-    # Validates: SPEC.md, 'Measured-Block Persistence': every withheld operation is reported, so a preview is evidence rather than silence
+def test_dry_run_reports_each_withheld_write(tmp_path, caplog):  # §SPEC_SPECIFICATION_PERSISTENCE
     """A preview that says nothing is indistinguishable from a clean run.
 
     That silence is what hid the three writers in the first place, so the
@@ -211,16 +199,14 @@ def test_dry_run_reports_each_withheld_write(tmp_path, caplog):
     assert "derived:" not in md.read_text(), "nor the sidecar"
 
 
-def test_note_fs_op_carries_the_detail(caplog):
-    # Validates: SPEC.md, 'Measured-Block Persistence': one reporting function (utils.note_fs_op) serves all of it, so a new writer cannot silently bypass the report
+def test_note_fs_op_carries_the_detail(caplog):  # §SPEC_SPECIFICATION_PERSISTENCE
     with caplog.at_level(logging.INFO, logger="llama_packer.utils"):
         utils.note_fs_op("update derived: in", "/m.md", "stem")
     (msg,) = [r.getMessage() for r in caplog.records if "would " in r.getMessage()]
     assert msg == "would update derived: in: /m.md (stem)"
 
 
-def test_verbosity_ladder_and_floor():
-    # Validates: FLOW_PACK_LOG_FLOOR_WARNING — SPEC.md §Log Levels
+def test_verbosity_ladder_and_floor():  # §SPEC_SPECIFICATION_LEVELS
     from llama_packer.__main__ import setup_logging
     import logging as _logging
     try:

@@ -1,4 +1,3 @@
-# llama_packer/model.py
 """Model class representing a language model with companions and VRAM calculations."""
 
 from __future__ import annotations
@@ -72,12 +71,12 @@ MEASURED_KEY = "derived"
 _PERSISTED: list[str] = []
 
 
-def persisted_sidecars() -> list[str]:
+def persisted_sidecars() -> list[str]:  # §SPEC_SPECIFICATION_SIDECARS
     """Stems whose measurement cache was written during this run."""
     return list(_PERSISTED)
 
 
-def persisted_sidecars_reset() -> None:
+def persisted_sidecars_reset() -> None:  # §SPEC_SPECIFICATION_SIDECARS
     """Clear the run counter (called once at the top of each pack)."""
     _PERSISTED.clear()
 
@@ -89,7 +88,7 @@ _SIDECA_PARSE_WARNED: set[str] = set()
 _LEGACY_MEASURED_KEYS = ("fit-params", "measured")
 
 
-class WeightFinder:
+class WeightFinder:  # §SPEC_SPECIFICATION_SIDECARS
     """Resolves file references against local dirs + the HF hub cache.
 
     The small dir-level helper behind :meth:`Model.from_ref` and the
@@ -301,7 +300,7 @@ class WeightFinder:
 _DEFAULT_FINDER: WeightFinder | None = None
 
 
-def default_finder() -> WeightFinder:
+def default_finder() -> WeightFinder:  # §SPEC_SPECIFICATION_SIDECARS
     """Global WeightFinder (overridable per-call via ``finder=``)."""
     global _DEFAULT_FINDER
     if _DEFAULT_FINDER is None:
@@ -309,7 +308,7 @@ def default_finder() -> WeightFinder:
     return _DEFAULT_FINDER
 
 
-class Model:
+class Model:  # §SPEC_SPECIFICATION_SIDECARS
     """Represents a main model with optional mmproj and MTP companions.
 
     File identity lives here: every weight file has one canonical
@@ -580,7 +579,6 @@ class Model:
 
     # Frontmatter keys this Model consumes (not passed through to metadata).
     # Every entry here is read somewhere — accepted-but-unread keys were
-    # removed (2026-09-16: attention, kv_cache, tool_args, targets, and
     # sidecar-level spare, which only ever lived in profiles/pools scope),
     # so a sidecar using one warns instead of silently doing nothing.
     FIELDS: ClassVar[frozenset[str]] = frozenset({
@@ -1931,7 +1929,6 @@ class Model:
         # Baked-in MTP (no companion GGUF): the target must actually
         # carry nextn layers.  Conversions sometimes strip them while
         # the sidecar keeps ``mtp:`` — llama-server then aborts on
-        # draft-mtp at load (GLM-4.7-Flash UD quant, 2026-09-08).  One
         # gate feeds emission, measurement and throughput alike.
         if self.mtp is None and not self._gguf_has_real_mtp():
             return False, 0
@@ -2018,7 +2015,7 @@ class Model:
 # Model.register_file_class() instead of touching disk.
 
 
-class GGUFModel(Model):
+class GGUFModel(Model):  # §SPEC_SPECIFICATION_METADATA_AUTHORED
     """Model backed by a GGUF file: arch/context/kind from one header walk."""
 
     def _load_header(self) -> tuple[str | None, bool, int | None]:
@@ -2051,7 +2048,7 @@ class GGUFModel(Model):
         return "unknown"
 
 
-class SafetensorsModel(Model):
+class SafetensorsModel(Model):  # §SPEC_SPECIFICATION_METADATA_AUTHORED
     """Model backed by a safetensors file: kind + VRAM numbers, parsed once."""
 
     def _load_header(self) -> dict:

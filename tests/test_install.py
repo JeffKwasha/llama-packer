@@ -35,14 +35,12 @@ def _args(**kw):
     return type("Args", (), base)
 
 
-# --- discovery -------------------------------------------------------------
 
 
-def test_gpu_nodes_skips_drm_connectors(tmp_path):
+def test_gpu_nodes_skips_drm_connectors(tmp_path):  # §INSTALL_SYSTEMD
     # /dev/dri holds connector symlinks (card1-DP-1, card1-HDMI-A-1) beside
     # the real nodes; a bare glob would hand systemd a path that is not a
     # device handle.
-    # Validates: docs/install.md, 'Two things the unit discovers rather than hardcodes': GPU device nodes this host actually has (render + card + kfd). Roots are parameters so the scan is testable against a fake ``/dev``.
     dri = tmp_path / "dri"
     dri.mkdir()
     for name in ("renderD128", "card1", "card1-DP-1", "card1-HDMI-A-1"):
@@ -56,10 +54,9 @@ def test_gpu_nodes_skips_drm_connectors(tmp_path):
     assert str(kfd) in nodes
 
 
-def test_gpu_nodes_omits_absent_paths(tmp_path):
+def test_gpu_nodes_omits_absent_paths(tmp_path):  # §INSTALL_SYSTEMD
     # Only nodes that exist may reach DeviceAllow: systemd refuses to start
     # on one that does not resolve.
-    # Validates: docs/install.md, 'Two things the unit discovers rather than hardcodes': GPU device nodes this host actually has (render + card + kfd). Roots are parameters so the scan is testable against a fake ``/dev``.
     dri = tmp_path / "dri"
     dri.mkdir()
     (dri / "renderD128").touch()
@@ -67,10 +64,9 @@ def test_gpu_nodes_omits_absent_paths(tmp_path):
     assert nodes == [f"{dri}/renderD128"]
 
 
-def test_newest_build_orders_numerically(tmp_path):
+def test_newest_build_orders_numerically(tmp_path):  # §INSTALL_SYSTEMD
     # llama-b9999 must lose to llama-b11658; lexicographic order gets this
     # backwards, and picking the wrong build means deploying a stale binary.
-    # Validates: docs/install.md, 'Where an update installs': Newest installed ``llama-bNNNN`` with a llama-server.
     for name in ("llama-b9999", "llama-b11658", "llama-b11539"):
         d = tmp_path / name
         d.mkdir()
@@ -79,19 +75,16 @@ def test_newest_build_orders_numerically(tmp_path):
     assert ins.newest_build(tmp_path).name == "llama-b11658"
 
 
-def test_newest_build_none_without_builds(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': Newest installed ``llama-bNNNN`` with a llama-server.
+def test_newest_build_none_without_builds(tmp_path):  # §INSTALL_SYSTEMD
     (tmp_path / "llama-b1").mkdir()
     assert ins.newest_build(tmp_path) is None
 
 
-# --- unit rendering --------------------------------------------------------
 
 
-def test_render_unit_substitutes_directives_only(monkeypatch):
+def test_render_unit_substitutes_directives_only(monkeypatch):  # §INSTALL_SYSTEMD
     # The template header names the placeholders it expects. Substituting
     # those mentions would turn the documentation into a copy of this host.
-    # Validates: docs/install.md, 'Two things the unit discovers rather than hardcodes': Fill the unit template for this host. The hardening block comes from the template verbatim; what is.
     monkeypatch.setattr(ins, "gpu_vendor", lambda: "amd")
     monkeypatch.setattr(ins, "gpu_nodes", lambda: ["/dev/dri/renderD128"])
     body = ins.render_unit(_args(), Path("/opt/llama"))
@@ -108,8 +101,7 @@ def test_render_unit_substitutes_directives_only(monkeypatch):
     assert "@PLACEHOLDER@" in body        # header prose intact
 
 
-def test_render_unit_gpu_env_follows_hardware(monkeypatch):
-    # Validates: docs/install.md, 'Two things the unit discovers rather than hardcodes': Fill the unit template for this host. The hardening block comes from the template verbatim; what is.
+def test_render_unit_gpu_env_follows_hardware(monkeypatch):  # §INSTALL_SYSTEMD
     monkeypatch.setattr(ins, "gpu_nodes", lambda: ["/dev/kfd"])
     monkeypatch.setattr(ins, "gpu_vendor", lambda: "amd")
     assert "HIP_VISIBLE_DEVICES=0" in ins.render_unit(_args(), Path("/d"))
@@ -119,10 +111,9 @@ def test_render_unit_gpu_env_follows_hardware(monkeypatch):
     assert "HIP_VISIBLE_DEVICES" not in body
 
 
-def test_render_unit_lists_only_present_gpu_nodes(monkeypatch):
+def test_render_unit_lists_only_present_gpu_nodes(monkeypatch):  # §INSTALL_SYSTEMD
     # A pinned /dev/dri/card0 is wrong the moment the card enumerates as
     # card1 — systemd refuses to start on a DeviceAllow for a missing path.
-    # Validates: docs/install.md, 'Two things the unit discovers rather than hardcodes': Fill the unit template for this host. The hardening block comes from the template verbatim; what is.
     monkeypatch.setattr(ins, "gpu_vendor", lambda: "amd")
     monkeypatch.setattr(ins, "gpu_nodes",
                         lambda: ["/dev/dri/renderD128", "/dev/dri/card1", "/dev/kfd"])
@@ -131,13 +122,10 @@ def test_render_unit_lists_only_present_gpu_nodes(monkeypatch):
     assert "card0" not in body
 
 
-def test_render_unit_lists_only_present_hidden_dirs(monkeypatch):
+def test_render_unit_lists_only_present_hidden_dirs(monkeypatch):  # §INSTALL_SYSTEMD
     # /efi is absent on a box without a separate ESP, and a missing path in
     # InaccessiblePaths= is a fatal namespace error (226/NAMESPACE) — the
     # service never starts. Only what exists may be listed.
-    #
-    # Validates: DEPLOY_INACCESSIBLE_PATHS_EXIST_ONLY — docs/install.md
-    # Validates: DEPLOY_INACCESSIBLE_PATHS_EXIST_ONLY — docs/install.md
     monkeypatch.setattr(ins, "gpu_vendor", lambda: "amd")
     monkeypatch.setattr(ins, "gpu_nodes", lambda: ["/dev/kfd"])
     monkeypatch.setattr(ins, "inaccessible_paths",
@@ -149,29 +137,24 @@ def test_render_unit_lists_only_present_hidden_dirs(monkeypatch):
     assert not any("/efi" in ln for ln in directives)
 
 
-def test_inaccessible_paths_omits_absent(tmp_path):
-    # Validates: DEPLOY_INACCESSIBLE_PATHS_EXIST_ONLY — docs/install.md
+def test_inaccessible_paths_omits_absent(tmp_path):  # §INSTALL_SYSTEMD
     there = tmp_path / "there"
     there.mkdir()
     gone = tmp_path / "gone"
     assert ins.inaccessible_paths((str(there), str(gone))) == [str(there)]
 
 
-def test_unit_is_enableable():
+def test_unit_is_enableable():  # §INSTALL_SYSTEMD
     # Without [Install] WantedBy=, `systemctl enable` fails and the service
     # never comes back after a reboot.
-    #
-    # Validates: DEPLOY_UNIT_IS_ENABLEABLE — docs/install.md
-    # Validates: DEPLOY_UNIT_IS_ENABLEABLE — docs/install.md
     body = ins.TEMPLATE.read_text()
     assert "[Install]" in body
     assert "WantedBy=multi-user.target" in body
 
 
-def test_render_unit_rejects_untouched_token(monkeypatch, tmp_path):
+def test_render_unit_rejects_untouched_token(monkeypatch, tmp_path):  # §INSTALL_SYSTEMD
     # A placeholder nobody filled is a silent misconfiguration, not a
     # cosmetic issue: the directive would reach systemd verbatim.
-    # Validates: docs/install.md, 'Two things the unit discovers rather than hardcodes': Fill the unit template for this host. The hardening block comes from the template verbatim; what is.
     monkeypatch.setattr(ins, "gpu_vendor", lambda: "amd")
     monkeypatch.setattr(ins, "gpu_nodes", lambda: ["/dev/kfd"])
     tmpl = tmp_path / "t.in"
@@ -181,18 +164,16 @@ def test_render_unit_rejects_untouched_token(monkeypatch, tmp_path):
         ins.render_unit(_args(), Path("/d"))
 
 
-def test_no_trailing_comments_on_directives():
+def test_no_trailing_comments_on_directives():  # §INSTALL_SYSTEMD
     # systemd reads the whole rest of the line as the value, so
     # `MemoryHigh=32G  # cap` is an invalid limit and is dropped without an
     # error. Prose belongs on its own line.
-    # Validates: docs/install.md, 'Two things the unit discovers rather than hardcodes': a directive may not carry a trailing comment: systemd drops the whole line.
     for ln in ins.TEMPLATE.read_text().splitlines():
         if ln.lstrip().startswith("#"):
             continue
         assert "#" not in ln, f"inline comment in directive: {ln!r}"
 
 
-# --- verification ----------------------------------------------------------
 
 
 def _fake_verify(monkeypatch, stderr, returncode):
@@ -201,11 +182,10 @@ def _fake_verify(monkeypatch, stderr, returncode):
                                                        "stderr": stderr})())
 
 
-def test_verify_unit_fails_on_our_unit_even_when_exit_zero(monkeypatch, tmp_path):
+def test_verify_unit_fails_on_our_unit_even_when_exit_zero(monkeypatch, tmp_path):  # §INSTALL_SYSTEMD
     # systemd-analyze exits 0 for a directive it merely "ignored" — the
     # exact shape of the trailing-comment bug. The verdict comes from the
     # messages, not the status.
-    # Validates: docs/install.md, 'What it does': Run ``systemd-analyze verify`` and fail on any complaint about.
     _fake_verify(monkeypatch,
                  "/etc/systemd/system/llama-swap.service:50: Invalid memory "
                  "limit '32G  # cap', ignoring: Invalid argument\n", 0)
@@ -213,24 +193,21 @@ def test_verify_unit_fails_on_our_unit_even_when_exit_zero(monkeypatch, tmp_path
         ins.verify_unit(Path("/etc/systemd/system/llama-swap.service"))
 
 
-def test_verify_unit_ignores_unrelated_unit_failures(monkeypatch):
+def test_verify_unit_ignores_unrelated_unit_failures(monkeypatch):  # §INSTALL_SYSTEMD
     # The command audits the whole system and reports the worst finding
     # anywhere; a broken timer on the host must not fail every install.
-    # Validates: docs/install.md, 'What it does': a complaint about another unit is not this install's business.
     _fake_verify(monkeypatch,
                  "/etc/systemd/system/logrotate.timer:7: Failed to parse\n",
                  1)
     ins.verify_unit(Path("/etc/systemd/system/llama-swap.service"))
 
 
-# --- account ---------------------------------------------------------------
 
 
-def test_user_supplementary_reports_memberships(monkeypatch):
+def test_user_supplementary_reports_memberships(monkeypatch):  # §INSTALL_SYSTEMD
     # Reading gr_mem off the primary group returns that group's *members*,
     # not this user's memberships, and reports every group as missing —
     # which would re-run usermod on every install.
-    # Validates: docs/install.md, 'What it does': Names of the groups *user* belongs to, supplementary or primary.
     import grp as _grp
     monkeypatch.setattr(ins.os, "getgrouplist", lambda u, g: [10, 20, 30])
     monkeypatch.setattr(ins.grp, "getgrgid",
@@ -242,31 +219,27 @@ def test_user_supplementary_reports_memberships(monkeypatch):
     assert ins.user_supplementary("svc") == {"render", "models", "svc"}
 
 
-def test_dry_run_prints_without_executing(tmp_path, capsys):
+def test_dry_run_prints_without_executing(tmp_path, capsys):  # §INSTALL_SYSTEMD
     # A dry run that touched the filesystem would be worse than no dry run:
     # the operator's first reaction to the output is to trust it.
-    # Validates: docs/install.md, 'What it does': run.
     marker = tmp_path / "side-effect"
     ins.Runner(True).run(["touch", str(marker)])
     assert not marker.exists()
     assert str(marker) in capsys.readouterr().out
 
 
-# --- binaries and backups --------------------------------------------------
 
 
-def test_require_binaries_fails_when_config_would_point_nowhere(tmp_path):
+def test_require_binaries_fails_when_config_would_point_nowhere(tmp_path):  # §INSTALL_SYSTEMD_LOAD_BEARING
     # find_bin_dir resolves relative to the cwd, so a config generated
     # before the binaries land is a config that points nowhere. Better to
     # say so here than as llama-packer's "no llama-b#### directory found".
-    # Validates: docs/install.md, 'What it does': Fail early when the config would have nothing to point at. Checked here so the error names the missing piece, instead of surfacing.
     r = ins.Runner(False)
     with pytest.raises(ins.InstallError, match="no llama-b"):
         ins.require_binaries(r, tmp_path)
 
 
-def test_require_binaries_passes_once_populated(tmp_path):
-    # Validates: docs/install.md, 'The updater is the installer for binaries': The llama-swap this deployment actually has.
+def test_require_binaries_passes_once_populated(tmp_path):  # §INSTALL_SYSTEMD_LOAD_BEARING
     build = tmp_path / "llama-b11658"
     build.mkdir()
     (build / "llama-server").write_text("x")
@@ -274,8 +247,7 @@ def test_require_binaries_passes_once_populated(tmp_path):
     ins.require_binaries(ins.Runner(False), tmp_path)
 
 
-def test_install_binaries_pins_every_engine_to_the_run_dir(tmp_path):
-    # Validates: docs/install.md, 'The updater is the installer for binaries': Put ``llama-swap`` and a llama.cpp build under *dir_*. Delegates to ``extras/update.py``, which already owns downloading,.
+def test_install_binaries_pins_every_engine_to_the_run_dir(tmp_path):  # §INSTALL_SYSTEMD_LOAD_BEARING
     """A fresh deployment must not adopt a parent directory's engines.
 
     update.py updates each engine where it finds it, searching outwards from
@@ -306,9 +278,8 @@ def test_install_binaries_pins_every_engine_to_the_run_dir(tmp_path):
     assert seen["cwd"] == tmp_path, "resolution must start in the run directory"
 
 
-def test_install_packer_installs_a_snapshot_and_links_its_launcher(
+def test_install_packer_installs_a_snapshot_and_links_its_launcher(  # §INSTALL_SYSTEMD_LLAMA_PACKER
         tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'What it does': llama-packer is installed as a
     # package by the installer, not by the updater.
     seen = {}
     script = tmp_path / "env" / "bin" / "llama-packer"
@@ -331,8 +302,7 @@ def test_install_packer_installs_a_snapshot_and_links_its_launcher(
     assert os.readlink(link) == str(script.resolve())
 
 
-def test_install_packer_can_target_another_interpreter(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'What it does': a distro Python that refuses
+def test_install_packer_can_target_another_interpreter(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_LLAMA_PACKER
     # installs is bypassed with --python, and the launcher comes from that env.
     script = tmp_path / "uv-env" / "bin" / "llama-packer"
     script.parent.mkdir(parents=True)
@@ -353,8 +323,7 @@ def test_install_packer_can_target_another_interpreter(tmp_path, monkeypatch):
     assert os.readlink(tmp_path / "tools" / "llama-packer") == str(script)
 
 
-def test_install_updater_copies_itself_into_tools(tmp_path):
-    # Validates: docs/install.md, 'Where an update installs': update is one of
+def test_install_updater_copies_itself_into_tools(tmp_path):  # §INSTALL_SYSTEMD
     # the deployment's tools.
     ins.install_updater(ins.Runner(False), tmp_path)
     target = ins.tools_dir(tmp_path) / "update"
@@ -363,8 +332,7 @@ def test_install_updater_copies_itself_into_tools(tmp_path):
     assert target.stat().st_mode & 0o111
 
 
-def test_binaries_go_in_the_tools_subdirectory(tmp_path):
-    # Validates: docs/install.md, 'The updater is the installer for binaries': The llama-swap this deployment actually has.
+def test_binaries_go_in_the_tools_subdirectory(tmp_path):  # §INSTALL_SYSTEMD_INSTALLS
     """The deployment layout: config at the top, engines under tools/."""
     build = ins.tools_dir(tmp_path) / "llama-b11714"
     build.mkdir(parents=True)
@@ -376,8 +344,7 @@ def test_binaries_go_in_the_tools_subdirectory(tmp_path):
     assert ins.llama_swap_binary(tmp_path) == ins.tools_dir(tmp_path) / "llama-swap"
 
 
-def test_a_flat_run_directory_still_resolves(tmp_path):
-    # Validates: docs/install.md, 'The updater is the installer for binaries': The llama-swap this deployment actually has.
+def test_a_flat_run_directory_still_resolves(tmp_path):  # §INSTALL_SYSTEMD_INSTALLS
     """Installs made before the tools/ layout must keep working."""
     (build := tmp_path / "llama-b11714").mkdir()
     (build / "llama-server").write_text("x")
@@ -388,8 +355,7 @@ def test_a_flat_run_directory_still_resolves(tmp_path):
     assert ins.llama_swap_binary(tmp_path) == tmp_path / "llama-swap"
 
 
-def test_tools_wins_over_a_stale_flat_copy(tmp_path):
-    # Validates: docs/install.md, 'The updater is the installer for binaries': The llama-swap this deployment actually has.
+def test_tools_wins_over_a_stale_flat_copy(tmp_path):  # §INSTALL_SYSTEMD_INSTALLS
     """Both layouts present: the deployment one is the current one."""
     for base in (tmp_path, ins.tools_dir(tmp_path)):
         (build := base / "llama-b11714").mkdir(parents=True)
@@ -399,8 +365,7 @@ def test_tools_wins_over_a_stale_flat_copy(tmp_path):
     assert ins.llama_swap_binary(tmp_path) == ins.tools_dir(tmp_path) / "llama-swap"
 
 
-def test_unit_execstart_names_the_installed_swap(tmp_path):
-    # Validates: docs/install.md, 'Two things the unit discovers rather than hardcodes': Fill the unit template for this host. The hardening block comes from the template verbatim; what is.
+def test_unit_execstart_names_the_installed_swap(tmp_path):  # §INSTALL_SYSTEMD
     """The unit must not point at a file this deployment does not have."""
     import argparse as _argparse
 
@@ -418,10 +383,9 @@ def test_unit_execstart_names_the_installed_swap(tmp_path):
     assert "@" not in unit.split("[Service]")[1].replace("@system-service", "")
 
 
-def test_backup_keeps_the_previous_config(tmp_path):
+def test_backup_keeps_the_previous_config(tmp_path):  # §INSTALL_SYSTEMD
     # Both are gitignored and machine-local, so an install that overwrites
     # them has no other way back: a regeneration can move every context.
-    # Validates: docs/install.md, 'Two orderings that are load-bearing': Copy *path* aside to ``<name>.bak-<n>`` before overwriting it. An install replaces a working config and a working unit in one step.
     deployed = tmp_path / "config.yaml"
     deployed.write_text("models: {}\n")
     made = ins.backup(deployed, dry_run=False)
@@ -434,16 +398,12 @@ def test_backup_keeps_the_previous_config(tmp_path):
     assert made.name == "config.yaml.bak-1"
 
 
-def test_backup_noop_without_file(tmp_path):
-    # Validates: docs/install.md, 'Two orderings that are load-bearing': Copy *path* aside to ``<name>.bak-<n>`` before overwriting it. An install replaces a working config and a working unit in one step.
+def test_backup_noop_without_file(tmp_path):  # §INSTALL_SYSTEMD
     assert ins.backup(tmp_path / "absent", dry_run=False) is None
 
 
-def test_config_is_generated_from_the_run_directory(tmp_path, monkeypatch):
-    # LLAMA_DIR is derived from wherever find_bin_dir located the binary,
-    # so generating from the repo would emit a config pointing back at the
-    # repo and leave everything in the run directory unused.
-    # Validates: docs/install.md, 'Running llama-packer afterwards': Run llama-packer as the service user to (re)write the config. As the service user rather than root, so the ``derived:`` blocks it.
+def test_config_is_generated_from_the_run_directory(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_LOAD_BEARING
+    """LLAMA_DIR follows find_bin_dir, so generate from the run directory."""
     seen = {}
     monkeypatch.setattr(ins, "REPO", tmp_path / "repo")
     monkeypatch.setattr(ins, "find_packer", lambda e, d=None: "llama-packer")
@@ -466,15 +426,14 @@ def test_config_is_generated_from_the_run_directory(tmp_path, monkeypatch):
     assert seen["cwd"] == opt
 
 
-# --- hf_home resolution ----------------------------------------------------
 
 
-def test_install_does_not_invent_hf_home(monkeypatch, tmp_path):
-    # Under sudo the environment is stripped, so the obvious invention
-    # (Path.home()/".cache") resolves to *root's* cache and every hf_repo
-    # model silently stops resolving. llama-packer already has a chain for
-    # this; install.py must not add a fourth mechanism over it.
-    # Validates: docs/install.md, 'Running llama-packer afterwards': Run llama-packer as the service user to (re)write the config. As the service user rather than root, so the ``derived:`` blocks it.
+def test_install_does_not_invent_hf_home(monkeypatch, tmp_path):  # §INSTALL_SYSTEMD_CACHE
+    """An inherited value reaches the subprocess; no fourth resolution step.
+
+    Under sudo the environment is stripped, so inventing Path.home()/".cache"
+    would resolve to root's cache and orphan every hf_repo model.
+    """
     monkeypatch.setenv("HF_HOME", "/should/not/be/used")
     seen = {}
     monkeypatch.setattr(ins, "REPO", Path("/repo"))
@@ -496,13 +455,11 @@ def test_install_does_not_invent_hf_home(monkeypatch, tmp_path):
     args = _args(models_dir=["/models"], profiles=Path("/p.yaml"), spare=None,
                  vram=None, hf_home=None)
     ins.generate_config(_R(), "svc", d, args, "llama-packer")
-    # HF_HOME is neither pinned nor injected into the pack-time environment.
-    assert seen["env"]["HF_HOME"] == "/should/not/be/used"  # inherited, not set
+    assert seen["env"]["HF_HOME"] == "/should/not/be/used"
     assert "--hf-home" not in seen["argv"]
 
 
-def test_install_passes_hf_home_through(monkeypatch, tmp_path):
-    # Validates: docs/install.md, 'Running llama-packer afterwards': Run llama-packer as the service user to (re)write the config. As the service user rather than root, so the ``derived:`` blocks it.
+def test_install_passes_hf_home_through(monkeypatch, tmp_path):  # §INSTALL_SYSTEMD_CACHE
     seen = {}
     monkeypatch.setattr(ins, "find_packer", lambda e, d=None: "llama-packer")
 
@@ -523,8 +480,7 @@ def test_install_passes_hf_home_through(monkeypatch, tmp_path):
     assert seen["argv"][i + 1] == "/mnt/ai/huggingface"
 
 
-def test_report_resolved_warns_on_missing_hf_home(tmp_path, caplog):
-    # Validates: docs/install.md, 'Two things the unit discovers rather than hardcodes': Print the path macros the emitted config actually resolved to. Read back from ``config.env`` rather than predicted, because these are.
+def test_report_resolved_warns_on_missing_hf_home(tmp_path, caplog):  # §INSTALL_SYSTEMD_CACHE
     (tmp_path / "config.env").write_text(
         "LLAMA_DIR=/opt/llama/llama-b11669\nHF_HOME=/root/.cache/huggingface\n")
     ins.report_resolved(tmp_path)
@@ -532,7 +488,7 @@ def test_report_resolved_warns_on_missing_hf_home(tmp_path, caplog):
     assert any("HF_HOME" in w and "does not exist" in w for w in warnings), warnings
 
 
-def test_report_resolved_quiet_when_hf_home_exists(tmp_path, caplog):
+def test_report_resolved_quiet_when_hf_home_exists(tmp_path, caplog):  # §INSTALL_SYSTEMD_CACHE
     existing = tmp_path / "hfcache"
     existing.mkdir()
     (tmp_path / "config.env").write_text(f"HF_HOME={existing}\n")
@@ -540,17 +496,14 @@ def test_report_resolved_quiet_when_hf_home_exists(tmp_path, caplog):
     assert not caplog.records, [r.message for r in caplog.records]
 
 
-def test_report_resolved_warns_when_hf_home_is_unreadable(tmp_path, monkeypatch,
+def test_report_resolved_warns_when_hf_home_is_unreadable(tmp_path, monkeypatch,  # §INSTALL_SYSTEMD
                                                           caplog):
     """EACCES (an HF_HOME under /root, say) must warn, not raise.
 
     ``Path.is_dir`` re-raises permission errors — it only swallows ENOENT and
-    ENOTDIR — so before this the installer crashed on exactly the
-    misconfiguration it exists to report. Forced here so the test does not
-    depend on the runner's privileges, which is how the bug slipped through
-    locally.
+    ENOTDIR. Forced here so the test does not
+    depend on the runner's privileges.
 
-    # Validates: DEPLOY_UNREADABLE_HF_HOME_WARNS — docs/install.md
     HF cache'.
     """
     (tmp_path / "config.env").write_text("HF_HOME=/root/.cache/huggingface\n")
@@ -563,7 +516,6 @@ def test_report_resolved_warns_when_hf_home_is_unreadable(tmp_path, monkeypatch,
     assert any("does not exist" in r.getMessage() for r in caplog.records)
 
 
-# --- the unit is verified before it becomes the unit systemd reads --------
 
 
 def _install_unit(monkeypatch, unit, dir_, verify):
@@ -575,14 +527,11 @@ def _install_unit(monkeypatch, unit, dir_, verify):
     return out, seen.get("p")
 
 
-def test_rejected_unit_leaves_the_previous_one_installed(tmp_path, monkeypatch):
-    """Write-then-verify left a broken unit on disk for the next reload.
-
-    systemd re-reads the unit directory on any daemon-reload or at boot, so
+def test_rejected_unit_leaves_the_previous_one_installed(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD
+    """systemd re-reads the unit directory on any daemon-reload or at boot, so
     a unit that failed verification would become the one that starts -- not
     running now, but silently wrong once reloaded.
 
-    # Validates: DEPLOY_UNIT_VERIFIED_BEFORE_INSTALL — docs/install.md
     becomes the unit systemd reads.
     """
     unit = tmp_path / "llama-swap.service"
@@ -598,14 +547,13 @@ def test_rejected_unit_leaves_the_previous_one_installed(tmp_path, monkeypatch):
     assert not list(tmp_path.glob("*candidate*")), "candidate left behind"
 
 
-def test_candidate_name_is_a_valid_unit_name(tmp_path, monkeypatch):
+def test_candidate_name_is_a_valid_unit_name(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD
     """systemd-analyze cannot parse "x.service.tmp".
 
     It prints "Failed to prepare filename: Invalid argument" and exits 0
     without inspecting anything, which would make the verify step a no-op
     that approves any unit at all.
 
-    # Validates: DEPLOY_UNIT_VERIFIED_BEFORE_INSTALL — docs/install.md
     .service suffix, or systemd-analyze exits 0 without reading it.
     """
     unit = tmp_path / "llama-swap.service"
@@ -615,7 +563,7 @@ def test_candidate_name_is_a_valid_unit_name(tmp_path, monkeypatch):
     assert unit.is_file()
 
 
-def test_validate_runs_as_the_service_user(tmp_path, monkeypatch):
+def test_validate_runs_as_the_service_user(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD
     """The run directory is group-writable on purpose.
 
     Unlink+rename there needs only directory write permission, not ownership
@@ -623,7 +571,6 @@ def test_validate_runs_as_the_service_user(tmp_path, monkeypatch):
     of --group swap in a binary and have root execute it on the next
     install.
 
-    # Validates: DEPLOY_VALIDATE_AS_SERVICE_USER — docs/install.md
     service user, never root out of a group-writable directory.
     """
     commands = []
@@ -641,12 +588,11 @@ def test_validate_runs_as_the_service_user(tmp_path, monkeypatch):
     assert validate[0][:4] == ["runuser", "-u", "lemonade", "--"], validate[0]
 
 
-def test_probe_waits_for_a_slow_start(monkeypatch, capsys):
+def test_probe_waits_for_a_slow_start(monkeypatch, capsys):  # §INSTALL_SYSTEMD
     """A single request races the socket against llama-swap's bind, so the
     probe must poll — otherwise it reports a dead service for one that came
     up fine, which is what it did on the first successful install.
 
-    # Validates: DEPLOY_PROBE_WAITS_FOR_SOCKET — docs/install.md
     """
     import urllib.error
 
@@ -675,8 +621,7 @@ def test_probe_waits_for_a_slow_start(monkeypatch, capsys):
     assert "1 models" in capsys.readouterr().out
 
 
-def test_probe_gives_up_after_the_deadline(monkeypatch):
-    # Validates: DEPLOY_PROBE_DEADLINE_WITH_JOURNAL_HINT — docs/install.md
+def test_probe_gives_up_after_the_deadline(monkeypatch):  # §INSTALL_SYSTEMD
     import urllib.error
 
     clock = {"t": 0.0}
@@ -692,8 +637,7 @@ def test_probe_gives_up_after_the_deadline(monkeypatch):
         ins.probe(ins.Runner(dry_run=False), "127.0.0.1:8123", timeout_s=5)
 
 
-def test_repack_does_not_repoint_home(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Running llama-packer afterwards': Run llama-packer as the service user to (re)write the config. As the service user rather than root, so the ``derived:`` blocks it.
+def test_repack_does_not_repoint_home(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_HOME
     """HOME=dir_ made the HF cache fallback resolve under the run dir.
 
     Path.home() honours HOME, so with no --hf-home the fallback became
@@ -719,18 +663,9 @@ def test_repack_does_not_repoint_home(tmp_path, monkeypatch):
     assert env.get("HOME") == os.environ.get("HOME")
 
 
-# --- a typo'd group must stop before anything is created -------------------
 
 
-def test_missing_group_is_fatal_and_creates_nothing(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'What it does': Create the service account if absent; add the GPU + config groups.
-    """It used to be a warning.
-
-    prepare_dir chowns the run directory to that group, so the run created
-    it as root:root 2775 -- setgid and group-writable by root -- and then
-    died on KeyError from grp.getgrnam, i.e. a traceback after the damage
-    rather than before it.
-    """
+def test_missing_group_is_fatal_and_creates_nothing(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_GROUP_WRITABLE
     ran = []
     monkeypatch.setattr(ins, "group_exists", lambda g: g != "typo")
     monkeypatch.setattr(ins, "user_exists", lambda u: True)
@@ -742,8 +677,7 @@ def test_missing_group_is_fatal_and_creates_nothing(tmp_path, monkeypatch):
     assert ran == [], ran
 
 
-def test_existing_group_proceeds(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'What it does': Create the service account if absent; add the GPU + config groups.
+def test_existing_group_proceeds(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_GROUP_WRITABLE
     ran = []
     monkeypatch.setattr(ins, "group_exists", lambda _g: True)
     monkeypatch.setattr(ins, "user_exists", lambda _u: True)
@@ -757,7 +691,6 @@ def test_existing_group_proceeds(tmp_path, monkeypatch):
     assert set(added) == set(ins._GPU_GROUPS), added
 
 
-# --- finding llama-packer --------------------------------------------------
 
 
 class _Completed:
@@ -767,8 +700,7 @@ class _Completed:
         self.returncode = returncode
 
 
-def test_find_packer_probes_the_deployments_own_launcher(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': `extras/install.py` generates the config with that launcher when it runs: `<dir>/tools/llama-packer --version` exiting zero is what "it runs" means.
+def test_find_packer_probes_the_deployments_own_launcher(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_LLAMA_PACKER
     launcher = ins.tools_dir(tmp_path) / "llama-packer"
     launcher.parent.mkdir(parents=True)
     launcher.write_text("#!/bin/sh\n")
@@ -783,9 +715,8 @@ def test_find_packer_probes_the_deployments_own_launcher(tmp_path, monkeypatch):
     assert seen["cmd"] == [str(launcher), "--version"]
 
 
-def test_find_packer_reports_a_launcher_that_does_not_run(
+def test_find_packer_reports_a_launcher_that_does_not_run(  # §INSTALL_SYSTEMD_LLAMA_PACKER
         tmp_path, monkeypatch, caplog):
-    # Validates: docs/install.md, 'Where an update installs': A launcher that is absent, or that does not run, is reported and the search continues with this checkout's `.venv`, then `PATH`.
     launcher = ins.tools_dir(tmp_path) / "llama-packer"
     launcher.parent.mkdir(parents=True)
     launcher.write_text("x")
@@ -797,9 +728,8 @@ def test_find_packer_reports_a_launcher_that_does_not_run(
     assert "does not run" in caplog.text
 
 
-def test_find_packer_falls_back_from_a_dangling_launcher_symlink(
+def test_find_packer_falls_back_from_a_dangling_launcher_symlink(  # §INSTALL_SYSTEMD_LLAMA_PACKER
         tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': A launcher that is absent, or that does not run, is reported and the search continues with this checkout's `.venv`, then `PATH`.
     launcher = ins.tools_dir(tmp_path) / "llama-packer"
     launcher.parent.mkdir(parents=True)
     launcher.symlink_to(tmp_path / "gone" / "llama-packer")
@@ -815,28 +745,24 @@ def test_find_packer_falls_back_from_a_dangling_launcher_symlink(
     assert ins.find_packer(None, tmp_path) == str(venv)
 
 
-def test_explicit_packer_wins_over_every_other_candidate(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': `--packer PATH` skips the search.
+def test_explicit_packer_wins_over_every_other_candidate(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_LLAMA_PACKER
     monkeypatch.setattr(ins.subprocess, "run",
                         lambda *a, **k: pytest.fail("probed the launcher"))
     assert ins.find_packer("/opt/bin/llama-packer", tmp_path) == \
         "/opt/bin/llama-packer"
 
 
-def test_find_packer_refuses_when_nothing_resolves(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Where an update installs': A launcher that is absent, or that does not run, is reported and the search continues with this checkout's `.venv`, then `PATH`.
+def test_find_packer_refuses_when_nothing_resolves(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_LLAMA_PACKER
     monkeypatch.setattr(ins, "REPO", tmp_path / "repo")
     monkeypatch.setattr(ins.shutil, "which", lambda _n: None)
     with pytest.raises(ins.InstallError, match="not found"):
         ins.find_packer(None, tmp_path)
 
 
-# --- installed profiles.yaml ----------------------------------------------
 
 
-def test_install_creates_profiles_from_source_and_never_overwrites(
+def test_install_creates_profiles_from_source_and_never_overwrites(  # §INSTALL_SYSTEMD_YOURS
         tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'profiles.yaml is yours': the installer
     # copies a default only when the run directory has none.
     src = tmp_path / "src.yaml"
     src.write_text("defaults: {}\n")
@@ -851,8 +777,7 @@ def test_install_creates_profiles_from_source_and_never_overwrites(
     assert again.read_text() == "user: edit\n"
 
 
-def test_install_dry_run_does_not_create_profiles(tmp_path):
-    # Validates: docs/install.md, 'profiles.yaml is yours': --dry-run makes
+def test_install_dry_run_does_not_create_profiles(tmp_path):  # §INSTALL_SYSTEMD_YOURS
     # no files.
     src = tmp_path / "src.yaml"
     src.write_text("defaults: {}\n")
@@ -862,8 +787,7 @@ def test_install_dry_run_does_not_create_profiles(tmp_path):
     assert not (run / "profiles.yaml").exists()
 
 
-def test_install_agent_guide_lands_beside_the_config(tmp_path, monkeypatch):
-    # Validates: docs/install.md, 'Agent guide in the run directory': the
+def test_install_agent_guide_lands_beside_the_config(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_DIRECTORY
     # guide is installed under <dir>/.opencode/skills/profiles-authoring.
     repo = tmp_path / "repo"
     (repo / "docs").mkdir(parents=True)
@@ -882,8 +806,7 @@ def test_install_agent_guide_lands_beside_the_config(tmp_path, monkeypatch):
     assert target.read_text().startswith("---")
 
 
-def test_generate_config_uses_the_installed_profiles_path(monkeypatch, tmp_path):
-    # Validates: docs/install.md, 'profiles.yaml is yours': re-packing reads
+def test_generate_config_uses_the_installed_profiles_path(monkeypatch, tmp_path):  # §INSTALL_SYSTEMD_LLAMA_PACKER
     # the run directory's copy, not the repo source.
     seen = {}
     monkeypatch.setattr(ins, "find_packer", lambda e, d=None: "llama-packer")

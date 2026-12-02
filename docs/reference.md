@@ -1,4 +1,4 @@
-## Documentation References
+## References: Documentation References
 - [llama-swap configuration docs](https://raw.githubusercontent.com/mostlygeek/llama-swap/refs/heads/main/docs/configuration.md)
 - [config.example.yaml](https://github.com/mostlygeek/llama-swap/blob/main/config.example.yaml) — includes a dockerized vLLM entry and matrix `evict_costs` for the vLLM backend
 - [TTL/unloading + docker cmdStop](https://github.com/mostlygeek/llama-swap/blob/main/docs/kb/guides/model-runtime/ttl-and-unloading.md) — why emitted vllm-docker entries carry `cmdStop: docker stop ${MODEL_ID}` + `unloadTimeout: 30`

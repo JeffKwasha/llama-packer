@@ -1,4 +1,4 @@
-# Audio Support in llama-packer — Setup Plan (RDNA4 / R9700)
+# R9700: Audio Support in llama-packer — Setup Plan (RDNA4 / R9700)
 
 **Host:** AMD Navi 48 [Radeon AI PRO R9700], gfx1201, RDNA4, **32624 MiB** VRAM.
 **Scope:** plan only — no execution. Downloading is allowed; do **not** use shell
@@ -23,7 +23,7 @@ where `compute_mib` is `1024` for audio.cpp and `100` for whisper.cpp
 
 ---
 
-## 1. AMD RDNA4 compatibility — the key fact
+## fact: 1. AMD RDNA4 compatibility — the key fact
 
 Both engines support **Vulkan**, the portable, no-ROCm-required path. On RDNA4
 (gfx1201) **Vulkan is the recommended backend**:
@@ -42,9 +42,9 @@ Both engines support **Vulkan**, the portable, no-ROCm-required path. On RDNA4
 
 ---
 
-## 2. Model compatibility — small + RDNA4-ready
+## RDNA4-ready: 2. Model compatibility — small + RDNA4-ready
 
-### 2a. Already on disk (no download needed)
+### needed: 2a. Already on disk (no download needed)
 
 | Path | Format | Backend | Role | On-disk | ≈VRAM |
 |------|--------|---------|------|---------|-------|
@@ -54,7 +54,7 @@ Both engines support **Vulkan**, the portable, no-ROCm-required path. On RDNA4
 | `whisper/ggml-silero-v6.2.0.bin` | GGML `.bin` (VAD) | whisper | `s2t` | <1 MB | **~0.1 GB** |
 | `s2t/Qwen3-TTS-12Hz-1.7B-CustomVoice/` | `model.safetensors` (raw HF ckpt) | audio.cpp | `t2s` | 3.8 GB | **~3.1 GB** |
 
-### 2b. Downloadable from HuggingFace (small, good on 32 GB)
+### GB: 2b. Downloadable from HuggingFace (small, good on 32 GB)
 
 `audio-cpp/audio.cpp-gguf` ships **pre-structured GGUFs** (Apache 2.0 / CC-BY).
 `Serveurperso/Qwen3-TTS-GGUF` ships the Qwen3-TTS GGUFs in `Q4_K_M` too.
@@ -88,7 +88,7 @@ Both engines support **Vulkan**, the portable, no-ROCm-required path. On RDNA4
 
 ---
 
-## 3. VRAM budget (32624 MiB, ~31.7 GiB)
+## GiB: 3. VRAM budget (32624 MiB, ~31.7 GiB)
 
 Fixed overheads are small. A realistic co-load on the R9700:
 
@@ -107,9 +107,9 @@ stays feasible. `pocket_tts` (≈1.1 GB) is the cheapest to add first.
 
 ---
 
-## 4. Setup process
+## process: 4. Setup process
 
-### 4.1 Obtain binaries (out of scope of llama-packer — no build step)
+### step: 4.1 Obtain binaries (out of scope of llama-packer — no build step)
 
 - **audio.cpp** (`audiocpp_server`):
   - Source build: `-DENGINE_ENABLE_VULKAN=ON` (recommended on RDNA4), CPU on;
@@ -122,7 +122,7 @@ stays feasible. `pocket_tts` (≈1.1 GB) is the cheapest to add first.
   - Resolution: `--whisper-server` > `profiles.yaml whisper.bin` >
     `$WHISPER_BIN_DIR` > `whisper-server` on `PATH`.
 
-### 4.2 Stage models into role directories
+### directories: 4.2 Stage models into role directories
 
 - **TTS → `t2s/`**, **ASR → `s2t/`** (opt-in dirs; default dir map never routes
   them, so a stray `.gguf` in `chat/` is never treated as audio).
@@ -139,7 +139,7 @@ stays feasible. `pocket_tts` (≈1.1 GB) is the cheapest to add first.
 > where possible. If you keep the safetensors, verify audio.cpp's required file
 > layout before serving.
 
-### 4.3 Wire profiles.yaml
+### profiles.yaml: 4.3 Wire profiles.yaml
 
 ```yaml
 defaults:
@@ -167,7 +167,7 @@ matrix:
     rag:   "__CHAT_VARS__ & emb & rnk"
 ```
 
-### 4.4 Write sidecars
+### sidecars: 4.4 Write sidecars
 
 **audio.cpp** (`t2s/` or `s2t/`, beside the `.gguf`/`.safetensors`):
 
@@ -190,7 +190,7 @@ role: s2t
 vram_mb: 953               # ≈ file MiB + 100 MiB (whisper buffer)
 ```
 
-### 4.5 Generate + deploy
+### deploy: 4.5 Generate + deploy
 
 ```sh
 # from ~/wrk/llama
@@ -204,7 +204,7 @@ uv run llama-packer --models-dir /mnt/ai/models --output config.yaml
 
 ---
 
-## 5. Deep dive: latency research (your actual goal)
+## goal: 5. Deep dive: latency research (your actual goal)
 
 Your goal: **read long articles (Substack) into natural, clear English speech
 near real-time at 2x.** That is two low-latency stages — a fast **ASR** (to
@@ -217,7 +217,7 @@ research below is what to pick and why, on the R9700.
 > **RTF < 1.0 = faster than real time.** RTF 0.5 = 2× real time. The goal is
 > "2×", i.e. **RTF ≤ 0.5** for sustained TTS on long text.
 
-### 5.1 TTS — fastest, natural English (article→speech at 2×)
+### 2×: 5.1 TTS — fastest, natural English (article→speech at 2×)
 
 The decisive numbers come from the Qwen3-TTS technical report (arXiv 2601.15621,
 Qwen) and independent GPU benchmarks (gigagpu.com / qwen3-tts.app). Figures are
@@ -263,7 +263,7 @@ preprocessing step) → send to the `t2s` model. TTS latency scales with the
 *number of tokens* generated, so cleaner text (no markup, fewer stray tokens)
 reduces work. Chunk long articles so the server emits audio as it goes.
 
-### 5.2 STT / ASR — fastest, accurate English
+### English: 5.2 STT / ASR — fastest, accurate English
 
 Here the question is subtler: **for plain-text articles you don't need ASR at
 all** — you transcribe *audio* sources (a spoken podcast, a recording). But
@@ -307,7 +307,7 @@ low-latency landscape for local ASR on AMD:
 - **If the source is plain text, skip ASR.** You only need a TTS model. For
   *audio* sources (recordings, podcasts) add the 0.6B Qwen3-ASR.
 
-### 5.3 Parakeet on AMD — usable? Is llama-swap support hard?
+### hard: 5.3 Parakeet on AMD — usable? Is llama-swap support hard?
 
 - **Shipped as a GGUF by audio.cpp.** `audio.cpp` (0xShug0) carries a
   built-in **`parakeet_tdt`** family — a FastConformer TDT port of
@@ -347,7 +347,7 @@ low-latency landscape for local ASR on AMD:
   AMD engine + validate that `parakeet_tdt`'s ggml ops run on gfx120x. A
   config + sidecar, not a code patch.
 
-## 6. Sidecar authoring for audio — is `AGENTS.md` enough?
+## enough: 6. Sidecar authoring for audio — is `AGENTS.md` enough?
 
 `llama_packer/templates/AGENTS.md` **covers the audio sidecar keys well**
 — `s2t`/`t2s` dir layout, `audio_cpp: {family, task, options, voice}`, and the
@@ -428,7 +428,7 @@ vram_mb: 953                    # file MiB (834) + 100 compute buffer
 
 ---
 
-## 7. Recommended starting set (fits easily, matches Q8 preference)
+## preference: 7. Recommended starting set (fits easily, matches Q8 preference)
 
 For the **article→speech at 2×** goal, the minimal stack is:
 

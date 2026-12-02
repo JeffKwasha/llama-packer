@@ -3,7 +3,7 @@ name: Authoring profiles.yaml
 description: Build or migrate a llama-packer profiles.yaml — where models are, what work they do, how much memory they get, how they are placed, and how idle models are unloaded. Use when writing, editing, or debugging a profiles.yaml for llama-packer.
 ---
 
-# Authoring `profiles.yaml`
+# profiles.yaml: Authoring `profiles.yaml`
 
 `profiles.yaml` tells llama-packer which models exist and how they should be
 served. llama-packer turns it into `config.yaml`, which llama-swap runs.
@@ -14,7 +14,7 @@ into [`SPEC.md`](../SPEC.md); for a commented starter, copy
 [`profiles.yaml.example`](../profiles.yaml.example). Do not invent keys —
 unknown top-level keys warn and are ignored.
 
-## Where the file lives
+## lives: Where the file lives
 
 In an installed deployment it is `<run-dir>/profiles.yaml` (for example
 `/opt/llama/profiles.yaml`). The installer creates it from the bundled
@@ -26,7 +26,7 @@ The installer also places this guide at
 `<run-dir>/.opencode/skills/profiles-authoring/SKILL.md`; an agent started in
 the run directory can load it.
 
-## The words used here
+## here: The words used here
 
 - **Serving** — one loaded model answering requests.
 - **Context** — tokens one request may use.
@@ -38,7 +38,7 @@ the run directory can load it.
 - **Pool** — a memory allowance with a measured reserve and an operator
   spare. Models sharing it must fit; the router unloads one to make room.
 
-## Minimal file
+## file: Minimal file
 
 Only `profiles:` is required. A working start:
 
@@ -53,7 +53,7 @@ models_dirs:
 That relies on built-in defaults for everything else. The rest of this guide
 adds keys as they are needed.
 
-## A fuller example
+## example: A fuller example
 
 ```yaml
 defaults:
@@ -103,7 +103,7 @@ hardware:
   vram: 32G
 ```
 
-## Key reference
+## reference: Key reference
 
 Top-level keys, all optional except `profiles:`. Each has a deeper home in
 `SPEC.md`; the purpose column is what an author needs to decide whether to
@@ -129,7 +129,7 @@ set it.
 | `ttl` | Top-level idle lifetime, default 3600 | [SPEC §TTL](../SPEC.md#ttl) |
 | `min_context` | Default task floor | [SPEC §Tasks](../SPEC.md#tasks-tasks) |
 
-### `defaults`
+### defaults: `defaults`
 
 Values merged under every profile. It also carries planning keys:
 `cache_type` (KV precision), `parallel` (a global slot pin — **leave it
@@ -143,7 +143,7 @@ defaults:
   top_p: 0.95
 ```
 
-### `profiles`
+### profiles: `profiles`
 
 A profile overlays `defaults` and becomes llama-swap's per-request sampling
 overrides. It may set any sampling key (`temperature`, `top_p`, `top_k`,
@@ -163,7 +163,7 @@ profiles:
     spare: 2G
 ```
 
-### `tasks`
+### tasks: `tasks`
 
 Each task names the endpoint it is served at and its demand. It does not
 name a role: the model's role is the model's.
@@ -193,7 +193,7 @@ engine flag differs (`--embeddings` vs chat) — so a model's tasks must name
 one endpoint.
 `role:` is retired inside a task; the model declares it.
 
-### Model sources
+### sources: Model sources
 
 ```yaml
 models_dirs:
@@ -212,7 +212,7 @@ that tree belongs to the role; the directory name itself carries no meaning.
 There is no built-in directory table and no default role. `dirs:` is retired.
 A model with no owning role and no sidecar `role:` is an error: the run quits.
 
-### `roles`
+### roles: `roles`
 
 A role is ownership and allocation. The code ships no role names; the
 example below defines the usual set. A model belongs to the role that owns
@@ -256,7 +256,7 @@ There is no `min`, `preferred`, `cap`, `weight`, `exclusive`, `persistent`,
 
 A task does not name a role. The model's role is the model's.
 
-### `matrix`
+### matrix: `matrix`
 
 Sizing knobs, and matrix sets.
 
@@ -289,7 +289,7 @@ yet; it prices each role directly as `floor + share × (available − floor)`. M
 preloads: it evicts to the cheapest set containing the requested model and
 starts only that model.
 
-### `pools`
+### pools: `pools`
 
 Capacity mode emits one GPU pool, one RAM pool, and one size-1 pool per
 role. Matrix mode emits sets instead. `pools:` adjusts a pool or reserves memory
@@ -313,7 +313,7 @@ pools:
 The pool the router sees is `--vram` (or `hardware.vram`) minus the measured
 reserve and that pool's spare.
 
-### `capacity`
+### capacity: `capacity`
 
 Inputs to the eviction cost; not sizing knobs.
 
@@ -325,7 +325,7 @@ capacity:
 
 A sidecar `pp_tps:` overrides the fleet value.
 
-### `hardware`
+### hardware: `hardware`
 
 Physical overrides for the pool and host budget.
 
@@ -347,7 +347,7 @@ hardware:
 `memory_margin` are the commonly used ones; `host_*`, `system_ram`, and
 `cgroup_dir` tune the RAM pool for `device: cpu` models.
 
-### `overrides`
+### overrides: `overrides`
 
 Pattern-scoped serving choices. `when:` is required (`when: true` matches
 all); it maps a frontmatter field to a regex. Later matching rules win per
@@ -363,7 +363,7 @@ overrides:
     hf_repo: Qwen/Qwen3-32B
 ```
 
-### `shed`
+### shed: `shed`
 
 Default order in which capabilities are given up when a task does not name
 its own.
@@ -376,7 +376,7 @@ Unlisted capabilities go vision before draft, because an MTP draft roughly
 doubles generation speed. Shedding a draft is opt-in per model
 (`allow_mtp_shed:`).
 
-### Backend resources and macros
+### macros: Backend resources and macros
 
 `llama_server`, `vllm`, `sd`, `whisper`, and `audio_cpp` hold fleet-wide
 `args:` and backend resources (`bin`, `image`, `docker_args`, …). `bin:` is
@@ -394,7 +394,7 @@ macros:
   COMMON: "--parallel 1 --n-gpu-layers 999"
 ```
 
-## How much memory models get
+## get: How much memory models get
 
 Two deductions come off the top of the GPU: a **reserve** for the OS and
 display, and **spare** for other programs that come and go.
@@ -436,7 +436,7 @@ Allocations are **derived, not authored**: do not hand-write a model's
 memory. The packer measures it; `spare`, `baseline_mb`, and `pools:` are
 the knobs that change what is left over.
 
-## How context and slots are chosen
+## chosen: How context and slots are chosen
 
 Unless you pin `parallel`, the packer picks the best-scoring pair:
 
@@ -451,7 +451,7 @@ slots. "Required context" is the task's minimum (`min_context`).
 Setting `defaults.parallel` skips this: every model in that group keeps that
 slot count.
 
-## Placement, eviction, and idle unloading
+## unloading: Placement, eviction, and idle unloading
 
 - **One model per role.** A size-1 role pool means requesting another model
   of the same role unloads the current one, whatever its eviction cost.
@@ -484,7 +484,7 @@ slot count.
   A task or sidecar value overrides the role, and the role overrides the
   top-level `ttl`. TTL never reserves memory.
 
-## Validate before handing back
+## back: Validate before handing back
 
 Run the packer as [`docs/install.md`](install.md) describes; `llama-packer
 --help` has the current flags. Validate in three stages:
@@ -521,7 +521,7 @@ Then check the plan itself:
 - no model was dropped because its engine is not enabled;
 - the log names the chosen models and the pool sizes.
 
-### Tooling
+### Tooling: Tooling
 
 | Tool | What it answers |
 |---|---|
@@ -534,7 +534,7 @@ Then check the plan itself:
 | `llama-packer --probe-memory` | How much VRAM does a model family take at a context/slot grid? |
 | `extras/bench.py` | What prompt speed and disk speed feed the eviction cost? |
 
-## Deeper reading
+## reading: Deeper reading
 
 - [`SPEC.md`](../SPEC.md) — the contract: every top-level key, VRAM
   Allocation, Capacity routing, Host pool.

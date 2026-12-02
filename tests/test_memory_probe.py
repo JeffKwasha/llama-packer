@@ -1,4 +1,3 @@
-# tests/test_memory_probe.py
 """VRAM probe: family representatives, serve-shaped grid totals, affine
 least-squares fit with residual degrees of freedom, FAIL-tolerant table
 output."""
@@ -33,7 +32,7 @@ def _fake(stem, tmp, arch="qwen3", size=100, suffix=".gguf",
         stem=stem, arch=arch, size_mb=size, gguf_path=path, **kw)
 
 
-def test_picks_largest_per_family(tmp_path):
+def test_picks_largest_per_family(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     models = [
         _fake("small", arch="qwen3", size=100, tmp=tmp_path),
         _fake("big", arch="qwen3", size=500, tmp=tmp_path),
@@ -45,7 +44,7 @@ def test_picks_largest_per_family(tmp_path):
     assert reps["llama"].stem == "other"
 
 
-def test_picks_fast_storage_over_larger_platter(tmp_path):
+def test_picks_fast_storage_over_larger_platter(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # a fast-tier model wins the family even when a bigger file sits on
     # the slow branch (the SSD loads ~6x faster; (c, D) are arch-given)
     ssd = tmp_path / "ssd"
@@ -74,7 +73,7 @@ def test_picks_fast_storage_over_larger_platter(tmp_path):
     assert reps["gemma4"].stem == "big-fast"
 
 
-def test_pick_family_representatives_only_archs(tmp_path):
+def test_pick_family_representatives_only_archs(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     models = [
         _fake("a", arch="qwen35", size=100, tmp=tmp_path),
         _fake("b", arch="gemma4", size=200, tmp=tmp_path),
@@ -84,7 +83,7 @@ def test_pick_family_representatives_only_archs(tmp_path):
     assert reps["qwen35"].stem == "a"
 
 
-def test_skips_unmeasurable(tmp_path):
+def test_skips_unmeasurable(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     missing = SimpleNamespace(
         stem="ghost", arch="qwen3", size_mb=10,
         gguf_path=tmp_path / "ghost.gguf",
@@ -102,7 +101,7 @@ def test_skips_unmeasurable(tmp_path):
     assert reps["qwen3"].stem == "ok"
 
 
-def test_probe_grid_spans_both_axes(tmp_path):
+def test_probe_grid_spans_both_axes(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     grid = _probe_grid(262144)
     # top p=1 point is the design context (c measured at target); p=2 stays
     # at the cap (D is context-independent, and (design,2) does not fit)
@@ -113,7 +112,7 @@ def test_probe_grid_spans_both_axes(tmp_path):
                                   (32768, 2), (16384, 2))
 
 
-def test_fit_affine_exact_and_overdetermined():
+def test_fit_affine_exact_and_overdetermined():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # exactly-determined trio reproduces the law (real Dirk numbers:
     # totals 25435 / 26005 / 23891 at (65536,1), (65536,2), (32768,1))
     fit = _fit_affine([(65536, 1, 25435), (65536, 2, 26005),
@@ -136,7 +135,7 @@ def test_fit_affine_exact_and_overdetermined():
     assert _fit_affine([(1000, 1, 5), (1000, 1, 6), (1000, 1, 7)]) is None
 
 
-def test_affine_report_exact_law_passes(tmp_path, monkeypatch):
+def test_affine_report_exact_law_passes(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     from types import SimpleNamespace
 
     C64 = 1 / 64  # exact MiB/token: every grid pool is an integer
@@ -174,7 +173,7 @@ def test_affine_report_exact_law_passes(tmp_path, monkeypatch):
                            "shape": ""}
 
 
-def test_affine_report_nonlinear_fails(tmp_path):
+def test_affine_report_nonlinear_fails(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     from types import SimpleNamespace
 
     class FakeVram:
@@ -198,7 +197,7 @@ def test_affine_report_nonlinear_fails(tmp_path):
     assert rep["ok"] is False
 
 
-def test_affine_report_missing_baseline(tmp_path):
+def test_affine_report_missing_baseline(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     class FakeVram:
         def _run_measure_server(self, *a, **k):
             return None
@@ -211,7 +210,7 @@ def test_affine_report_missing_baseline(tmp_path):
     assert affine_report(m, "/bin/fit", "/bin/llama-server", "q8_0") is None
 
 
-def test_affine_report_insufficient_points(tmp_path):
+def test_affine_report_insufficient_points(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     class FakeVram:
         def _run_measure_server(self, server_bin, cache_type, ctx, parallel,
                                 llama_args):
@@ -228,7 +227,7 @@ def test_affine_report_insufficient_points(tmp_path):
     assert affine_report(m, "/bin/fit", "/bin/llama-server", "q8_0") is None
 
 
-def test_format_reports_shows_verdicts(tmp_path):
+def test_format_reports_shows_verdicts(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     good = {"model": _fake("good", tmp=tmp_path, size=500),
             "kv_per_token_mib": 0.01, "slot_mib": 150.0, "fixed_mib": 1100,
             "corr": {"delta_fixed": 100, "delta_c": 0.002,
@@ -241,7 +240,7 @@ def test_format_reports_shows_verdicts(tmp_path):
     assert "+100" in text and "+0.002" in text
 
 
-def test_run_probe_end_to_end(tmp_path, monkeypatch):
+def test_run_probe_end_to_end(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # The probe pre-flight reads running processes; this repo's normal state
     # is a running llama-swap, so the test stubs a clean GPU.
     monkeypatch.setattr("llama_packer.gpu_state.llama_processes", lambda: [])
@@ -268,12 +267,11 @@ def test_run_probe_end_to_end(tmp_path, monkeypatch):
     assert "PASS" in text and "FAIL" not in text
 
 
-def test_probe_does_not_file_companion_draft_as_baked_in(tmp_path, monkeypatch):
+def test_probe_does_not_file_companion_draft_as_baked_in(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_DECODING_MTP
     # A witness run with --spec-draft-model carries the companion's own
     # weights/KV in its delta, and the packer adds those separately via
     # effective_static.  Filing it under the table's mtp dimension would
     # double-count companion models and over-reserve every baked-in model
-    # of the same arch.  Regression (2026-09-26): a DSpark companion probe
     # wrote qwen35|q8_0|1, a row the packer never reads for that model.
     monkeypatch.setattr("llama_packer.gpu_state.llama_processes", lambda: [])
 

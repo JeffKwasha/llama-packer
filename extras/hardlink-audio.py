@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """hardlink-audio — ensure audio.cpp model weights are hard links, not symlinks.
+Taxonomy: §AUDIO_CPP_BACKEND.
 
 audio.cpp's engine detects a GGUF's tensor-source format from the *resolved*
 path extension. HF cache snapshot entries are symlinks into ``blobs/<sha256>``

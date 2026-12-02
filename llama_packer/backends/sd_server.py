@@ -1,4 +1,3 @@
-# llama_packer/backends/sd_server.py
 """sd-server backend: stable-diffusion.cpp image generation."""
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class SdServerBackend(BaseBackend):
+class SdServerBackend(BaseBackend):  # §SD_SERVER_BACKEND
     name = "sd-server"
     formats = frozenset({".gguf", ".safetensors", "hf_repo"})
     endpoints = ENGINE_ENDPOINTS["sd-server"]
@@ -36,7 +35,6 @@ class SdServerBackend(BaseBackend):
         ubatch: int | None = None,
         entry_id: str | None = None,
     ) -> tuple[str, dict]:
-        # Main diffusion model is the resolved gguf/safetensors.
         assert model.gguf_path is not None or model.hf_repo is not None
         diffusion = str(model.gguf_path) if model.gguf_path else str(model.hf_repo)
 

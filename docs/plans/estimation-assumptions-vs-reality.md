@@ -1,6 +1,6 @@
-# Measurement assumptions vs reality — facts collected 2026-10-18
+# 2026-10-18: Measurement assumptions vs reality — facts collected 2026-10-18
 
-## What the code assumes
+## assumes: What the code assumes
 
 1. llama_packer/consts.py: `_LLAMA_CPP_DEFAULT_UBATCH = 512`, `_LLAMA_CPP_DEFAULT_BATCH = 2048`.
    Comment: "the compute buffer depends on batch size and flash attention" — but
@@ -22,7 +22,7 @@
 5. The docs claim: "the compute buffer depends on batch size and flash attention"
    (vram.py docstring: "-ub shapes the compute buffer").
 
-## What was actually measured
+## actually: What was actually measured
 
 A. llama-bench on 4B model (Vulkan, R9700):
    ubatch 256 -> 675 MiB VRAM peak; 512 -> 828 MiB; 1024 -> 828 MiB.
@@ -69,7 +69,7 @@ E. audio.cpp under the service:
      (TTS 200, ASR 200, RTF 0.096).
    - The build itself enumerates the card when run in a shell.
 
-## Discrepancies between code assumptions and measurements
+## measurements: Discrepancies between code assumptions and measurements
 
 1. The code assumes ubatch affects VRAM (compute buffer). MEASURED: yes at
    small scale (153 MiB between 256 and 512 on a 4B), no at 27B scale
@@ -95,7 +95,7 @@ E. audio.cpp under the service:
    sound-path plan (Phase 3). The probe persists absolute `FitParams`
    blocks instead, shape-bound like any other measured block.
 
-## What was NOT measured
+## measured: What was NOT measured
 
 - Whether ubatch 256 vs 512 changes VRAM on the 27B model (predicted: no,
   because the compute buffer is ~0.66 GiB either way and the VRAM is flat).

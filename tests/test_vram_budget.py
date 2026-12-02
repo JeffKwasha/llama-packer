@@ -1,4 +1,3 @@
-# tests/test_vram_budget.py
 """solve_context budget math under the affine VRAM law:
 
     VRAM(C, p) = model_mib + compute_mib + c*C + p*D
@@ -24,9 +23,8 @@ from llama_packer.vram import (FitParams, parse_device_buffers,
                                parse_spill_mib)
 
 
-# ── serve-shaped log parsing ──────────────────────────────────────────────
 
-def test_parse_device_buffers_sums_device_only():
+def test_parse_device_buffers_sums_device_only():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Real Dirk (-text) numbers: weights max, both contexts' KV/RS/compute,
     host-visible buffers excluded."""
     text = """\
@@ -49,12 +47,11 @@ def test_parse_device_buffers_sums_device_only():
     assert b["output"] == 0.0  # host-visible → excluded
 
 
-def test_parse_device_buffers_empty_log():
+def test_parse_device_buffers_empty_log():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     assert parse_device_buffers("garbage") == {
         "weights": 0.0, "kv": 0.0, "rs": 0.0, "compute": 0.0, "output": 0.0}
 
 
-# ── final-pass buffer window + host bucket (cpu-residency-budget) ─────────
 
 #: Real Qwen3-Reranker-0.6B CPU-shaped serve log (2026-10-23 probe): the
 #: projection pass (`load_mode = none`) prints real compute sizes, so a
@@ -75,8 +72,7 @@ _CPU_SERVE_LOG = """\
 """
 
 
-def test_parse_host_buffers_reads_final_pass():
-    # Validates: FLOW_HOST_PARSE_READS_FINAL_PASS — SPEC.md §Host pool
+def test_parse_host_buffers_reads_final_pass():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """Host sums from the final pass only: pass-1's real compute (36.10)
     must not double count, and the host weights equal the breakdown's
     model column (two CPU_Mapped buffers sum, 121.50 + 344.78)."""
@@ -88,8 +84,7 @@ def test_parse_host_buffers_reads_final_pass():
     assert host["output"] == pytest.approx(0.58)
 
 
-def test_parse_host_buffers_headerless_log_parses_whole():
-    # Validates: FLOW_HOST_PARSE_REPORTS_COMPONENT_SUMS — SPEC.md §Host pool
+def test_parse_host_buffers_headerless_log_parses_whole():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     text = """\
 0.05.260.351 I load_tensors:   CPU_Mapped model buffer size =   344.78 MiB
 0.05.263.779 I llama_kv_cache:        CPU KV buffer size =   476.00 MiB
@@ -99,8 +94,7 @@ def test_parse_host_buffers_headerless_log_parses_whole():
     assert host["kv"] == pytest.approx(476.00)
 
 
-def test_parse_device_buffers_whole_log_device_path():
-    # Validates: FLOW_DEVICE_PARSE_EXCLUDES_HOST_SUMS — SPEC.md §Host pool
+def test_parse_device_buffers_whole_log_device_path():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """Device sums are unchanged by this refactor: host-side values of a
     CPU-shaped run contribute nothing to them (excluded upstream by the
     spill check)."""
@@ -109,15 +103,14 @@ def test_parse_device_buffers_whole_log_device_path():
         "weights": 0.0, "kv": 0.0, "rs": 0.0, "compute": 0.0, "output": 0.0}
 
 
-def test_parse_spill_rejects_vulkanless_fullcpu_launch():
+def test_parse_spill_rejects_vulkanless_fullcpu_launch():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """A `-ngl 999` run that never got the GPU serves the full-CPU shape;
     the device-shaped spill formula sees host-visible KV and refuses."""
     assert parse_spill_mib(_CPU_SERVE_LOG) == pytest.approx(476.00)
 
 
-def test_run_measure_server_cpu_shape_returns_host_buffers(
+def test_run_measure_server_cpu_shape_returns_host_buffers(  # §SPEC_SPECIFICATION_ALLOCATION_CPU
         make_model, tmp_path, guard_env):
-    # Validates: FLOW_CPU_SHAPE_CARRIES_DEVICE_PIN — SPEC.md §Host pool
     model = make_model("a", device="cpu")
     stub = _stub_server(
         tmp_path,
@@ -136,9 +129,8 @@ def test_run_measure_server_cpu_shape_returns_host_buffers(
     assert entry["outcome"] == "ok"
 
 
-def test_run_measure_server_gpu_refuses_vulkanless_fullcpu(
+def test_run_measure_server_gpu_refuses_vulkanless_fullcpu(  # §SPEC_SPECIFICATION_ALLOCATION_CPU
         make_model, tmp_path, guard_env):
-    # Validates: FLOW_CPU_SHAPE_SKIPS_SPILL_REJECTION — SPEC.md §Host pool
     model = make_model("a")
     stub = _stub_server(
         tmp_path,
@@ -153,8 +145,7 @@ def test_run_measure_server_gpu_refuses_vulkanless_fullcpu(
     assert entry["outcome"] == "spill"
 
 
-def test_parse_fit_log_host_row_fallback():
-    # Validates: FLOW_FIT_LOG_HOST_ROW_FALLBACK — SPEC.md §Host pool
+def test_parse_fit_log_host_row_fallback():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """Captured CPU-shaped fit-params run: the affine report row is named
     ``Host`` — today the parse rejects the whole run."""
     text = """\
@@ -174,8 +165,7 @@ Host 466 476 316
     assert parsed["rs"] == 0.0 and parsed["rs_cells"] == 0
 
 
-def test_parse_fit_log_prefers_device_row():
-    # Validates: FLOW_FIT_LOG_HOST_ROW_FALLBACK — SPEC.md §Host pool
+def test_parse_fit_log_prefers_device_row():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     text = """\
 Vulkan0 18904 8704 1552
 Host 466 476 316
@@ -186,9 +176,8 @@ Host 466 476 316
     assert (parsed["context"], parsed["compute"]) == (8704, 1552)
 
 
-def test_measure_affine_trio_cpu_shape_persists_host_quad(
+def test_measure_affine_trio_cpu_shape_persists_host_quad(  # §SPEC_SPECIFICATION_ALLOCATION_CPU
         make_model, tmp_path):
-    # Validates: FLOW_CPU_QUAD_PERSISTED_UNDER_SHAPE — SPEC.md §Host pool
     """Stub fit-params replays the three captured CPU-shaped runs
     (8192/1, 8192/2, 4096/1); c = (476−238)/4096, D = 0, weights 466.
     The persisted block carries the CPU device in its shape stamp."""
@@ -213,9 +202,8 @@ def test_measure_affine_trio_cpu_shape_persists_host_quad(
     assert again == params
 
 
-def test_host_measurement_does_not_leak_into_vram_pricing(make_model,
+def test_host_measurement_does_not_leak_into_vram_pricing(make_model,  # §SPEC_SPECIFICATION_ALLOCATION_CPU
                                                          tmp_path):
-    # Validates: FLOW_CPU_SERVING_CHARGES_RAM_ONLY — SPEC.md §Host pool
     # measurement (allow_cpu=True, the host ledger) caches the same quad; a
     # VRAM-priced call must still see None, or the CPU-served model is charged
     # to the chat solve after all.
@@ -283,9 +271,8 @@ def _stub_fit_run(tmp_path):
 
 
 
-# ── spill validity check (2026-09-07 post-mortem) ─────────────────────────
 
-def test_parse_spill_mib_host_kv_is_spill():
+def test_parse_spill_mib_host_kv_is_spill():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """Host KV = the capacity-spill signature; structural CPU-mapped
     weights (<= 2 GiB) and host compute/output staging are not spill."""
     text = """\
@@ -299,7 +286,7 @@ def test_parse_spill_mib_host_kv_is_spill():
     assert parse_spill_mib(text) == pytest.approx(4352.00)
 
 
-def test_parse_spill_mib_cpu_map_beyond_tolerance():
+def test_parse_spill_mib_cpu_map_beyond_tolerance():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """CPU-mapped weights above the structural headroom = offload failure."""
     text = """\
 0.00.437 I load_tensors:      Vulkan0 model buffer size =  8000.00 MiB
@@ -309,7 +296,7 @@ def test_parse_spill_mib_cpu_map_beyond_tolerance():
     assert parse_spill_mib(text) == pytest.approx(12000.00 - 2048.0)
 
 
-def test_parse_spill_mib_clean_log_is_zero():
+def test_parse_spill_mib_clean_log_is_zero():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     text = """\
 0.00.437 I load_tensors:      Vulkan0 model buffer size = 18904.68 MiB
 0.28.744 I llama_kv_cache:    Vulkan0 KV buffer size =  8704.00 MiB
@@ -320,7 +307,6 @@ def test_parse_spill_mib_clean_log_is_zero():
     assert parse_spill_mib(text) == 0.0
 
 
-# ── guarded serve measurement lifecycle ───────────────────────────────────
 
 def _stub_server(tmp_path, body: str) -> str:
     path = tmp_path / "stub-measure-server.sh"
@@ -347,7 +333,7 @@ def guard_env(tmp_path, monkeypatch):
     return tmp_path / "cache"
 
 
-def test_run_measure_server_ok_and_child_dead(make_model, tmp_path, guard_env):
+def test_run_measure_server_ok_and_child_dead(make_model, tmp_path, guard_env):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model = make_model("a")
     buffers = model.vram._run_measure_server(
         _stub_server(tmp_path, _OK_BODY), "q8_0", 8192, 1, "")
@@ -360,7 +346,7 @@ def test_run_measure_server_ok_and_child_dead(make_model, tmp_path, guard_env):
         os.killpg(entry["pid"], 0)  # our child died with its measurement
 
 
-def test_run_measure_server_rejects_spill(make_model, tmp_path, guard_env):
+def test_run_measure_server_rejects_spill(make_model, tmp_path, guard_env):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     body = ("echo '0.00 I llama_kv_cache: Vulkan_Host KV buffer size = "
             "8704.00 MiB'\necho listening on http://127.0.0.1:1\nexec sleep 30\n")
     model = make_model("a")
@@ -371,7 +357,7 @@ def test_run_measure_server_rejects_spill(make_model, tmp_path, guard_env):
     assert entry["outcome"] == "spill"
 
 
-def test_run_measure_server_refused_beside_processes(make_model, tmp_path,
+def test_run_measure_server_refused_beside_processes(make_model, tmp_path,  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
                                                     monkeypatch):
     monkeypatch.setattr(vram.gpu_state, "llama_processes",
                         lambda: ["123 jk /x/llama-server -m y"])
@@ -385,7 +371,7 @@ def test_run_measure_server_refused_beside_processes(make_model, tmp_path,
     assert entry["outcome"] == "refused-processes"
 
 
-def test_run_measure_server_stall_abandons_quickly(make_model, tmp_path,
+def test_run_measure_server_stall_abandons_quickly(make_model, tmp_path,  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
                                                    guard_env):
     model = make_model("a")
     stub = _stub_server(tmp_path, "echo starting\nexec sleep 60\n")
@@ -398,7 +384,7 @@ def test_run_measure_server_stall_abandons_quickly(make_model, tmp_path,
         os.killpg(entry["pid"], 0)
 
 
-def test_run_measure_server_exit_detected(make_model, tmp_path, guard_env):
+def test_run_measure_server_exit_detected(make_model, tmp_path, guard_env):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model = make_model("a")
     stub = _stub_server(tmp_path, "exit 1\n")
     assert model.vram._run_measure_server(stub, "q8_0", 8192, 1, "") is None
@@ -407,11 +393,9 @@ def test_run_measure_server_exit_detected(make_model, tmp_path, guard_env):
     assert entry["outcome"] == "exited"
 
 
-# ── solve_context ──────────────────────────────────────────────────────────────
 
 
-def test_solve_context_fits_design(make_model, fit_params_block):
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
+def test_solve_context_fits_design(make_model, fit_params_block):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     model = make_model("a", **{"derived": fit_params_block})
     ctx = model.vram.solve_context(32768, fit_bin="unused")
     # available = 32768 - 2048 = 30720; remaining = 30720 - 10000 - 1000 = 19720
@@ -419,8 +403,7 @@ def test_solve_context_fits_design(make_model, fit_params_block):
     assert ctx == 32768
 
 
-def test_solve_context_scales_down_and_rounds(make_model):
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
+def test_solve_context_scales_down_and_rounds(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     fm = {"model_mib": 25000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
           "compute_mib": 1000, "cache_type": "q8_0", "source": "llama-server", "shape": ""}
     model = make_model("b", **{"derived": fm})
@@ -429,10 +412,9 @@ def test_solve_context_scales_down_and_rounds(make_model):
     assert ctx == 8192
 
 
-def test_solve_context_slot_mib_charged_per_slot(make_model):
+def test_solve_context_slot_mib_charged_per_slot(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     # A nonzero D is charged once per slot: at p=2 the KV pool doubles AND
     # the slot cost doubles, so the affordable per-slot context shrinks.
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
     fm = {"model_mib": 25000, "kv_per_token_mib": 0.5, "slot_mib": 300.0,
           "compute_mib": 1000, "cache_type": "q8_0", "source": "llama-server", "shape": ""}
     model = make_model("b2", **{"derived": fm})
@@ -443,8 +425,7 @@ def test_solve_context_slot_mib_charged_per_slot(make_model):
     assert p1 == 8192
     assert p2 == 4096
 
-def test_solve_context_floors_at_min(make_model, caplog):
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
+def test_solve_context_floors_at_min(make_model, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     import logging
 
     fm = {"model_mib": 30000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
@@ -467,19 +448,16 @@ def test_solve_context_floors_at_min(make_model, caplog):
     assert model.vram.vram_squeezed is False
 
 
-def test_solve_context_never_reports_a_context_it_cannot_afford(make_model,
+def test_solve_context_never_reports_a_context_it_cannot_afford(make_model,  # §SPEC_SPECIFICATION_ALLOCATION
                                                            caplog):
     """The invariant: an emitted entry must never need more VRAM than exists.
 
-    The window this covers is narrow and was a real hole — the model loads,
+    The window this covers is narrow — the model loads,
     so ``remaining > 0`` and no over-budget fires, but the honest context
-    left is below the minimum. ``ctx = max(ctx, _MIN_CTX_SIZE)`` clamped
-    *upward* over that, and ``_auto_parallel`` infers feasibility from
-    ``ctx >= floor``, so the fabricated value was accepted as a real slot
-    count. GLM47's c with qwen35's corrected D made that reachable:
-    2000 MiB left, 4 slots bought 1863 tokens, reported as 4096.
+    left is below the minimum; ``_auto_parallel`` infers feasibility from
+    ``ctx >= floor``, so a fabricated value would be accepted as a real slot
+    count.
 
-    Validates: FLOW_NO_ENTRY_EXCEEDS_VRAM — SPEC.md §VRAM Allocation
     VRAM than exists.
     """
     import logging
@@ -499,8 +477,7 @@ def test_solve_context_never_reports_a_context_it_cannot_afford(make_model,
     assert "below the" in model.vram.over_budget_reason
 
 
-def test_solve_context_serves_normally_when_the_minimum_is_reachable(make_model):
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
+def test_solve_context_serves_normally_when_the_minimum_is_reachable(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     """One MiB more budget and the same model serves -- so the guard above
     is a threshold, not a blanket refusal."""
     fm = {"model_mib": 20471, "kv_per_token_mib": 0.02743133544921875,
@@ -513,8 +490,7 @@ def test_solve_context_serves_normally_when_the_minimum_is_reachable(make_model)
     assert model.vram.over_budget_reason is None
 
 
-def test_solve_context_applies_spare(make_model, fit_params_block):
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
+def test_solve_context_applies_spare(make_model, fit_params_block):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     model = make_model("d", **{"derived": fit_params_block})
     ctx = model.vram.solve_context(32768, fit_bin="unused", spare_mb=3072)
     # available = 32768 - 2048 - 3072 = 27648; remaining = 27648-11000 = 16648
@@ -522,11 +498,9 @@ def test_solve_context_applies_spare(make_model, fit_params_block):
     assert ctx == 32768
 
 
-# ── over-budget / squeeze gating flags ───────────────────────────────────
 
 
-def test_solve_context_over_budget_when_available_nonpositive(make_model, caplog):
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
+def test_solve_context_over_budget_when_available_nonpositive(make_model, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     import logging
 
     fm = {"model_mib": 1000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
@@ -541,10 +515,9 @@ def test_solve_context_over_budget_when_available_nonpositive(make_model, caplog
     assert model.vram.vram_squeezed is False
 
 
-def test_solve_context_squeezed_flag_when_design_does_not_fit(make_model):
+def test_solve_context_squeezed_flag_when_design_does_not_fit(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     # Weights fit but the full 32768 design context does not: the solve
     # falls back smaller and flags the squeeze for the description note.
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
     fm = {"model_mib": 32000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
           "compute_mib": 100, "cache_type": "q8_0",
           "source": "llama-server", "shape": ""}
@@ -557,8 +530,7 @@ def test_solve_context_squeezed_flag_when_design_does_not_fit(make_model):
     assert model.vram.vram_squeezed is True
 
 
-def test_solve_context_flags_reset_between_calls(make_model, fit_params_block):
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
+def test_solve_context_flags_reset_between_calls(make_model, fit_params_block):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     """Flags are per-solve: a tight call's verdict must not leak into the
     next call's plan (groups may carry different spare)."""
     tight = make_model("r1", **{"derived": {
@@ -578,8 +550,7 @@ def test_solve_context_flags_reset_between_calls(make_model, fit_params_block):
     assert ctx >= _MIN_CTX_SIZE
 
 
-def test_solve_context_memory_margin_shrinks_ctx(make_model):
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
+def test_solve_context_memory_margin_shrinks_ctx(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     fm = {"model_mib": 50000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
           "compute_mib": 1000, "cache_type": "q8_0", "source": "llama-server", "shape": ""}
     model = make_model("mm", **{"derived": fm})
@@ -591,12 +562,9 @@ def test_solve_context_memory_margin_shrinks_ctx(make_model):
     assert margined == 20480
 
 
-# ── shape stamp: logging flags do not invalidate derived blocks ──────────
 
 
-def test_shape_key_strips_only_known_logging_flags():
-    # Validates: SPEC.md 'Measurement via `llama-fit-params`': vram.shape_key
-    # Validates: FLOW_SHAPE_IGNORES_LOGGING_FLAGS — tests/test_vram_budget.py
+def test_shape_key_strips_only_known_logging_flags():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # is the single decision point for what counts as a VRAM shape change.
     assert vram.shape_key("--flash-attn on -lv 5") == "--flash-attn on"
     assert vram.shape_key("-lv 5 --log-file x.log --flash-attn on") == \
@@ -611,9 +579,8 @@ def test_shape_key_strips_only_known_logging_flags():
     assert shlex.split(quoted) == ['--foo', 'a b', '--flash-attn', 'on']
 
 
-def test_derived_block_reused_when_only_logging_flag_changes(
+def test_derived_block_reused_when_only_logging_flag_changes(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
         make_model, monkeypatch):
-    # Validates: docs/backends/llama-server.md 'profiles.yaml': enabling
     # verbose server logs fleet-wide must not force a fleet re-measure.
     vb = make_model("s").vram
     seen = []
@@ -638,11 +605,9 @@ def test_derived_block_reused_when_only_logging_flag_changes(
     assert len(seen) == 2
 
 
-# ── unestimable fallback (no estimate source works) ──────────────────────
 
 
-def test_solve_context_unestimable_falls_back_to_design(make_model, caplog):
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
+def test_solve_context_unestimable_falls_back_to_design(make_model, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     """No measurement source -> design ctx + unestimated flag, never raise."""
     import logging
 
@@ -655,7 +620,6 @@ def test_solve_context_unestimable_falls_back_to_design(make_model, caplog):
     assert ctx == 32768
     assert model.vram.unestimated_reason is not None
     failed = [r.message for r in caplog.records if "probe failed" in r.message]
-    # Validates: SPEC.md 'Context calculation formula': the warning names the
     # device, the model, the probe's exit code, the guess, and how to diagnose.
     assert len(failed) == 1
     assert failed[0] == (
@@ -668,11 +632,8 @@ def test_solve_context_unestimable_falls_back_to_design(make_model, caplog):
     assert sum("probe failed" in r.message for r in caplog.records) == 1
 
 
-def test_fit_params_undecodable_output_returns_none(make_model, monkeypatch,
+def test_fit_params_undecodable_output_returns_none(make_model, monkeypatch,  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
                                                     caplog):
-    # Validates: SPEC.md, 'Measurement via `llama-fit-params`': Run llama-fit-params and parse its buffer report. Returns a dict with ``model``/``context``/``compute`` (the report.
-    """fit-params logs can carry non-UTF-8 bytes; strict decoding must not
-    blow up inside subprocess (LFM2.5-VL regression: UnicodeDecodeError)."""
     import logging
     import subprocess
 
@@ -689,20 +650,17 @@ def test_fit_params_undecodable_output_returns_none(make_model, monkeypatch,
     assert any("fit-params failed" in r.message for r in caplog.records)
 
 
-def test_solve_context_vllm_no_estimate_returns_design(make_model):
+def test_solve_context_vllm_no_estimate_returns_design(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     # vLLM model with no estimator and no local safetensors: graceful fallback.
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
     model = make_model("f", backend="vllm", hf_repo="org/model",
                        context_length=65536)
     ctx = model.vram.solve_context(32768, fit_bin="unused")
     assert ctx == 65536
 
 
-# ── affine pair measurement ───────────────────────────────────────────────
 
 
-def test_fit_params_static_derives_affine_pair(make_model, monkeypatch):
-    # Validates: SPEC.md, 'Measured-Block Persistence': Machine-written ``derived:`` block (legacy names fall back). Holds llama-packer-calculated model requirements: the affine.
+def test_fit_params_static_derives_affine_pair(make_model, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model = make_model("ap", **{"derived": None})
 
     def fake_pair(fit_bin, cache_type, llama_args=""):
@@ -722,9 +680,8 @@ def test_fit_params_static_derives_affine_pair(make_model, monkeypatch):
     assert "ctx_factor" not in block and "parallel" not in block
 
 
-def test_fit_params_static_measure_failure_uses_transient_fit_params(
+def test_fit_params_static_measure_failure_uses_transient_fit_params(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
         make_model, monkeypatch):
-    # Validates: SPEC.md, 'Measured-Block Persistence': Machine-written ``derived:`` block (legacy names fall back). Holds llama-packer-calculated model requirements: the affine.
     model = make_model("ap2", **{"derived": None})
     c_true, d_true = 0.0332, 150.0
 
@@ -748,7 +705,7 @@ def test_fit_params_static_measure_failure_uses_transient_fit_params(
     assert model.measured_block() is None
 
 
-def test_fit_params_static_vram_mib_prediction(make_model, fit_params_block):
+def test_fit_params_static_vram_mib_prediction(make_model, fit_params_block):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """The persisted constants predict memory for any (context, slots)."""
     model = make_model("pred", **{"derived": fit_params_block})
     fp = model.vram.fit_params_static("unused")
@@ -757,16 +714,15 @@ def test_fit_params_static_vram_mib_prediction(make_model, fit_params_block):
         10000 + 1000 + 0.5 * (8192 * 4) + 0.0 * 4)
 
 
-def test_fit_params_static_pair_failure_falls_back(make_model, monkeypatch):
+def test_fit_params_static_pair_failure_falls_back(make_model, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model = make_model("pf", **{"derived": None})
     monkeypatch.setattr(model.vram, "fit_params", lambda *a, **k: None)
     assert model.vram.fit_params_static("/bin/fit") is None
 
 
-# ── legacy blocks ─────────────────────────────────────────────────────────
 
 
-def test_legacy_block_stale_and_rewritten(make_model, fit_params_block):
+def test_legacy_block_stale_and_rewritten(make_model, fit_params_block):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     legacy = dict(fit_params_block)
     legacy.pop("kv_per_token_mib")
     legacy.pop("slot_mib")
@@ -778,7 +734,7 @@ def test_legacy_block_stale_and_rewritten(make_model, fit_params_block):
     assert model.vram.fit_params_static("unused") is None  # binary unusable
 
 
-def test_fit_params_static_cache_type_mismatch_remeasures(
+def test_fit_params_static_cache_type_mismatch_remeasures(  # §SPEC_SPECIFICATION_CACHETYPE
         make_model, fit_params_block):
     model = make_model("s", **{"derived": fit_params_block})
     assert model.vram.fit_params_static("unused", cache_type="q8_0") is not None
@@ -786,7 +742,6 @@ def test_fit_params_static_cache_type_mismatch_remeasures(
     assert model.vram.fit_params_static("unused", cache_type="f16") is None
 
 
-# ── image token floor ─────────────────────────────────────────────────────
 
 def _vision(make_model, tmp_path, stem, fit, **extra):
     """Vision model (mmproj companion) with a fit-params block."""
@@ -801,11 +756,10 @@ def _vision(make_model, tmp_path, stem, fit, **extra):
     return make_model(stem, **fm)
 
 
-def test_solve_context_image_floor_raises_ctx(make_model, tmp_path):
+def test_solve_context_image_floor_raises_ctx(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
     # A declared image budget plus the output reserve must fit the solved
     # context: the ctx is raised from the rounded-down value to the floor
     # when affordable.
-    # Validates: SPEC.md, 'Companion (mmproj / MTP) VRAM accounting': Frontmatter view for a serving variant. The companion-off variant is this model itself: overlay keys are in the mmproj block.
     fit = {"model_mib": 25000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
            "compute_mib": 1000, "cache_type": "q8_0",
            "source": "llama-server", "shape": ""}
@@ -817,8 +771,7 @@ def test_solve_context_image_floor_raises_ctx(make_model, tmp_path):
     assert ctx == 8524
 
 
-def test_solve_context_image_floor_unaffordable_warns(make_model, tmp_path, caplog):
-    # Validates: SPEC.md, 'Companion (mmproj / MTP) VRAM accounting': Frontmatter view for a serving variant. The companion-off variant is this model itself: overlay keys are in the mmproj block.
+def test_solve_context_image_floor_unaffordable_warns(make_model, tmp_path, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
     import logging
 
     fit = {"model_mib": 25000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
@@ -834,13 +787,12 @@ def test_solve_context_image_floor_unaffordable_warns(make_model, tmp_path, capl
                for r in caplog.records)
 
 
-def test_solve_context_image_floor_native_vision(make_model, tmp_path):
+def test_solve_context_image_floor_native_vision(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """Native vision (no mmproj file) must still get the image floor.
 
     Qwen3-VL / Gemma3 have vision baked into the main weights. image_max_tokens
     is set, image tokens count against context, and the per-slot floor applies.
 
-    Validates: FLOW_NATIVE_VISION_IMAGE_FLOOR — SPEC.md §Context calculation formula
     """
     fit = {"model_mib": 25000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
            "compute_mib": 1000, "cache_type": "q8_0",
@@ -850,9 +802,8 @@ def test_solve_context_image_floor_native_vision(make_model, tmp_path):
     assert ctx >= 9440
 
 
-def test_solve_context_text_variant_ignores_image_floor(make_model, tmp_path):
+def test_solve_context_text_variant_ignores_image_floor(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
     # The -text variant serves no vision, so the floor must not apply.
-    # Validates: SPEC.md, 'Context calculation formula': Calculate max per-slot context size for given VRAM. The solved value is the context available to *each* parallel slot;.
     fit = {"model_mib": 25000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
            "compute_mib": 1000, "cache_type": "q8_0",
            "source": "llama-server", "shape": ""}
@@ -885,10 +836,9 @@ _FIT = {"model_mib": 25000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
         "source": "llama-server", "shape": ""}
 
 
-def test_min_image_megapixels_converts_through_geometry(make_model, tmp_path):
+def test_min_image_megapixels_converts_through_geometry(make_model, tmp_path):  # §VISION_CONTEXT_LLAMA_CPP
     """2 megapixels at 1024 pixels/token is 1953 image tokens.
 
-    Validates: FLOW_MEGAPIXEL_CONVERTS_THROUGH_GEOMETRY — docs/models/vision-context.md
     """
     model = _vision_geom(make_model, tmp_path, "i", _FIT,
                          min_image_megapixels=2)
@@ -897,10 +847,9 @@ def test_min_image_megapixels_converts_through_geometry(make_model, tmp_path):
     assert model.image_output_reserve_tokens == 1024
 
 
-def test_min_image_megapixels_floor_includes_output_reserve(make_model, tmp_path):
+def test_min_image_megapixels_floor_includes_output_reserve(make_model, tmp_path):  # §VISION_CONTEXT_LLAMA_CPP
     """The floor is image tokens plus room to answer, not the image alone.
 
-    Validates: FLOW_IMAGE_FLOOR_INCLUDES_OUTPUT_RESERVE — docs/models/vision-context.md
     """
     model = _vision_geom(make_model, tmp_path, "i", _FIT,
                          min_image_megapixels=1, image_output_reserve=2048)
@@ -908,11 +857,10 @@ def test_min_image_megapixels_floor_includes_output_reserve(make_model, tmp_path
     assert model.view_for(True).vram._image_floor_tokens(True) == 977 + 2048
 
 
-def test_min_image_megapixels_ignored_on_non_proportional(make_model, tmp_path,
+def test_min_image_megapixels_ignored_on_non_proportional(make_model, tmp_path,  # §VISION_CONTEXT_LLAMA_CPP
                                                             caplog):
     """A projector that does not scale with pixels cannot honour the knob.
 
-    Validates: FLOW_NONPROPORTIONAL_PROJECTOR_WARNED — docs/models/vision-context.md
     """
     import logging
     model = _vision_geom(make_model, tmp_path, "i", _FIT, patch=14, merge=1,
@@ -924,10 +872,9 @@ def test_min_image_megapixels_ignored_on_non_proportional(make_model, tmp_path,
                for r in caplog.records)
 
 
-def test_min_image_megapixels_too_large_warns(make_model, tmp_path, caplog):
+def test_min_image_megapixels_too_large_warns(make_model, tmp_path, caplog):  # §VISION_CONTEXT_LLAMA_CPP
     """A budget above the declared cap is reported, then clamped.
 
-    Validates: FLOW_IMAGE_BUDGET_CLAMPED_WITH_WARNING — docs/models/vision-context.md
     """
     import logging
     model = _vision_geom(make_model, tmp_path, "i", _FIT,
@@ -939,10 +886,9 @@ def test_min_image_megapixels_too_large_warns(make_model, tmp_path, caplog):
     assert model.view_for(True).vram._image_floor_tokens(True) == 16384 + 1024
 
 
-def test_min_image_megapixels_zero_allows_shedding(make_model, tmp_path, caplog):
+def test_min_image_megapixels_zero_allows_shedding(make_model, tmp_path, caplog):  # §VISION_CONTEXT_LLAMA_CPP
     """0 means vision is not required; it may be shed, and that warns.
 
-    Validates: FLOW_ZERO_IMAGE_BUDGET_DROPS_REQUIREMENT — docs/models/vision-context.md
     """
     import logging
     model = _vision_geom(make_model, tmp_path, "i", _FIT,
@@ -953,13 +899,9 @@ def test_min_image_megapixels_zero_allows_shedding(make_model, tmp_path, caplog)
     assert any("vision is not required" in r.message for r in caplog.records)
 
 
-# ── _measure_affine_trio: the (C, C/2) derivation ─────────────────────────
 
 
-def test_measure_affine_trio_small_design_exact(make_model):
-    """The pool difference divides by the ACTUAL ctx delta: designs below
-    8192 (the former r3 floor at 4096) previously mis-derived c by ~1.5x
-    and persisted it as a trusted fit-estimate block."""
+def test_measure_affine_trio_small_design_exact(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model = make_model("t", context_length=6144)
     pools = {6144: 400.0, 3072: 220.0}  # 180 MiB linear over 3072 tokens
 
@@ -977,7 +919,7 @@ def test_measure_affine_trio_small_design_exact(make_model):
     assert fp.slot_mib == 0.0 and fp.source == "fit-estimate"
 
 
-def test_measure_affine_trio_sub4k_design_still_measures(make_model):
+def test_measure_affine_trio_sub4k_design_still_measures(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Even a sub-4k design (an error or a testcase for text models) now
     measures exactly instead of returning None — no per-run retry tax."""
     model = make_model("t", context_length=4096)
@@ -995,7 +937,7 @@ def test_measure_affine_trio_sub4k_design_still_measures(make_model):
     assert fp.kv_per_token_mib == pytest.approx(100 / 2048)
 
 
-def test_design_context_sub4k_text_warns(make_model, caplog):
+def test_design_context_sub4k_text_warns(make_model, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT
     """A text model with a sub-4k context ceiling is almost certainly a
     mislabeled/corrupt GGUF — one note, not a crash."""
     import logging
@@ -1014,19 +956,16 @@ def test_design_context_sub4k_text_warns(make_model, caplog):
                 and "emb" in r.message]
 
 
-# ── fixed-overhead backends ───────────────────────────────────────────────
 
 
-def test_vram_mb_pin_is_authoritative(make_model):
-    # Validates: SPEC.md, 'Companion (mmproj / MTP) VRAM accounting': Combined affine VRAM constants for main model plus its companions. Returns (model_mib, kv_per_token_mib, slot_mib, compute_mib) where.
+def test_vram_mb_pin_is_authoritative(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT
     model = make_model("s", backend="whisper-server", vram_mb=1280,
                        context_length=8192)
     # Pinned: the pin IS the sizing — weights, zero KV terms, zero compute.
     assert model.vram.effective_static("unused") == (1280, 0.0, 0.0, 0)
 
 
-def test_vram_mb_pin_invalid_ignored(make_model):
-    # Validates: SPEC.md, 'Companion (mmproj / MTP) VRAM accounting': Combined affine VRAM constants for main model plus its companions. Returns (model_mib, kv_per_token_mib, slot_mib, compute_mib) where.
+def test_vram_mb_pin_invalid_ignored(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT
     model = make_model("s", backend="whisper-server", vram_mb="big",
                        context_length=8192)
     quad = model.vram.effective_static("unused")
@@ -1035,8 +974,7 @@ def test_vram_mb_pin_invalid_ignored(make_model):
     assert quad[3] == 100  # _WHISPER_COMPUTE_MB
 
 
-def test_whisper_fixed_compute_is_small(make_model):
-    # Validates: SPEC.md, 'Companion (mmproj / MTP) VRAM accounting': Combined affine VRAM constants for main model plus its companions. Returns (model_mib, kv_per_token_mib, slot_mib, compute_mib) where.
+def test_whisper_fixed_compute_is_small(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT
     model = make_model("s", backend="whisper-server", context_length=8192)
     # Measured on Vulkan (nemo-speech): footprint ~= sum of files, so the
     # per-model buffer is small — not the 512 MB sd-server constant.
@@ -1044,17 +982,13 @@ def test_whisper_fixed_compute_is_small(make_model):
     assert quad[3] == 100
 
 
-def test_sidecar_ceiling_binds_in_the_squeeze_branch(make_model):
+def test_sidecar_ceiling_binds_in_the_squeeze_branch(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """The operator's pin must bind whether or not the design context fits.
 
-    The ceiling was only applied in the design-fits branch, so the same model
-    and sidecar produced two different answers depending on which branch the
-    budget happened to select: 32768 when it fit, a smaller value when VRAM forced the
-    squeeze. SPEC spells out both clamps, and the caller cannot recover it --
+    SPEC spells out both clamps, and the caller cannot recover it --
     _bounded_ctx passes design_context, which prefers the GGUF header over
     the sidecar.
 
-    Validates: FLOW_CONTEXT_LENGTH_IS_CEILING — SPEC.md §Context calculation formula
     both branches, not only the one that fits.
     """
     fm = {"model_mib": 4000, "kv_per_token_mib": 0.10, "slot_mib": 0.0,
@@ -1072,7 +1006,7 @@ def test_sidecar_ceiling_binds_in_the_squeeze_branch(make_model):
     assert model.vram.vram_squeezed is True
 
 
-def test_sidecar_ceiling_is_a_min_not_a_fixed_cap(make_model):
+def test_sidecar_ceiling_is_a_min_not_a_fixed_cap(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """The ceiling must only ever lower the ceiling, never impose one.
 
     Worth asserting explicitly because make_model seeds every sidecar with
@@ -1080,7 +1014,6 @@ def test_sidecar_ceiling_is_a_min_not_a_fixed_cap(make_model):
     served context above that, or "no pin" and "pinned at 32k" look
     identical in the fixtures.
 
-    Validates: FLOW_CONTEXT_LENGTH_IS_CEILING — SPEC.md §Context calculation formula
     """
     fm = {"model_mib": 4000, "kv_per_token_mib": 0.10, "slot_mib": 0.0,
           "compute_mib": 500, "source": "llama-server", "cache_type": "q8_0",
@@ -1091,8 +1024,7 @@ def test_sidecar_ceiling_is_a_min_not_a_fixed_cap(make_model):
     assert ctx == 131072
 
 
-def test_serve_measurement_mirrors_draft_at_any_parallel(make_model):
-    # Validates: SPEC.md, 'Single-sequence draft engines': the serve-shaped
+def test_serve_measurement_mirrors_draft_at_any_parallel(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # probe keeps a dflash/dspark draft at every slot count, as emitted.
     model = make_model("m", mtp=True, mtp_spec_type="draft-dspark")
     assert "--spec-type" in model.vram._mtp_measure_flags()

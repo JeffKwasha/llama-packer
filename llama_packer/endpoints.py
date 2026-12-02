@@ -39,7 +39,7 @@ ENGINE_ENDPOINTS: dict[str, frozenset[str]] = {
 }
 
 
-def validate_engines_value(raw: object) -> list[str]:
+def validate_engines_value(raw: object) -> list[str]:  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_STANDARDIZED
     """Shape and vocabulary errors in a sidecar's ``engines:`` value.
 
     Returns human messages (empty when the value is sound).  Absence is not an
@@ -66,7 +66,7 @@ def validate_engines_value(raw: object) -> list[str]:
     return problems
 
 
-def check_registry() -> list[str]:
+def check_registry() -> list[str]:  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_STANDARDIZED
     """Invariant violations in the registry (empty when sound).
 
     Run by the test suite; a violation means the table, the engines and the
@@ -94,7 +94,7 @@ def check_registry() -> list[str]:
     return problems
 
 
-def docs_agree(root: str | Path) -> list[str]:
+def docs_agree(root: str | Path) -> list[str]:  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_STANDARDIZED
     """Drift between the registry and the docs that state it.
 
     Parses ``SPEC.md``'s engine/endpoint matrix and each

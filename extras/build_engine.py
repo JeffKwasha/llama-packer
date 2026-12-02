@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """build — compile a serving engine from source into its install directory.
+Taxonomy: §BUILD_ENGINE_SOURCE.
 
 ``extras/update.py`` installs prebuilt binaries; this compiles one. The two
 differ in every way that matters, and pretending otherwise is how a fleet ends
@@ -48,21 +49,21 @@ import update as upd
 
 HERE = Path(__file__).resolve().parent
 
-class BuildError(RuntimeError):
+class BuildError(RuntimeError):  # §BUILD_ENGINE_SOURCE
     """A build that cannot proceed, or that produced something unusable."""
 
 
 @dataclass(frozen=True)
-class SourceEngine:
+class SourceEngine:  # §BUILD_ENGINE_SOURCE
     """An engine whose server is built from a source tarball."""
 
     key: str
     label: str
     repo: str
-    script: str                  # upstream's own build wrapper
+    script: str
     primary: str                 # the binary this installs (stable symlink)
-    artifact_root: str           # where the built tree lands, under build/
-    backends: tuple[str, ...]    # what --backend accepts
+    artifact_root: str
+    backends: tuple[str, ...]
     default_backend: str
 
 
@@ -87,15 +88,14 @@ AUDIO = SourceEngine(
 ENGINES = {e.key: e for e in (AUDIO,)}
 
 
-# --- toolchain -------------------------------------------------------------
 
 
-def rocm_home() -> Path:
+def rocm_home() -> Path:  # §BUILD_ENGINE_SOURCE
     return Path(os.environ.get("ROCM_PATH")
                 or os.environ.get("HIP_PATH") or "/opt/rocm")
 
 
-def rocm_clangxx() -> Path | None:
+def rocm_clangxx() -> Path | None:  # §BUILD_ENGINE_SOURCE
     """ROCm's own clang++, resolved the way upstream's script resolves it.
 
     That order matters and is not obvious from a directory listing:
@@ -137,7 +137,7 @@ def rocm_clangxx() -> Path | None:
     return None
 
 
-def toolchain_problems(engine: SourceEngine, backend: str) -> list[str]:
+def toolchain_problems(engine: SourceEngine, backend: str) -> list[str]:  # §BUILD_ENGINE_SOURCE
     """What is missing for this build, as sentences. Empty means ready.
 
     Checked *before* a source tree is fetched so the failure costs seconds.
@@ -159,7 +159,7 @@ def toolchain_problems(engine: SourceEngine, backend: str) -> list[str]:
     return problems
 
 
-def detect_gpu_targets() -> str:
+def detect_gpu_targets() -> str:  # §BUILD_ENGINE_SOURCE
     """``gfx1201`` from the local AMD device(s), semicolon-separated.
 
     Mirrors upstream's ``build_linux.sh`` detection order — ``amdgpu-arch``
@@ -189,10 +189,9 @@ def detect_gpu_targets() -> str:
     return ""
 
 
-# --- the plan --------------------------------------------------------------
 
 
-def source_url(engine: SourceEngine, ref: str) -> str:
+def source_url(engine: SourceEngine, ref: str) -> str:  # §BUILD_ENGINE_SOURCE
     """The source tarball URL for *ref*.
 
     ``codeload`` rather than the ``archive/refs/tags`` redirect: it is a plain
@@ -202,7 +201,7 @@ def source_url(engine: SourceEngine, ref: str) -> str:
     return f"https://codeload.github.com/{engine.repo}/tar.gz/refs/tags/{ref}"
 
 
-def versioned_name(engine: SourceEngine, ref: str, backend: str,
+def versioned_name(engine: SourceEngine, ref: str, backend: str,  # §BUILD_ENGINE_SOURCE
                    targets: str = "") -> str:
     """``audiocpp_server-src-v0.9.2-hip-gfx1201``.
 
@@ -218,7 +217,7 @@ def versioned_name(engine: SourceEngine, ref: str, backend: str,
     return name
 
 
-def build_argv(engine: SourceEngine, backend: str, targets: str, jobs: int,
+def build_argv(engine: SourceEngine, backend: str, targets: str, jobs: int,  # §BUILD_ENGINE_SOURCE
                source_dir: Path, build_dir: Path,
                extra: list[str] | None = None) -> list[str]:
     """The upstream build invocation, verbatim in spirit.
@@ -240,7 +239,7 @@ def build_argv(engine: SourceEngine, backend: str, targets: str, jobs: int,
     return argv
 
 
-def collect_artifact(build_dir: Path, engine: SourceEngine) -> Path:
+def collect_artifact(build_dir: Path, engine: SourceEngine) -> Path:  # §BUILD_ENGINE_SOURCE
     """The built tree to install, verified to contain the server.
 
     Raises rather than returning a best guess: an install directory without
@@ -256,15 +255,12 @@ def collect_artifact(build_dir: Path, engine: SourceEngine) -> Path:
     return root
 
 
-# --- smoke test ------------------------------------------------------------
 
 #: ``--list-devices`` output differs by backend *and* by engine, and both
 #: spellings turn up in practice:
-#:
 #:     Vulkan0: AMD Radeon AI Pro R9700 (RADV GFX1201) (32624 MiB, ...)  llama-server
 #:     ROCm:0 "AMD Radeon AI PRO R9700" [GPU]                            audio.cpp, HIP
 #:     CPU:0 "AMD Ryzen 7 5700X3D" [CPU]
-#:
 #: so the separator can sit on either side of the index. Accepting only one
 #: form reported a working HIP build as seeing no devices — which is the
 #: failure this script exists to catch, produced by the check itself.
@@ -281,7 +277,7 @@ _DEVICE_COUNT = re.compile(r"^available_devices\s*=\s*(\d+)", re.M)
 _BACKEND_PROBE_NAME = {"hip": "hip", "vulkan": "vulkan", "cuda": "cuda"}
 
 
-def probe_backends(binary: Path, timeout: int = 120) -> set[str]:
+def probe_backends(binary: Path, timeout: int = 120) -> set[str]:  # §BUILD_ENGINE_SOURCE
     """Backend names the binary can actually enumerate a device on.
 
     This is the check that makes a source build safe to trust as an install: a
@@ -309,7 +305,7 @@ def probe_backends(binary: Path, timeout: int = 120) -> set[str]:
     return found
 
 
-def check_backends(binary: Path, backend: str, found: set[str]) -> None:
+def check_backends(binary: Path, backend: str, found: set[str]) -> None:  # §BUILD_ENGINE_SOURCE
     """Refuse a build that cannot serve the backend it was built for.
 
     ``cpu`` is exempt: it always enumerates something, and that something is
@@ -328,11 +324,10 @@ def check_backends(binary: Path, backend: str, found: set[str]) -> None:
         "no offload binary for recent gfx targets.")
 
 
-# --- patching the extracted source ----------------------------------------
 
 
 @dataclass(frozen=True)
-class Patch:
+class Patch:  # §BUILD_ENGINE_SOURCE
     """One recorded edit to an extracted source tree.
 
     A patched tree is no longer upstream's tree, so the rule here is that the
@@ -356,7 +351,6 @@ class Patch:
 #: tolerates that; ROCm's clang++ treats it as an error, so a HIP build of the
 #: tag fails at ``parallel_runtime.cpp:2559`` with ``captured structured
 #: bindings are a C++20 extension``.
-#:
 #: Raising the standard instead — the obvious move, and the first thing tried
 #: here — is *worse*: the same tree compares ``std::string_view`` against ``u8``
 #: literals, and in C++20 those are ``const char8_t[]``, which no longer
@@ -364,7 +358,6 @@ class Patch:
 #: stays at 17 and the single diagnostic that flags the C++20-ism is disabled;
 #: the code is otherwise valid C++17, which is what every other compiler on
 #: this box already builds it as.
-#:
 #: Clang-only, and deliberately narrow: ``-Wno-c++20-extensions`` removes the
 #: warning that ``-Werror`` was tripping on, and nothing else.
 SOURCE_PATCHES = (
@@ -387,7 +380,7 @@ SOURCE_PATCHES = (
 )
 
 
-def apply_patches(source_dir: Path,
+def apply_patches(source_dir: Path,  # §BUILD_ENGINE_SOURCE
                   patches: tuple[Patch, ...] = SOURCE_PATCHES) -> list[str]:
     """Apply *patches*, returning one line per patch actually applied.
 
@@ -414,10 +407,9 @@ def apply_patches(source_dir: Path,
     return applied
 
 
-# --- fetch + build ---------------------------------------------------------
 
 
-def fetch_source(engine: SourceEngine, ref: str, dest: Path) -> Path:
+def fetch_source(engine: SourceEngine, ref: str, dest: Path) -> Path:  # §BUILD_ENGINE_SOURCE
     """Download and unpack the source tree into *dest*; return its root.
 
     No checksum step, because there is nothing to check against — upstream
@@ -444,12 +436,12 @@ def fetch_source(engine: SourceEngine, ref: str, dest: Path) -> Path:
     return entries[0]
 
 
-def tarfile_errors() -> tuple[type[BaseException], ...]:
+def tarfile_errors() -> tuple[type[BaseException], ...]:  # §BUILD_ENGINE_SOURCE
     import tarfile
     return (tarfile.TarError,)
 
 
-def run_build(argv: list[str], log: Path, cwd: Path) -> int:
+def run_build(argv: list[str], log: Path, cwd: Path) -> int:  # §BUILD_ENGINE_SOURCE
     """Run the upstream build script, streaming its output to *log*.
 
     Long by nature: a full audio.cpp build is minutes. The log is the record —
@@ -474,10 +466,9 @@ def run_build(argv: list[str], log: Path, cwd: Path) -> int:
     return proc.returncode
 
 
-# --- install ---------------------------------------------------------------
 
 
-def install_built(engine: SourceEngine, install_dir: Path, ref: str,
+def install_built(engine: SourceEngine, install_dir: Path, ref: str,  # §BUILD_ENGINE_SOURCE
                   backend: str, targets: str, jobs: int,
                   rebuild: bool = False, keep_build: bool = False,
                   extra: list[str] | None = None,
@@ -567,10 +558,9 @@ def install_built(engine: SourceEngine, install_dir: Path, ref: str,
     return final
 
 
-# --- CLI -------------------------------------------------------------------
 
 
-def resolve_dir(args: argparse.Namespace) -> Path:
+def resolve_dir(args: argparse.Namespace) -> Path:  # §BUILD_ENGINE_SOURCE
     """Install directory, from the same rules update.py uses.
 
     ``--dir`` here names a bare path rather than update.py's ``engine=path``:
@@ -584,7 +574,7 @@ def resolve_dir(args: argparse.Namespace) -> Path:
     return upd.resolve_install_dirs(overrides)[args.engine][0]
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:  # §BUILD_ENGINE_SOURCE
     parser = argparse.ArgumentParser(
         description=__doc__.split("\n\nUsage")[0],
         epilog=(
@@ -634,7 +624,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # §BUILD_ENGINE_SOURCE
     args = build_parser().parse_args(argv)
     engine = ENGINES[args.engine]
     backend = args.backend or engine.default_backend
@@ -691,7 +681,7 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def latest_tag(engine: SourceEngine) -> str:
+def latest_tag(engine: SourceEngine) -> str:  # §BUILD_ENGINE_SOURCE
     payload = upd.gh_api(f"https://api.github.com/repos/{engine.repo}/releases")
     for release in payload:
         tag = release.get("tag_name", "")
@@ -700,7 +690,7 @@ def latest_tag(engine: SourceEngine) -> str:
     raise upd.ApiError(f"no release tag matching {engine_tag_re(engine)}")
 
 
-def engine_tag_re(engine: SourceEngine) -> str:
+def engine_tag_re(engine: SourceEngine) -> str:  # §BUILD_ENGINE_SOURCE
     return r"v[0-9]+(\.[0-9]+)*"
 
 

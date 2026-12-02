@@ -35,7 +35,7 @@ AFFINE_TOLERANCE = 0.005
 AFFINE_ABS_TOLERANCE_MIB = 16.0
 
 
-def pick_family_representatives(
+def pick_family_representatives(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     models: list[Model],
     only_archs: tuple[str, ...] | None = None,
     is_fast: Callable[[str], bool] | None = None,
@@ -148,7 +148,7 @@ def _fit_affine(
     return det_fixed / det, det_c / det, det_d / det
 
 
-def affine_report(
+def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model: Model,
     fit_bin: str,
     server_bin: str,
@@ -280,7 +280,7 @@ def affine_report(
     }
 
 
-def format_reports(reports: list[dict | None]) -> str:
+def format_reports(reports: list[dict | None]) -> str:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Render affine reports as an aligned text table."""
     head = ("stem", "arch", "size_mb", "c_mib/tok", "slot_mib", "fixed_mib",
             "pts", "max_err", "corr(f/c/D)", "verdict")
@@ -310,7 +310,7 @@ def format_reports(reports: list[dict | None]) -> str:
     return "\n".join(out)
 
 
-def run_probe(
+def run_probe(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     models: list[Model], fit_bin: str, server_bin: str,
     cache_type: str = "q8_0",
     only_archs: tuple[str, ...] | None = None,

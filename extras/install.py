@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """install — deploy llama-swap under systemd, rooted at a directory of choice.
+Taxonomy: §INSTALL_SYSTEMD.
 
     ./extras/install.py --user lemonade --group models
     ./extras/install.py --user lemonade --group models --dry-run
@@ -78,11 +79,11 @@ _PROBE_INTERVAL_S = 0.5
 _TOKEN_RE = re.compile(r"@[A-Z][A-Z_]*@")
 
 
-class InstallError(RuntimeError):
+class InstallError(RuntimeError):  # §INSTALL_SYSTEMD
     """A step could not be completed; the message is the user-facing text."""
 
 
-class Runner:
+class Runner:  # §INSTALL_SYSTEMD
     """Runs commands, or just prints them when ``dry_run`` is set."""
 
     def __init__(self, dry_run: bool) -> None:
@@ -105,10 +106,9 @@ class Runner:
         return res
 
 
-# ── discovery ───────────────────────────────────────────────────────────
 
 
-def gpu_nodes(dri: Path = Path("/dev/dri"),
+def gpu_nodes(dri: Path = Path("/dev/dri"),  # §INSTALL_SYSTEMD
               kfd: Path = Path("/dev/kfd")) -> list[str]:
     """GPU device nodes this host actually has (render + card + kfd).
 
@@ -134,7 +134,7 @@ _HIDDEN_DIRS = ("/root", "/home", "/boot", "/efi", "/srv", "/var/lib",
                 "/var/spool")
 
 
-def inaccessible_paths(candidates: tuple[str, ...] = _HIDDEN_DIRS) -> list[str]:
+def inaccessible_paths(candidates: tuple[str, ...] = _HIDDEN_DIRS) -> list[str]:  # §INSTALL_SYSTEMD
     """The subset of :data:`_HIDDEN_DIRS` that exists on this host.
 
     *candidates* is a parameter so the filter is testable against fake paths.
@@ -142,7 +142,7 @@ def inaccessible_paths(candidates: tuple[str, ...] = _HIDDEN_DIRS) -> list[str]:
     return [p for p in candidates if Path(p).exists()]
 
 
-def gpu_vendor() -> str | None:
+def gpu_vendor() -> str | None:  # §INSTALL_SYSTEMD
     """``"amd"``, ``"nvidia"`` or ``None`` — what the device nodes imply."""
     if Path("/dev/kfd").exists():
         return "amd"
@@ -151,7 +151,7 @@ def gpu_vendor() -> str | None:
     return None
 
 
-def newest_installed_build(src: Path, pattern: str = "llama-b*") -> Path | None:
+def newest_installed_build(src: Path, pattern: str = "llama-b*") -> Path | None:  # §INSTALL_SYSTEMD
     """Highest-numbered ``llama-bNNNNN`` directory in *src*, or None.
 
     Numbered by the digits, not by name: ``llama-b9999`` must sort below
@@ -168,7 +168,7 @@ def newest_installed_build(src: Path, pattern: str = "llama-b*") -> Path | None:
     return best[1] if best else None
 
 
-def user_exists(name: str) -> bool:
+def user_exists(name: str) -> bool:  # §INSTALL_SYSTEMD
     try:
         pwd.getpwnam(name)
         return True
@@ -176,7 +176,7 @@ def user_exists(name: str) -> bool:
         return False
 
 
-def group_exists(name: str) -> bool:
+def group_exists(name: str) -> bool:  # §INSTALL_SYSTEMD
     try:
         grp.getgrnam(name)
         return True
@@ -184,7 +184,7 @@ def group_exists(name: str) -> bool:
         return False
 
 
-def user_supplementary(user: str) -> set[str]:
+def user_supplementary(user: str) -> set[str]:  # §INSTALL_SYSTEMD
     """Names of the groups *user* belongs to, supplementary or primary.
 
     ``os.getgrouplist`` walks the group database the same way the kernel
@@ -201,10 +201,9 @@ def user_supplementary(user: str) -> set[str]:
         return set()
 
 
-# ── steps ───────────────────────────────────────────────────────────────
 
 
-def preflight(r: Runner) -> None:
+def preflight(r: Runner) -> None:  # §INSTALL_SYSTEMD
     if os.geteuid() != 0 and not r.dry_run:
         raise InstallError("must run as root (or under sudo)")
     if not Path("/run/systemd/system").exists():
@@ -216,7 +215,7 @@ def preflight(r: Runner) -> None:
         raise InstallError(f"unit template missing: {TEMPLATE}")
 
 
-def ensure_user(r: Runner, user: str, group: str) -> None:
+def ensure_user(r: Runner, user: str, group: str) -> None:  # §INSTALL_SYSTEMD
     """Create the service account if absent; add the GPU + config groups.
 
     ``--no-create-home`` is load-bearing, not tidiness: the unit hides
@@ -249,7 +248,7 @@ def ensure_user(r: Runner, user: str, group: str) -> None:
         r.run(["usermod", "-aG", g, user])
 
 
-def prepare_dir(r: Runner, dir_: Path, group: str) -> None:
+def prepare_dir(r: Runner, dir_: Path, group: str) -> None:  # §INSTALL_SYSTEMD
     """Lay out the run directory as ``root:<group>`` mode 2775.
 
     Setgid so a regenerated ``config.yaml`` keeps the group (and with it
@@ -266,12 +265,12 @@ def prepare_dir(r: Runner, dir_: Path, group: str) -> None:
     print(f"  {dir_}  root:{group}  2775 (setgid, group-writable)")
 
 
-def tools_dir(dir_: Path) -> Path:
+def tools_dir(dir_: Path) -> Path:  # §INSTALL_SYSTEMD_ENGINES
     """Where a deployment keeps its engine binaries: ``<run dir>/tools``."""
     return dir_ / "tools"
 
 
-def llama_swap_binary(dir_: Path) -> Path:
+def llama_swap_binary(dir_: Path) -> Path:  # §INSTALL_SYSTEMD
     """The llama-swap this deployment actually has, ``tools/`` preferred.
 
     Returned even when nothing is installed yet, so the unit can be rendered
@@ -283,7 +282,7 @@ def llama_swap_binary(dir_: Path) -> Path:
     return tools_dir(dir_) / "llama-swap"
 
 
-def newest_build(dir_: Path) -> Path | None:
+def newest_build(dir_: Path) -> Path | None:  # §INSTALL_SYSTEMD_ENGINES
     """Newest installed ``llama-bNNNN`` with a llama-server: ``tools/`` or flat.
 
     Delegates to :func:`newest_installed_build` for each layout in turn. The
@@ -297,7 +296,7 @@ def newest_build(dir_: Path) -> Path | None:
     return None
 
 
-def install_binaries(r: Runner, dir_: Path, mode: str,
+def install_binaries(r: Runner, dir_: Path, mode: str,  # §INSTALL_SYSTEMD_ENGINES
                      user: str = "") -> None:
     """Put ``llama-swap`` and a llama.cpp build under *dir_*.
 
@@ -333,7 +332,7 @@ def install_binaries(r: Runner, dir_: Path, mode: str,
     require_binaries(r, dir_)
 
 
-def packer_script(python: str) -> Path:
+def packer_script(python: str) -> Path:  # §INSTALL_SYSTEMD
     """The console script *python*'s environment gets from the install."""
     res = subprocess.run(
         [python, "-c",
@@ -346,7 +345,7 @@ def packer_script(python: str) -> Path:
     return Path(res.stdout.strip()) / "llama-packer"
 
 
-def install_packer(r: Runner, dir_: Path, source: str = "",
+def install_packer(r: Runner, dir_: Path, source: str = "",  # §INSTALL_SYSTEMD_LLAMA_PACKER
                    python: str = "") -> None:
     """Install llama-packer as a package and link its console script.
 
@@ -381,7 +380,7 @@ def install_packer(r: Runner, dir_: Path, source: str = "",
     print(f"  {link} -> {script.resolve()}")
 
 
-def install_updater(r: Runner, dir_: Path) -> None:
+def install_updater(r: Runner, dir_: Path) -> None:  # §INSTALL_SYSTEMD
     """Put the updater in ``tools/`` as one of the deployment's tools."""
     target = tools_dir(dir_) / "update"
     source = REPO / "extras" / "update.py"
@@ -394,7 +393,7 @@ def install_updater(r: Runner, dir_: Path) -> None:
     print(f"  {target}")
 
 
-def require_binaries(r: Runner, dir_: Path) -> None:
+def require_binaries(r: Runner, dir_: Path) -> None:  # §INSTALL_SYSTEMD_ENGINES
     """Fail early when the config would have nothing to point at.
 
     Checked here so the error names the missing piece, instead of surfacing
@@ -412,7 +411,7 @@ def require_binaries(r: Runner, dir_: Path) -> None:
             f"cpp={tools_dir(dir_)} --dir swap={tools_dir(dir_)})")
 
 
-def backup(path: Path, dry_run: bool) -> Path | None:
+def backup(path: Path, dry_run: bool) -> Path | None:  # §INSTALL_SYSTEMD
     """Copy *path* aside to ``<name>.bak-<n>`` before overwriting it.
 
     An install replaces a working config and a working unit in one step.
@@ -430,7 +429,7 @@ def backup(path: Path, dry_run: bool) -> Path | None:
     return dst
 
 
-def check_writable(r: Runner, path: Path, user: str, what: str) -> None:
+def check_writable(r: Runner, path: Path, user: str, what: str) -> None:  # §INSTALL_SYSTEMD
     """Warn when *path* is not writable by *user*.
 
     llama-packer runs as the service user, and it persists ``derived:``
@@ -448,7 +447,7 @@ def check_writable(r: Runner, path: Path, user: str, what: str) -> None:
                        "during a re-pack will not persist", what, path, user)
 
 
-def ensure_profiles(r: Runner, dir_: Path, user: str, group: str,
+def ensure_profiles(r: Runner, dir_: Path, user: str, group: str,  # §INSTALL_SYSTEMD_YOURS
                     requested: Path | None) -> Path:
     """The run directory's ``profiles.yaml``, created from a default if absent.
 
@@ -476,7 +475,7 @@ def ensure_profiles(r: Runner, dir_: Path, user: str, group: str,
     return target
 
 
-def install_agent_guide(r: Runner, dir_: Path, user: str, group: str) -> None:
+def install_agent_guide(r: Runner, dir_: Path, user: str, group: str) -> None:  # §INSTALL_SYSTEMD_DIRECTORY
     """Place the profiles guide where an agent started in *dir_* finds it.
 
     OpenCode reads ``<cwd>/.opencode/skills`` and walks up to the project
@@ -508,7 +507,7 @@ def install_agent_guide(r: Runner, dir_: Path, user: str, group: str) -> None:
     logger.info("agent guide: %s", target)
 
 
-def generate_config(r: Runner, user: str, dir_: Path, args: argparse.Namespace,
+def generate_config(r: Runner, user: str, dir_: Path, args: argparse.Namespace,  # §INSTALL_SYSTEMD
                     packer: str, profiles: Path | None = None) -> None:
     """Run llama-packer as the service user to (re)write the config.
 
@@ -522,6 +521,12 @@ def generate_config(r: Runner, user: str, dir_: Path, args: argparse.Namespace,
     from the repo produces a config that points back at the repo, and
     everything installed under *dir_* is ignored. Generating from *dir_*
     makes the config self-referential: it names the build it will run.
+
+    *HF_HOME* is passed through, never synthesized: llama-packer already
+    resolves ``--hf-home`` > profiles.yaml ``hf_home`` > the environment >
+    ``~/.cache/huggingface``. Under sudo the environment is stripped, and
+    inventing ``Path.home()/".cache"`` would resolve to root's cache and
+    orphan every ``hf_repo`` model.
     """
     cmd = [packer, "--models-dir", *args.models_dir,
            "--profiles", str(profiles or args.profiles),
@@ -544,13 +549,6 @@ def generate_config(r: Runner, user: str, dir_: Path, args: argparse.Namespace,
         return
     backup(dir_ / "config.yaml", r.dry_run)
     env = dict(os.environ)
-    # HF_HOME is deliberately NOT synthesized here. llama-packer resolves it
-    # itself (`--hf-home` > profiles.yaml `hf_home` > `$HF_HOME` >
-    # `~/.cache/huggingface`); inventing a value would be a fourth mechanism
-    # over a chain that already exists, and under `sudo` — which strips the
-    # environment — the obvious invention (Path.home()/".cache") resolves to
-    # *root's* cache, quietly orphaning every hf_repo model. Pass --hf-home,
-    # or run with `sudo -E`, and check the value reported below.
     res = r.run(["runuser", "-u", user, "--", *cmd], cwd=dir_, env=env,
                 capture=True)
     for path in ("config.yaml", "config.env"):
@@ -573,7 +571,7 @@ def _is_existing_dir(path: str) -> bool:
         return False
 
 
-def report_resolved(dir_: Path) -> None:
+def report_resolved(dir_: Path) -> None:  # §INSTALL_SYSTEMD
     """Print the path macros the emitted config actually resolved to.
 
     Read back from ``config.env`` rather than predicted, because these are
@@ -594,22 +592,21 @@ def report_resolved(dir_: Path) -> None:
                                "will not resolve; pass --hf-home", value)
 
 
-def render_unit(args: argparse.Namespace, dir_: Path) -> str:
+def render_unit(args: argparse.Namespace, dir_: Path) -> str:  # §INSTALL_SYSTEMD
     """Fill the unit template for this host.
 
     The hardening block comes from the template verbatim; what is
     substituted is only what cannot be known before the install: the
     account, the directory, the listen address, the GPU nodes that exist,
-    and the vendor's device-selection variables.
+    and the vendor's device-selection variables. On CUDA it also disables
+    CUDA graphs, which a hot-swap unload can trip over; the switch is
+    CUDA-only, so ROCm does not get it.
     """
     vendor = gpu_vendor()
     if vendor == "amd":
         gpu_env = ["Environment=HIP_VISIBLE_DEVICES=0",
                    "Environment=ROCBLAS_USE_HIPBLASLT=1"]
     elif vendor == "nvidia":
-        # GGML_CUDA_DISABLE_GRAPHS: the CUDA path builds CUDA graphs that
-        # a hot-swap unload can trip over. Harmless elsewhere, but it is a
-        # CUDA-backend switch, so it is not set on ROCm.
         gpu_env = ["Environment=CUDA_VISIBLE_DEVICES=0",
                    "Environment=GGML_CUDA_DISABLE_GRAPHS=1"]
     else:
@@ -652,7 +649,7 @@ def render_unit(args: argparse.Namespace, dir_: Path) -> str:
     return text
 
 
-def install_unit(r: Runner, args: argparse.Namespace, dir_: Path) -> Path:
+def install_unit(r: Runner, args: argparse.Namespace, dir_: Path) -> Path:  # §INSTALL_SYSTEMD
     unit = Path(args.unit)
     body = render_unit(args, dir_)
     print(f"  {unit}")
@@ -667,8 +664,6 @@ def install_unit(r: Runner, args: argparse.Namespace, dir_: Path) -> Path:
     backup(unit, r.dry_run)
     unit.parent.mkdir(parents=True, exist_ok=True)
     # Verify the candidate before it becomes the unit systemd reads. The
-    # previous order wrote in place and then verified, so a rejected unit
-    # was left on disk: not running, but re-read on the next daemon-reload
     # or reboot. A tmp file in the same directory makes the swap the rename
     # it should be, and keeps the failure mode "old unit still installed".
     # A valid unit name, not "x.service.tmp": systemd-analyze refuses to
@@ -688,7 +683,7 @@ def install_unit(r: Runner, args: argparse.Namespace, dir_: Path) -> Path:
     return unit
 
 
-def verify_unit(unit: Path) -> None:
+def verify_unit(unit: Path) -> None:  # §INSTALL_SYSTEMD
     """Run ``systemd-analyze verify`` and fail on any complaint about
     *this* unit.
 
@@ -714,7 +709,7 @@ def verify_unit(unit: Path) -> None:
                        "(ignored): %s", len(ignored), ignored[0])
 
 
-def start(r: Runner, unit: Path, dir_: Path, listen: str, user: str,
+def start(r: Runner, unit: Path, dir_: Path, listen: str, user: str,  # §INSTALL_SYSTEMD
           timeout_s: float = _PROBE_TIMEOUT_S) -> None:
     """Validate the config, then enable and start the unit.
 
@@ -746,7 +741,7 @@ def start(r: Runner, unit: Path, dir_: Path, listen: str, user: str,
     probe(r, listen, timeout_s)
 
 
-def probe(r: Runner, listen: str, timeout_s: float = _PROBE_TIMEOUT_S) -> None:
+def probe(r: Runner, listen: str, timeout_s: float = _PROBE_TIMEOUT_S) -> None:  # §INSTALL_SYSTEMD
     """Wait for the API to answer, then report what it advertises.
 
     Poll rather than request once: a single call races the socket against
@@ -778,10 +773,9 @@ def probe(r: Runner, listen: str, timeout_s: float = _PROBE_TIMEOUT_S) -> None:
         print(f"    ... and {len(models) - 5} more")
 
 
-# ── entry point ─────────────────────────────────────────────────────────
 
 
-def find_packer(explicit: str | None, dir_: Path | None = None) -> str:
+def find_packer(explicit: str | None, dir_: Path | None = None) -> str:  # §INSTALL_SYSTEMD
     """Locate the ``llama-packer`` entry point.
 
     Prefers the launcher ``extras/update.py`` installed into the run
@@ -813,7 +807,7 @@ def find_packer(explicit: str | None, dir_: Path | None = None) -> str:
         "llama-packer not found — install it (uv sync) or pass --packer PATH")
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser() -> argparse.ArgumentParser:  # §INSTALL_SYSTEMD
     p = argparse.ArgumentParser(
         prog="extras/install.py",
         description="Install llama-swap under systemd, rooted at a run directory.",
@@ -882,7 +876,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # §INSTALL_SYSTEMD
     args = build_parser().parse_args(argv)
     # Logs and the progress print share stdout: two streams would
     # interleave wrongly once stdout is a pipe and block-buffers.

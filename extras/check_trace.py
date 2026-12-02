@@ -1,138 +1,104 @@
 #!/usr/bin/env python3
-"""Verify the taxonomy registry. See docs/taxonomy.md.
+"""Verify docs-derived taxonomy IDs and their `§ID` citations. See docs/taxonomy.md.
+Taxonomy: §TAXONOMY_SYNTAX_GATE.
 
-    python extras/check_trace.py [--write]
+    python extras/check_trace.py
 """
-import argparse
 import ast
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TRACE = ROOT / "docs/plans/requirement-trace.md"
-INDEX = ROOT / "docs/requirement-index.md"
-FAMILIES = frozenset({"USER", "ARCH", "FLOW", "DEPLOY"})
-BANNED = frozenset({"RULE", "REQ", "TEST", "MISC"})
-ID_RE = re.compile(r"^[A-Z]+(?:_[A-Z0-9]+){2,}$")
-ROW_RE = re.compile(
-    r"^\| ([A-Z_]+) \| ([^|]+?) \| ([^|]*?) \| (.+?) \| (.+?) \|$")
-TEST_RE = re.compile(r"`(test_[A-Za-z0-9_]+)`")
+EXTRAS = ROOT / "extras"
+if str(EXTRAS) not in sys.path:
+    sys.path.insert(0, str(EXTRAS))
+
+from check_taxonomy_headings import Heading, registry  # noqa: E402
+
+ID_RE = re.compile(r"^[A-Z][A-Z0-9_]*(?:_[A-Z0-9_]+)+$")
+CITE_RE = re.compile(r"§\s*\b([A-Z][A-Z0-9_]+_[A-Z0-9_]+)\b")
+VALIDATES_RE = re.compile(r"\bValidates\s*:", re.IGNORECASE)
 
 
-def scan_tests() -> tuple[set[str], dict[str, set[str]]]:
-    """Defined tests and the IDs each one cites in its own source segment."""
+def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:
+    """Defined tests, `§ID`s on each test's name line, `Validates` remnants."""
     defined: set[str] = set()
     cited: dict[str, set[str]] = {}
+    problems: list[str] = []
     for path in (ROOT / "tests").rglob("*.py"):
         text = path.read_text()
+        lines = text.splitlines()
         for node in ast.walk(ast.parse(text)):
             if not isinstance(node, ast.FunctionDef) \
                     or not node.name.startswith("test_"):
                 continue
             defined.add(node.name)
+            name_line = lines[node.lineno - 1] if node.lineno - 1 < len(lines) else ""
+            cited[node.name] = set(CITE_RE.findall(name_line))
+            if not cited[node.name]:
+                problems.append(f"{node.name}: no §ID on the name line")
             source = ast.get_source_segment(text, node) or ""
-            ids = set(re.findall(
-                r"Validates:[^\n]*?\b((?:USER|ARCH|FLOW|DEPLOY)_[A-Z0-9_]+)",
-                source))
-            cited[node.name] = ids
-    return defined, cited
+            if VALIDATES_RE.search(source):
+                problems.append(f"{node.name}: `Validates` removed; use `§ID` on the name line")
+    return defined, cited, problems
 
 
-def parse_registry(text: str) -> list[dict]:
-    rows = []
-    for line in text.splitlines():
-        if line.startswith("| ID |") or line.startswith("|---"):
-            continue
-        match = ROW_RE.match(line)
-        if not match:
-            continue
-        ident, owner, satisfies, requirement, tests = (
-            part.strip() for part in match.groups())
-        rows.append({
-            "id": ident, "owner": owner, "satisfies": satisfies,
-            "requirement": requirement, "tests": TEST_RE.findall(tests),
-        })
-    return rows
+def scan_source() -> list[str]:
+    """Per-unit citations in `llama_packer/`; one module citation in `extras/`."""
+    problems: list[str] = []
+    for path in sorted((ROOT / "llama_packer").rglob("*.py")):
+        text = path.read_text()
+        lines = text.splitlines()
+        for node in ast.parse(text).body:
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
+                                     ast.ClassDef)):
+                continue
+            if node.name.startswith("_"):
+                continue
+            if "§" not in lines[node.lineno - 1]:
+                rel = path.relative_to(ROOT)
+                problems.append(f"{rel}:{node.lineno}: {node.name}: no §ID")
+    for path in sorted((ROOT / "extras").rglob("*.py")):
+        text = path.read_text()
+        if not CITE_RE.search(ast.get_docstring(ast.parse(text)) or ""):
+            problems.append(f"{path.relative_to(ROOT)}: module docstring has no §ID")
+    return problems
 
 
-def owner_ok(owner: str) -> bool:
-    path_s, _, section = owner.partition(" §")
-    path = ROOT / path_s.strip()
-    if not path.is_file():
-        return False
-    return not section or section.strip() in path.read_text()
-
-
-def validate(rows: list[dict], defined: set[str], cited: dict[str, set[str]],
-             write: bool) -> list[str]:
-    errors: list[str] = []
-    ids: set[str] = set()
-    known: set[str] = set()
-    by_test: dict[str, set[str]] = {}
-    for row in rows:
-        ident = row["id"]
-        family, _, rest = ident.partition("_")
-        if family not in FAMILIES or not ID_RE.match(ident) \
-                or set(rest.split("_")) & BANNED:
-            errors.append(f"{ident}: malformed taxonomy ID")
-        if ident in ids:
-            errors.append(f"{ident}: duplicate ID")
-        ids.add(ident)
-        known.add(ident)
-        if not owner_ok(row["owner"]):
-            errors.append(f"{ident}: owner does not resolve: {row['owner']}")
-        for want_id in re.findall(r"\b[A-Z][A-Z0-9_]{4,}\b", row["satisfies"]):
-            if want_id not in ids and want_id not in FAMILIES:
-                errors.append(f"{ident}: unknown satisfied ID {want_id}")
-        if not row["tests"]:
-            errors.append(f"{ident}: no test named")
-        for test in row["tests"]:
-            if test not in defined:
-                errors.append(f"{ident}: test not defined: {test}")
-            by_test.setdefault(test, set()).add(ident)
-    for test, wanted in by_test.items():
-        found = cited.get(test, set())
-        if not found & wanted:
-            errors.append(
-                f"{test}: cites {sorted(found) or 'nothing'}; "
-                f"expected one of {sorted(wanted)}")
+def validate(entries: tuple[Heading, ...],
+             cited: dict[str, set[str]], problems: list[str]) -> list[str]:
+    errors: list[str] = list(problems)
+    for h in entries:
+        if not ID_RE.match(h.id):
+            errors.append(f"{h.id}: malformed taxonomy ID")
+    for ident, n in sorted(Counter(h.id for h in entries).items()):
+        if n > 1:
+            where = ", ".join(f"{h.doc}:{h.line}"
+                              for h in entries if h.id == ident)
+            errors.append(f"{ident}: duplicate taxonomy ID x{n}: {where}")
+    known = {h.id for h in entries}
     for test, found in cited.items():
         for ident in found:
             if ident not in known:
                 errors.append(f"{test}: unknown taxonomy ID {ident}")
-    index = "\n".join(
-        f"| {r['id']} | {r['owner']} | {r['requirement']} | "
-        f"{', '.join(f'`{t}`' for t in r['tests'])} |" for r in rows)
-    expected = (
-        "# Requirement index\n\nGenerated by `extras/check_trace.py --write`.\n\n"
-        "| ID | Owner | Requirement | Tests |\n"
-        "|---|---|---|---|\n" + index + "\n")
-    if write:
-        INDEX.write_text(expected)
-    elif not INDEX.exists() or INDEX.read_text() != expected:
-        errors.append("requirement index is stale; run --write")
     return errors
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--write", action="store_true",
-                        help="regenerate docs/requirement-index.md")
-    args = parser.parse_args()
-    if not TRACE.exists():
-        print(f"missing {TRACE}", file=sys.stderr)
-        return 2
-    rows = parse_registry(TRACE.read_text())
-    defined, cited = scan_tests()
-    errors = validate(rows, defined, cited, args.write)
-    print(f"{len(rows)} requirements, {len(defined)} tests defined")
+    entries = registry()
+    defined, cited, problems = scan_tests()
+    problems += scan_source()
+    errors = validate(entries, cited, problems)
+    print(f"{len(set(h.id for h in entries))} requirements, "
+          f"{len(defined)} tests defined")
     if errors:
         print("\nTAXONOMY ERRORS:")
         for error in errors:
             print(f"  {error}")
         return 1
-    print("trace is complete: every ID has a resolvable owner and a citing test.")
+    print("trace is complete: every ID resolves and no test cites an unknown ID.")
     return 0
 
 

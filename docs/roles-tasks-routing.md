@@ -1,9 +1,9 @@
-# Roles, tasks, and routing
+# routing: Roles, tasks, and routing
 
 Status: contract for the refactor. Code follows this page; where they differ,
 the code is wrong and gets fixed next.
 
-## Vocabulary
+## Vocabulary: Vocabulary
 
 | word | meaning |
 |---|---|
@@ -19,7 +19,7 @@ the code is wrong and gets fixed next.
 A role is not an endpoint, a task, a device, or a slot count. Two models with
 different tasks and endpoints can share a role.
 
-## Role
+## Role: Role
 
 A role is ownership and allocation. Models are assigned by the tree it owns
 (or a sidecar `role:`); models in the same role evict each other on request.
@@ -71,7 +71,7 @@ default roles are defined in `llama_packer/profiles.yaml`; your `profiles.yaml`
 replaces them entirely. `dirs:` is retired: the tree-to-role mapping lives in
 the role.
 
-## Task
+## Task: Task
 
 ```yaml
 tasks:
@@ -102,7 +102,7 @@ tasks:
 
 A task does not name a role. The model's role is the model's.
 
-## Model
+## Model: Model
 
 Sidecar keys that matter here:
 
@@ -123,7 +123,7 @@ pp_tps: 1200
 - A model with no `role:` and no owning role is an error: the run quits. It
   is never silently assigned a default.
 
-## Memory is a tuple
+## tuple: Memory is a tuple
 
 Every serving has a cost in every pool, including zero, and `cpu` is the
 first field:
@@ -147,7 +147,7 @@ is total over pools; the emitted `capacities:` stays sparse, because
 llama-swap treats an absent pool as zero. Tensor splits across cards are
 future work; the tuple already expresses them.
 
-## Allocation
+## Allocation: Allocation
 
 The full algebra lives in [allocation.md](allocation.md). The fallback is the
 bare model id with no endpoint in its role. In short:
@@ -167,7 +167,7 @@ A role runs one serving at a time in both routers. In capacity mode every
 role is a pool of value 1 and every entry charges 1. In matrix mode a role
 label expands to one of its entries.
 
-## Routing
+## Routing: Routing
 
 There is no `routing.use`. The mode follows from the input:
 
@@ -176,7 +176,7 @@ There is no `routing.use`. The mode follows from the input:
 
 `group` is not emitted.
 
-### Capacity
+### Capacity: Capacity
 
 The packer emits pools and per-entry `capacities`. llama-swap loads the
 requested model if it fits every pool, evicting by `evict_cost` when it does
@@ -188,7 +188,7 @@ above the floors, split equally among fills; `min` and `0` stay at the floor. Sh
 independent and admission decides co-residency. Set generation is future
 work; cross-role co-residency is authored in matrix mode.
 
-### Matrix
+### Matrix: Matrix
 
 Sets are the only way to forbid a combination that fits:
 
@@ -211,7 +211,7 @@ Matrix does not preload. On a request for X, llama-swap picks the cheapest set
 containing X, evicts what is outside it, and starts only X. Subsets are
 permitted. A set is a permission, not a prescription.
 
-### Fidelity
+### Fidelity: Fidelity
 
 | | capacity | matrix |
 |---|---|---|
@@ -226,7 +226,7 @@ permitted. A set is a permission, not a prescription.
 Matrix buys the right to forbid a combination that fits. Capacity always
 admits any combination whose numbers fit.
 
-## Prefill and eviction cost
+## cost: Prefill and eviction cost
 
 Eviction cost is derived, not configured per role:
 
@@ -238,7 +238,7 @@ evict_cost = model_size / drive_mbps
 `pp_tps` comes from the sidecar, else `capacity.pp_tps`, else an estimate from
 active parameters. Stateless endpoints keep no KV, so they pay no prefill.
 
-## Worked example
+## example: Worked example
 
 ```yaml
 roles:
@@ -275,7 +275,7 @@ needed. All three are in role `dog`, so one is loaded at a time. `dog` fills
 and takes what `cat` leaves. A sidecar `role: cat` in the same tree moves it;
 `role: wolf` errors because `wolf` is not defined.
 
-## Implementation status
+## status: Implementation status
 
 Implemented:
 

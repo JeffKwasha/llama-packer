@@ -1,4 +1,3 @@
-# tests/test_discovery.py
 """Multi-directory discovery, role-mapped subdirs, and link deduplication."""
 
 from __future__ import annotations
@@ -15,8 +14,7 @@ def _sidecar(name: str, extra: str = "") -> str:
     return f"---\nname: {name}\n{extra}---\n"
 
 
-def test_from_dir_multiple_dirs(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Discover all models across *models_dirs* (thin delegate). The real work lives in :func:`llama_packer.discover.discover`: the.
+def test_from_dir_multiple_dirs(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     d1 = tmp_path / "m1"
     d2 = tmp_path / "m2"
     d1.mkdir(); d2.mkdir()
@@ -29,8 +27,7 @@ def test_from_dir_multiple_dirs(tmp_path):
     assert {m.stem for m in models} == {"foo", "bar"}
 
 
-def test_from_dir_dedupes_symlinks_to_same_file(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Discover all models across *models_dirs* (thin delegate). The real work lives in :func:`llama_packer.discover.discover`: the.
+def test_from_dir_dedupes_symlinks_to_same_file(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     d1 = tmp_path / "m1"
     d2 = tmp_path / "m2"
     d1.mkdir(); d2.mkdir()
@@ -43,8 +40,7 @@ def test_from_dir_dedupes_symlinks_to_same_file(tmp_path):
     assert [m.stem for m in models] == ["foo"]
 
 
-def test_role_trees_and_companions(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': a role owns its
+def test_role_trees_and_companions(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     # trees with dir:; nested dirs keep the owning role.
     root = tmp_path / "models"
     for sub, files in {
@@ -79,8 +75,7 @@ def test_role_trees_and_companions(tmp_path):
     assert by_stem["sd-checkpoint"].role == "image"
 
 
-def test_role_trees_are_operator_data(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': directory names
+def test_role_trees_are_operator_data(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     # carry no meaning; the role that lists them in dir: owns them.
     from llama_packer import roles
     from llama_packer.discover import discover
@@ -103,8 +98,7 @@ def test_role_trees_are_operator_data(tmp_path):
     assert {m.role for m in models} == {"text", "pics"}
 
 
-def test_model_without_a_role_is_an_error(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': there is no
+def test_model_without_a_role_is_an_error(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     # default role, so an unowned model stops the run.
     import pytest
     from llama_packer.discover import DiscoveryError
@@ -116,8 +110,7 @@ def test_model_without_a_role_is_an_error(tmp_path):
         Model.from_dir(root, generate_stubs=False)
 
 
-def test_undefined_sidecar_role_is_an_error(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': a role: naming
+def test_undefined_sidecar_role_is_an_error(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     # a role the file does not define stops the run.
     import pytest
     from llama_packer.discover import DiscoveryError
@@ -130,8 +123,7 @@ def test_undefined_sidecar_role_is_an_error(tmp_path):
         Model.from_dir(root, generate_stubs=False)
 
 
-def test_embed_rerank_orphans_get_role_stubs(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Discover all models across *models_dirs* (thin delegate). The real work lives in :func:`llama_packer.discover.discover`: the.
+def test_embed_rerank_orphans_get_role_stubs(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     root = tmp_path / "models"
     (root / "embed").mkdir(parents=True)
     (root / "embed" / "e1.gguf").write_bytes(b"x")
@@ -148,8 +140,7 @@ def test_embed_rerank_orphans_get_role_stubs(tmp_path):
     assert (root / "rerank" / "r1.md").read_text() == "---\n---\n\n# r1\n"
 
 
-def test_type_field_does_not_choose_a_role(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': the role is the
+def test_type_field_does_not_choose_a_role(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     # owning tree or an explicit role:; type: is metadata.
     root = tmp_path / "models"
     (root / "chat").mkdir(parents=True)
@@ -161,8 +152,7 @@ def test_type_field_does_not_choose_a_role(tmp_path):
     assert [m.role for m in models] == ["chat"]
 
 
-def test_role_is_a_valid_sidecar_key(make_model, caplog):
-    # Validates: FLOW_ROLE_KEY_AND_DEVICE_VOCABULARY — docs/profiles-authoring.md
+def test_role_is_a_valid_sidecar_key(make_model, caplog):  # §PROFILES_AUTHORING_PROFILES_YAML
     import logging
     from llama_packer.discover import _warn_unsupported_values
     m = make_model("tk", role="chat", tasks=["chat"])
@@ -172,8 +162,7 @@ def test_role_is_a_valid_sidecar_key(make_model, caplog):
                 if "role: is not a sidecar key" in r.message]
 
 
-def test_usage_is_an_alien_sidecar_key(tmp_path, caplog):
-    # Validates: FLOW_ROLE_KEY_AND_DEVICE_VOCABULARY — docs/profiles-authoring.md
+def test_usage_is_an_alien_sidecar_key(tmp_path, caplog):  # §PROFILES_AUTHORING_PROFILES_YAML
     import logging
     root = tmp_path / "models"
     root.mkdir()
@@ -185,9 +174,7 @@ def test_usage_is_an_alien_sidecar_key(tmp_path, caplog):
                for r in caplog.records)
 
 
-def test_unknown_device_value_warns(tmp_path, caplog):
-    # Validates: FLOW_ROLE_KEY_AND_DEVICE_VOCABULARY — docs/profiles-authoring.md
-    # or a non-negative index; anything else used to place the model on the
+def test_unknown_device_value_warns(tmp_path, caplog):  # §PROFILES_AUTHORING_PROFILES_YAML
     # default GPU as if the key were absent.
     import logging
     root = tmp_path / "models"
@@ -203,8 +190,7 @@ def test_unknown_device_value_warns(tmp_path, caplog):
     assert any("device -1" in m for m in msgs)
 
 
-def test_unowned_subtrees_are_skipped(tmp_path, caplog):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': a subtree no
+def test_unowned_subtrees_are_skipped(tmp_path, caplog):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     # role owns is skipped and named; a nested name inside an owned tree does
     # not change the role.
     import logging
@@ -225,8 +211,7 @@ def test_unowned_subtrees_are_skipped(tmp_path, caplog):
                for r in caplog.records)
 
 
-def test_snapshot_exact_refs_main(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Exact *name* inside the repo snapshot's weight index, or None.
+def test_snapshot_exact_refs_main(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     hf_home = _hf_tree(tmp_path)
     f = WeightFinder()
     hit = f.snapshot_exact("org/repo", "model.gguf", hf_home)
@@ -236,15 +221,13 @@ def test_snapshot_exact_refs_main(tmp_path):
     assert f.snapshot_exact("org/other", "model.gguf", hf_home) is None
 
 
-def test_snapshot_exact_no_ref_single_snapshot(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Exact *name* inside the repo snapshot's weight index, or None.
+def test_snapshot_exact_no_ref_single_snapshot(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     hf_home = _hf_tree(tmp_path, ref=None)
     hit = WeightFinder().snapshot_exact("org/repo", "model.gguf", hf_home)
     assert hit is not None and hit.name == "model.gguf"
 
 
-def test_model_resolves_gguf_from_hf_cache(tmp_path):
-    # Validates: SPEC.md, 'Companion (mmproj / MTP) VRAM accounting': Resolve mmproj and MTP companions from final frontmatter. Idempotent.
+def test_model_resolves_gguf_from_hf_cache(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     hf_home = _hf_tree(tmp_path, files=("Qwen-x.Q4_K_M.gguf", "Qwen-x-mmproj-BF16.gguf"))
     md_path = tmp_path / "qwen.md"
     fm = {"name": "qwen", "model": "Qwen-x.Q4_K_M.gguf", "hf_repo": "org/repo"}
@@ -256,8 +239,7 @@ def test_model_resolves_gguf_from_hf_cache(tmp_path):
     assert m.mmproj is not None and m.mmproj.stem == "Qwen-x-mmproj-BF16"
 
 
-def test_model_explicit_model_missing_everywhere_raises(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Resolve the main model file (.gguf or .safetensors): frontmatter.
+def test_model_explicit_model_missing_everywhere_raises(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     import pytest
     hf_home = _hf_tree(tmp_path)
     md_path = tmp_path / "qwen.md"
@@ -266,8 +248,7 @@ def test_model_explicit_model_missing_everywhere_raises(tmp_path):
         Model(md_path, fm, hf_home=hf_home)
 
 
-def test_snapshot_exact_bare_and_glob(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Resolve a sidecar ``model:``/companion ref to a Model. Any file-ref form (see :meth:`WeightFinder.resolve_path`), matched.
+def test_snapshot_exact_bare_and_glob(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     hf_home = _hf_tree(tmp_path, files=("model.gguf", "mmproj-F16.gguf"))
     f = WeightFinder()
     hit = f.snapshot_exact("org/repo", "model.gguf", hf_home)
@@ -278,8 +259,7 @@ def test_snapshot_exact_bare_and_glob(tmp_path):
     assert g.gguf_path.name == "mmproj-F16.gguf"
 
 
-def test_snapshot_glob_ambiguous_is_none(tmp_path, caplog):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Resolve a sidecar ``model:``/companion ref to a Model. Any file-ref form (see :meth:`WeightFinder.resolve_path`), matched.
+def test_snapshot_glob_ambiguous_is_none(tmp_path, caplog):  # §SPEC_SPECIFICATION_SIDECARS
     from llama_packer.utils import hf_snapshot_dir
     hf_home = _hf_tree(tmp_path, files=("mmproj-F16.gguf", "mmproj-BF16.gguf"))
     f = WeightFinder()
@@ -291,9 +271,8 @@ def test_snapshot_glob_ambiguous_is_none(tmp_path, caplog):
     assert snap is not None and snap.is_dir()
 
 
-def test_model_companion_mmproj_from_hub_by_name_and_glob(tmp_path):
+def test_model_companion_mmproj_from_hub_by_name_and_glob(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
     # Sidecar references the snapshot filename (not a local symlink name).
-    # Validates: SPEC.md, 'Companion (mmproj / MTP) VRAM accounting': Resolve mmproj and MTP companions from final frontmatter. Idempotent.
     hf_home = _hf_tree(tmp_path, files=("Dirk-Q4_K_M.gguf", "mmproj-F16.gguf"))
     md_path = tmp_path / "dirk.md"
     fm = {"name": "dirk", "model": "Dirk-Q4_K_M.gguf",
@@ -309,8 +288,7 @@ def test_model_companion_mmproj_from_hub_by_name_and_glob(tmp_path):
     assert m2.mmproj is not None
 
 
-def test_model_companion_fuzzy_from_hub_when_local_absent(tmp_path):
-    # Validates: SPEC.md, 'Companion (mmproj / MTP) VRAM accounting': Resolve mmproj and MTP companions from final frontmatter. Idempotent.
+def test_model_companion_fuzzy_from_hub_when_local_absent(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
     hf_home = _hf_tree(tmp_path, files=("Qwen-x.Q4_K_M.gguf", "Qwen-x-mmproj-BF16.gguf"))
     md_path = tmp_path / "qwen.md"
     fm = {"name": "qwen", "model": "Qwen-x.Q4_K_M.gguf", "hf_repo": "org/repo"}
@@ -319,8 +297,7 @@ def test_model_companion_fuzzy_from_hub_when_local_absent(tmp_path):
     assert m.mmproj is not None and m.mmproj.gguf_path.name == "Qwen-x-mmproj-BF16.gguf"
 
 
-def test_model_companion_cross_repo_hub_ref(tmp_path):
-    # Validates: SPEC.md, 'Companion (mmproj / MTP) VRAM accounting': Resolve mmproj and MTP companions from final frontmatter. Idempotent.
+def test_model_companion_cross_repo_hub_ref(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
     hf_home = _hf_tree(tmp_path, files=("model.gguf",))
     _hf_tree(tmp_path / "x", repo="other/vision-proj", files=("mmproj-F16.gguf",))
     import shutil
@@ -335,8 +312,7 @@ def test_model_companion_cross_repo_hub_ref(tmp_path):
     assert "models--other--vision-proj" in str(m.mmproj.gguf_path)
 
 
-def test_model_speculative_from_hub(tmp_path):
-    # Validates: SPEC.md, 'Companion (mmproj / MTP) VRAM accounting': Resolve mmproj and MTP companions from final frontmatter. Idempotent.
+def test_model_speculative_from_hub(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
     hf_home = _hf_tree(tmp_path,
                        files=("big-Q4_K_M.gguf", "big-mtp.gguf"))
     md_path = tmp_path / "big.md"
@@ -347,8 +323,7 @@ def test_model_speculative_from_hub(tmp_path):
     assert m.mtp is not None
 
 
-def test_modelignore_excludes_files(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Walk *models_dirs* depth-first and return deduplicated Models.
+def test_modelignore_excludes_files(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     from llama_packer.discover import discover
     from llama_packer.utils import load_model_ignore
     root = tmp_path / "models"
@@ -369,10 +344,9 @@ def test_modelignore_excludes_files(tmp_path):
     assert {m.stem for m in models} == {"keep"}
 
 
-def test_diffusion_weights_excluded_from_served_role(tmp_path, caplog):
+def test_diffusion_weights_excluded_from_served_role(tmp_path, caplog):  # §SPEC_SPECIFICATION_BACKEND
     # A GGUF whose header architecture is a diffusion family is excluded from
     # a served chat role with an error log; the run itself continues.
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Discover all models across *models_dirs* (thin delegate). The real work lives in :func:`llama_packer.discover.discover`: the.
     root = tmp_path / "models"
     chat = root / "chat"
     chat.mkdir(parents=True)
@@ -389,9 +363,8 @@ def test_diffusion_weights_excluded_from_served_role(tmp_path, caplog):
                for r in caplog.records)
 
 
-def test_text_gguf_media_like_name_still_served(tmp_path):
+def test_text_gguf_media_like_name_still_served(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     # Header classification only: an LLM whose filename mentions media stays.
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Discover all models across *models_dirs* (thin delegate). The real work lives in :func:`llama_packer.discover.discover`: the.
     root = tmp_path / "models"
     chat = root / "chat"
     chat.mkdir(parents=True)
@@ -401,12 +374,10 @@ def test_text_gguf_media_like_name_still_served(tmp_path):
     assert [m.stem for m in models] == ["minimax-h3"]
 
 
-# ── s2t (whisper) discovery ───────────────────────────────────────────────
 
-def test_s2t_optin_serves_sidecar_bin_models(tmp_path):
+def test_s2t_optin_serves_sidecar_bin_models(tmp_path):  # §WHISPER_SERVER_BACKEND
     # A role owning s2t/ serves whisper .bin models; each needs an authored
     # same-stem sidecar (no stubs are generated for .bin orphans).
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Discover all models across *models_dirs* (thin delegate). The real work lives in :func:`llama_packer.discover.discover`: the.
     root = tmp_path / "models"
     (root / "s2t").mkdir(parents=True)
     (root / "s2t" / "ggml-large-v3.bin").write_bytes(b"x")
@@ -419,8 +390,7 @@ def test_s2t_optin_serves_sidecar_bin_models(tmp_path):
     assert m.gguf_path is not None and m.gguf_path.name == "ggml-large-v3.bin"
 
 
-def test_s2t_orphan_bin_without_sidecar_skipped_no_stub(tmp_path, caplog):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Discover all models across *models_dirs* (thin delegate). The real work lives in :func:`llama_packer.discover.discover`: the.
+def test_s2t_orphan_bin_without_sidecar_skipped_no_stub(tmp_path, caplog):  # §WHISPER_SERVER_BACKEND
     root = tmp_path / "models"
     (root / "s2t").mkdir(parents=True)
     (root / "s2t" / "ggml-base.bin").write_bytes(b"x")
@@ -433,8 +403,7 @@ def test_s2t_orphan_bin_without_sidecar_skipped_no_stub(tmp_path, caplog):
                for r in caplog.records)
 
 
-def test_s2t_is_skipped_when_no_role_owns_it(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': a tree no role
+def test_s2t_is_skipped_when_no_role_owns_it(tmp_path):  # §WHISPER_SERVER_BACKEND
     # owns is not served.
     from llama_packer import roles
     from llama_packer.discover import discover
@@ -451,7 +420,7 @@ def test_s2t_is_skipped_when_no_role_owns_it(tmp_path):
     assert models == []
 
 
-def test_bin_model_is_classified_by_its_task(tmp_path):
+def test_bin_model_is_classified_by_its_task(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     # The tree allocates; the task decides. A .bin under chat/ with an s2t
     # task is an ASR model, not a chat model.
     from llama_packer.endpoints import TRANSCRIPTIONS
@@ -467,16 +436,13 @@ def test_bin_model_is_classified_by_its_task(tmp_path):
     assert models[0].serves_endpoint(TRANSCRIPTIONS)
 
 
-# ── audio (t2s) discovery is exercised by the audio-cpp backend tests ─────
 
 
-# ── snapshot subdirectories ─────────────────────────────────────────────
 # Weight files nested below the snapshot top level resolve via explicit
 # relative paths, unique bare basenames, and single-model auto-detect.
 
 
-def test_snapshot_exact_subdir_and_bare(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Exact *name* inside the repo snapshot's weight index, or None.
+def test_snapshot_exact_subdir_and_bare(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     hf_home = _hf_tree(tmp_path, files=("Sub/model.gguf", "README.md"))
     f = WeightFinder()
     hit = f.snapshot_exact("org/repo", "Sub/model.gguf", hf_home)
@@ -486,8 +452,7 @@ def test_snapshot_exact_subdir_and_bare(tmp_path):
     assert bare is not None and bare == hit
 
 
-def test_snapshot_exact_bare_ambiguous_across_depths_warns(tmp_path, caplog):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Exact *name* inside the repo snapshot's weight index, or None.
+def test_snapshot_exact_bare_ambiguous_across_depths_warns(tmp_path, caplog):  # §SPEC_SPECIFICATION_SIDECARS
     hf_home = _hf_tree(tmp_path, files=("model.gguf", "Sub/model.gguf"))
     f = WeightFinder()
     with caplog.at_level(logging.WARNING):
@@ -498,8 +463,7 @@ def test_snapshot_exact_bare_ambiguous_across_depths_warns(tmp_path, caplog):
     assert hit is not None and hit.parent.name == "Sub"
 
 
-def test_snapshot_nested_glob_via_from_ref(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Resolve a sidecar ``model:``/companion ref to a Model. Any file-ref form (see :meth:`WeightFinder.resolve_path`), matched.
+def test_snapshot_nested_glob_via_from_ref(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     hf_home = _hf_tree(tmp_path, files=("A/x-mmproj-F16.gguf", "B/y.gguf"))
     f = WeightFinder()
     hit = Model.from_ref("*mmproj*.gguf", hf_repo="org/repo",
@@ -512,8 +476,7 @@ def test_snapshot_nested_glob_via_from_ref(tmp_path):
     assert hit.gguf_path.name == "y.gguf"
 
 
-def test_model_resolves_subdir_model_from_hf_cache(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': a model in a snapshot subdirectory resolves from the hub cache.
+def test_model_resolves_subdir_model_from_hf_cache(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     hf_home = _hf_tree(tmp_path, files=("Kokoro-82M-GGUF/kokoro-82m-q8_0.gguf",))
     md_path = tmp_path / "kokoro.md"
     fm = {"name": "kokoro", "model": "Kokoro-82M-GGUF/kokoro-82m-q8_0.gguf",
@@ -523,8 +486,7 @@ def test_model_resolves_subdir_model_from_hf_cache(tmp_path):
     assert m.gguf_path.name == "kokoro-82m-q8_0.gguf"
 
 
-def test_model_resolves_unique_nested_bare_name(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': a unique bare name in the snapshot resolves.
+def test_model_resolves_unique_nested_bare_name(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     hf_home = _hf_tree(tmp_path, files=("Sub/only.gguf",))
     md_path = tmp_path / "only.md"
     m = Model(md_path, {"name": "only", "model": "only.gguf",
@@ -532,8 +494,7 @@ def test_model_resolves_unique_nested_bare_name(tmp_path):
     assert m.gguf_path is not None and m.gguf_path.parent.name == "Sub"
 
 
-def test_model_ambiguous_bare_name_across_depths_raises(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Resolve the main model file (.gguf or .safetensors): frontmatter.
+def test_model_ambiguous_bare_name_across_depths_raises(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     import pytest
     hf_home = _hf_tree(tmp_path, files=("model.safetensors",
                                         "speech_tokenizer/model.safetensors"))
@@ -543,8 +504,7 @@ def test_model_ambiguous_bare_name_across_depths_raises(tmp_path):
                         "hf_repo": "org/repo"}, hf_home=hf_home)
 
 
-def test_snapshot_auto_detect_single_nested_model(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': a snapshot with one model resolves to it without being named.
+def test_snapshot_auto_detect_single_nested_model(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     hf_home = _hf_tree(tmp_path, files=("Sub/only.gguf",))
     md_path = tmp_path / "auto.md"
     m = Model(md_path, {"name": "auto", "hf_repo": "org/repo"},
@@ -552,8 +512,7 @@ def test_snapshot_auto_detect_single_nested_model(tmp_path):
     assert m.gguf_path is not None and m.gguf_path.parent.name == "Sub"
 
 
-def test_snapshot_auto_detect_prefers_top_level(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': a top-level file is preferred over a nested one.
+def test_snapshot_auto_detect_prefers_top_level(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     hf_home = _hf_tree(tmp_path, files=("model.safetensors",
                                         "speech_tokenizer/model.safetensors"))
     md_path = tmp_path / "auto.md"
@@ -562,8 +521,7 @@ def test_snapshot_auto_detect_prefers_top_level(tmp_path):
     assert m.gguf_path is not None and m.gguf_path.parent.name == "abc123"
 
 
-def test_snapshot_auto_detect_several_nested_models_errors(tmp_path):
-    # Validates: SPEC.md, 'Model Discovery and Stub Sidecars': Resolve the main model file (.gguf or .safetensors): frontmatter.
+def test_snapshot_auto_detect_several_nested_models_errors(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     import pytest
     hf_home = _hf_tree(tmp_path, files=("A/a.gguf", "B/b.gguf"))
     md_path = tmp_path / "auto.md"
@@ -572,8 +530,7 @@ def test_snapshot_auto_detect_several_nested_models_errors(tmp_path):
               hf_home=hf_home)
 
 
-def test_task_device_places_the_model_on_the_host(tmp_path):
-    # Validates: SPEC.md, 'Tasks': a task's device: is a placement
+def test_task_device_places_the_model_on_the_host(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     # requirement; s2t declares cpu, so its models run on the host.
     from llama_packer.discover import discover
     from llama_packer.scope import ScopeStack
@@ -592,8 +549,7 @@ def test_task_device_places_the_model_on_the_host(tmp_path):
     assert model.on_cpu
 
 
-def test_tasks_spanning_endpoints_are_an_error(tmp_path):
-    # Validates: SPEC.md, 'Tasks': one serving cannot serve two endpoints.
+def test_tasks_spanning_endpoints_are_an_error(tmp_path):  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS
     import pytest
     from llama_packer.discover import DiscoveryError, discover
     from llama_packer.scope import ScopeStack
@@ -613,8 +569,7 @@ def test_tasks_spanning_endpoints_are_an_error(tmp_path):
         discover(root, stack=stack, generate_stubs=False)
 
 
-def test_task_device_conflict_leaves_placement_alone(tmp_path, caplog):
-    # Validates: SPEC.md, 'Tasks': cpu and gpu requirements cannot both hold.
+def test_task_device_conflict_leaves_placement_alone(tmp_path, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     import logging
     from llama_packer.discover import discover
     from llama_packer.scope import ScopeStack
@@ -637,7 +592,7 @@ def test_task_device_conflict_leaves_placement_alone(tmp_path, caplog):
     assert any("disagree on placement" in r.message for r in caplog.records)
 
 
-def test_discover_without_a_stack_handles_tasks(tmp_path):
+def test_discover_without_a_stack_handles_tasks(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     # Model.from_dir() takes no stack; a sidecar with tasks: must not crash.
     from llama_packer.discover import discover
     root = tmp_path / "models"
@@ -649,8 +604,7 @@ def test_discover_without_a_stack_handles_tasks(tmp_path):
     assert model.stem == "m"
 
 
-def test_sidecar_device_wins_over_a_task(tmp_path, caplog):
-    # Validates: SPEC.md §Device: the sidecar wins and says so.
+def test_sidecar_device_wins_over_a_task(tmp_path, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     import logging
     from llama_packer.discover import discover
     from llama_packer.scope import ScopeStack

@@ -52,7 +52,7 @@ _PROCESS_RE = re.compile(
 _KILL_GRACE_S = 15.0
 
 
-def cache_dir() -> Path:
+def cache_dir() -> Path:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Machine-local home for measurement artifacts (corrections, lock,
     journal).  ``LLAMA_PACKER_CACHE_DIR`` overrides; created on demand."""
     base = os.environ.get("LLAMA_PACKER_CACHE_DIR")
@@ -61,7 +61,7 @@ def cache_dir() -> Path:
     return root
 
 
-def llama_processes(ps_bin: str = "ps") -> list[str]:
+def llama_processes(ps_bin: str = "ps") -> list[str]:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Descriptions of running llama.cpp processes, ``[]`` when clear.
 
     The pre-flight for any measurement that allocates VRAM: a leftover
@@ -93,7 +93,7 @@ def llama_processes(ps_bin: str = "ps") -> list[str]:
     return out_lines
 
 
-def kill_process_group(proc: subprocess.Popen) -> None:
+def kill_process_group(proc: subprocess.Popen) -> None:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Terminate, then hard-kill, the child's whole process group.
 
     The measurement server is our child — its death on every exit path
@@ -160,7 +160,7 @@ def _pid_alive(pid: int) -> bool:
 
 
 @contextlib.contextmanager
-def measurement_lock(name: str = "measure"):
+def measurement_lock(name: str = "measure"):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Single-flight lock for measurement campaigns.
 
     An ``O_EXCL`` lock file in :func:`cache_dir` holding the owner's
@@ -195,7 +195,7 @@ def measurement_lock(name: str = "measure"):
             path.unlink()
 
 
-def journal(entry: dict) -> None:
+def journal(entry: dict) -> None:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Append one JSON line to the measurement journal (best effort).
 
     The forensic record: every measurement's pid, command shape, outcome

@@ -1,4 +1,3 @@
-# llama_packer/discover.py
 """Depth-first model discovery: one walk, deferred orphans, object-owned claims.
 
 Discovery is a preorder DFS over each models dir.  At every level:
@@ -50,11 +49,11 @@ from llama_packer.scope import ScopeStack
 logger = logging.getLogger(__name__)
 
 
-class DiscoveryError(Exception):
+class DiscoveryError(Exception):  # §SPEC_SPECIFICATION_SIDECARS
     """Models that resolve to no role, or to a role no file defines."""
 
 
-def discover(
+def discover(  # §SPEC_SPECIFICATION_SIDECARS
     models_dirs,
     *,
     stack: ScopeStack | None = None,

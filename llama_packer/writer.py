@@ -1,4 +1,3 @@
-# llama_packer/writer.py
 """Generate llama-swap config entries from Model objects.
 
 Responsibilities are split along a plan → emit seam:
@@ -86,7 +85,7 @@ def _fmt_mib(mib: float) -> str:
     return f"{int(round(mib))}MB"
 
 
-def format_mem_tag(
+def format_mem_tag(  # §SPEC_SPECIFICATION_FORMAT_TAGS
     vram_mib: float | None,
     ram_mib: float,
     *,
@@ -299,7 +298,7 @@ def _build_mode_params(model: Model, profiles_group: list[tuple[str, dict]],
     return set_params
 
 
-def resolve_entry_ttl(model: Model, demand: "Task | None",
+def resolve_entry_ttl(model: Model, demand: "Task | None",  # §SPEC_SPECIFICATION_ALLOCATION_TTL
                       task_ttl: int | None = None,
                       role_ttl: int | None = None) -> int | None:
     """The idle-unload lifetime for one entry, in seconds.
@@ -677,7 +676,7 @@ def _build_entry(
 
 
 @dataclass(frozen=True)
-class MatrixKnobs:
+class MatrixKnobs:  # §SPEC_SPECIFICATION_ALLOCATION_KEYS
     """Tunables of the matrix solve, from the ``matrix:`` config section.
 
     ``tools_min_ctx`` is the tools advertisement threshold.
@@ -757,7 +756,7 @@ def _parse_ctx_size(v: object) -> int | None:
     return n if n > 0 else None
 
 
-def shed_levels(sacrifice: tuple[str, ...] | None,
+def shed_levels(sacrifice: tuple[str, ...] | None,  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
                 default_order: tuple[str, ...] = DEFAULT_SACRIFICE_ORDER,
                 required: frozenset[str] = frozenset(),
                 kept: frozenset[str] = frozenset(),
@@ -801,7 +800,7 @@ def shed_levels(sacrifice: tuple[str, ...] | None,
 #: gated by the minimum, and the first qualifying rung wins rather than the
 #: one buying the most context (a category wants context; this wants
 #: capability).
-def fallback_task(model: Model,
+def fallback_task(model: Model,  # §SPEC_SPECIFICATION_TIERS
                   empty_min: int = _MIN_CTX_SIZE) -> Task:
     """The bare ``<stem>`` entry: no endpoint, the cheapest declared task.
 
@@ -822,7 +821,7 @@ def fallback_task(model: Model,
 
 
 @dataclass(frozen=True)
-class Rung:
+class Rung:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """One rung of the capability/context ladder: a set of shed capabilities.
 
     ``shed`` is the set of capabilities deliberately given up at this rung
@@ -879,7 +878,7 @@ def _split_top(expr: str, op: str) -> list[str]:
     return [s for s in (_strip_parens(p) for p in parts) if s]
 
 
-def ctx_label(ctx: int) -> str:
+def ctx_label(ctx: int) -> str:  # §SPEC_SPECIFICATION_FORMAT
     """Compact served-context label, at most 4 characters.
 
     Used in the display name (always) and as the entry-id tail for an
@@ -910,7 +909,7 @@ FLAG_LETTERS: tuple[tuple[str, str], ...] = (
 )
 
 
-def flags_label(capabilities: Iterable[str] | None) -> str:
+def flags_label(capabilities: Iterable[str] | None) -> str:  # §SPEC_SPECIFICATION_FORMAT
     """The id flag segment for a *served* capability set.
 
     Each letter is present iff the serving actually carries it, so a rung
@@ -923,7 +922,7 @@ def flags_label(capabilities: Iterable[str] | None) -> str:
     return "".join(letter for cap, letter in FLAG_LETTERS if cap in caps_l)
 
 
-def served_flags(model: "Model", include_mmproj: bool,
+def served_flags(model: "Model", include_mmproj: bool,  # §SPEC_SPECIFICATION_FORMAT
                  tools_demoted: bool) -> str:
     """The flag segment for *model* as actually served by this variant.
 
@@ -961,7 +960,7 @@ def _parse_bool_knob(key: str, v: object) -> bool:
     return False
 
 
-def parallel_value(ctx: int, floor: int, slots: int, power: float) -> float:
+def parallel_value(ctx: int, floor: int, slots: int, power: float) -> float:  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
     """Rank a (context, slots) candidate: ``(ctx/floor)^0.5 × slots^power``.
 
     Context is the ratio over the model's floor, square-rooted so each
@@ -972,7 +971,7 @@ def parallel_value(ctx: int, floor: int, slots: int, power: float) -> float:
     return (ctx / floor) ** 0.5 * slots ** power
 
 
-def resolve_min_ctx(view, *, pin_ctx: int | None = None,
+def resolve_min_ctx(view, *, pin_ctx: int | None = None,  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
                     tools_min_ctx: int = 131072,
                     fallback_min_ctx: int = _MIN_AGENTIC_CTX,
                     fallback_explicit: bool = False,
@@ -1030,7 +1029,7 @@ def resolve_min_ctx(view, *, pin_ctx: int | None = None,
     return max(int(view.design_context // 2), _MIN_CTX_SIZE)
 
 
-class PoolLedger:
+class PoolLedger:  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
     """One shared VRAM ledger: every pool's declared size and spare.
 
     Single-pool math today (the detected total), keyed by pool id so
@@ -1077,7 +1076,7 @@ class PoolLedger:
 
 
 @dataclass(frozen=True)
-class Variant:
+class Variant:  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     """One planned llama-swap entry: resolved serving params + contexts.
 
     A variant with ``include_mmproj=False`` is the vision-less serving a
@@ -1125,7 +1124,7 @@ class Variant:
     vram_note: str | None = None
 
 
-def resolve_batch_ubatch(
+def resolve_batch_ubatch(  # §LLAMA_SERVER_BACKEND_SHAPE
     profiles: Profiles, model: Model, profile: dict | None = None,
 ) -> tuple[int | None, int | None]:
     """Resolved ``(batch, ubatch)`` for *model* — sidecar keys > profile
@@ -1138,7 +1137,7 @@ def resolve_batch_ubatch(
         profile, profiles.llama_server_cfg if profiles else {})
 
 
-def measurement_args(
+def measurement_args(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     profiles: Profiles, model: Model, global_args: str = "",
     profile: dict | None = None,
 ) -> str:
@@ -1170,7 +1169,7 @@ def _inline_set_refs(raw: dict[str, str]) -> dict[str, str]:
     return {name: resolve(name, (name,)) for name in raw}
 
 
-class Planner:
+class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
     """Turn models + VRAM budget into per-model serving :class:`Variant`s.
 
     Owns every context decision: the mmproj keep/drop pre-pass, the shared
@@ -1317,17 +1316,6 @@ class Planner:
     # ── auto-parallel: value-function (ctx, slots) solve ──
 
     def can_meet(self, model, demand: "Task") -> bool:
-        """Whether *model* has what the category ``require``s.
-
-        ``require`` gates existence, which is a different thing from
-        ``keep``: a model lacking a required capability does not satisfy the
-        category at all, so no entry may be named for it. ``keep`` only
-        forbids shedding.
-
-        This gate used to be in ``met_demands``, which left a text-only
-        model free to claim ``require: [vision]`` -- an id that promised a
-        capability the entry did not advertise.
-        """
         have_vision = (model.mmproj is not None
                        and model.mmproj.gguf_path is not None)
         have_draft = model.mtp is not None or model.mtp_baked_in
@@ -1394,7 +1382,6 @@ class Planner:
                 # rung may still shed down to something that does -- but if
                 # none does, the category emits nothing rather than a config
                 # that cannot load. This is the per-category form of the
-                # fleet-wide over-budget gate, and was lost with it.
                 logger.info("%s: %s (%s)", view.stem,
                             demand.id or "fallback", over)
                 continue
@@ -1434,22 +1421,6 @@ class Planner:
         return max(demand.min_context or 0, floor)
 
     def _serving_pin(self, view) -> int | None:
-        """Explicitly pinned serving ctx, or None.
-
-        Only ``--max-context`` pins. A sidecar ``context_length:`` does
-        *not*: it declares what the model was **designed** for -- the ceiling
-        on what may be served -- while the served size is worked out from the
-        VRAM budget, the usage category and the parallel/context bias.
-
-        Treating it as a pin instead made the two indistinguishable, and the
-        cost was concrete: a 262144 design max became an unreachable floor,
-        so the solve fell back to parallel 1 and a model tagged for two
-        slots could never satisfy its own category. Worse, the only way to
-        fix it was to edit the sidecar -- rewriting a capability claim about
-        the model in order to express an operating decision. `min_context:`
-        is the key that means "serve at least this", and it was already
-        separate.
-        """
         pins = []
         if self.max_context is not None:
             if self.max_context > 0:
@@ -2162,7 +2133,7 @@ def _static_params(model: Model, fit_bin: str, cache_type: str,
     return (fp.model_mib, fp.kv_per_token_mib, fp.slot_mib, fp.compute_mib)
 
 
-def served_ctx(model: Model, tasks: TaskCatalogue | None = None,
+def served_ctx(model: Model, tasks: TaskCatalogue | None = None,  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
                ctx_override: int | None = None) -> int:
     """The context a fixed-overhead serving is served at — the use-case size.
 
@@ -2242,7 +2213,7 @@ def _capacity_fields(model: Model, variant: "Variant", pools: dict[str, int],
     return fields
 
 
-def emit_config(models: list[Model], plan: dict,
+def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
                 profiles: Profiles, template_vars: dict, *,
                 capacity_pools: dict[str, int] | None = None,
                 matrix_sets: dict[str, str] | None = None,
@@ -2250,29 +2221,6 @@ def emit_config(models: list[Model], plan: dict,
                 pp_tps: float = 1000.0,
                 memory_margin: float = _MEMORY_MARGIN,
                 task_ttl: dict[str, int] | None = None) -> EmittedConfig:
-    """Render planned :class:`Variant`s into the llama-swap config dict.
-
-    Pure transformation — no VRAM math, no I/O. Each variant becomes one
-    entry.  Entry ids are **stable across repacks**: they name the task, not
-    the solved context.  Grammar ``<template_id>.<category>.<flags>`` where
-
-    - ``<category>`` is the ``usage:`` category this entry serves; omitted
-      for an untagged model or one that meets no category, which then gets
-      the bare stem;
-    - ``<flags>`` is the served capability segment (:func:`flags_label`),
-      omitted entirely for a plain text-in/text-out serving.
-
-    Capability/value detail lives in the display ``name`` and in
-    ``metadata`` (``ctx_size``, ``usage``), never in the id. The id used to
-    carry the solved context, and opencode/hermes cache it at startup -- so
-    182k -> 180k renamed the model out from under every client that had
-    cached it. The context is not part of a serving's identity.
-
-    Raises ValueError on duplicate entry ids (two models slugging to the same
-    id); callers surface it as a fatal configuration error.  Returns an
-    :class:`EmittedConfig` whose ``entry_ids_by_stem`` maps each model stem to
-    the ids it produced.
-    """
     entries: dict[str, dict] = {}
     owner: dict[str, str] = {}  # entry id → model stem (collision detection)
     ids_by_stem: dict[str, list[str]] = {}
@@ -2283,18 +2231,6 @@ def emit_config(models: list[Model], plan: dict,
     used_tails: dict[str, set[str]] = {}
 
     def unique_tail(stem: str, tail: str, key: str) -> str:
-        """Disambiguate two servings of one stem that share a tail.
-
-        *key* must describe the serving, never the solve. It used to be the
-        context label, which this module's own docstring rules out: a
-        context-derived suffix changes whenever VRAM changes, and
-        opencode/hermes cache entry ids at startup, so a repack silently
-        repoints a cached id at a different physical serving -- and where
-        two entries of a stem can swap emission order between packs, the
-        bare tail changes which serving it names. Cache type and whether the
-        mmproj is attached are operator-declared and do not move with the
-        solve, which is exactly the property an id needs.
-        """
         taken = used_tails.setdefault(stem, set())
         cand = tail
         n = 1
@@ -2387,7 +2323,7 @@ def emit_config(models: list[Model], plan: dict,
     return config
 
 
-class EmittedConfig(dict):
+class EmittedConfig(dict):  # §SPEC_SPECIFICATION_FORMAT
     """Emitted llama-swap config plus the stem → emitted entry-ids mapping.
 
     A plain ``dict`` everywhere YAML/serialization is concerned (convert with
@@ -2480,7 +2416,7 @@ def _verify_no_overallocation(config: EmittedConfig, plan: dict,
         for stem, ids in config.entry_ids_by_stem.items()}
 
 
-def build_config(
+def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
     models: list[Model],
     profiles_cfg: dict | Profiles,
     template_vars: dict,
@@ -2577,13 +2513,13 @@ def _literal_str_representer(dumper, data):
 _LiteralDumper.add_representer(str, _literal_str_representer)
 
 
-def dump_yaml(payload: dict) -> str:
+def dump_yaml(payload: dict) -> str:  # §SPEC_SPECIFICATION_FORMAT
     """Serialize *payload* to a YAML string, preserving embedded newlines."""
     return yaml.dump(payload, default_flow_style=False, sort_keys=False,
                      allow_unicode=True, Dumper=_LiteralDumper)
 
 
-def write_yaml(config: dict, path: Path | str) -> None:
+def write_yaml(config: dict, path: Path | str) -> None:  # §SPEC_SPECIFICATION_FORMAT
     """Write config to YAML file."""
     payload = config.plain() if isinstance(config, EmittedConfig) else config
     with open(path, "w") as f:
