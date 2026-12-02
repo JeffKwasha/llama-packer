@@ -48,9 +48,7 @@ def process_all_the_things(  # §ALLOCATION_ALLOCATION_AUCTION §SPEC_SPECIFICAT
 2. an `Owner` file and section that resolve to a hierarchy node;
 3. no test cites an ID absent from the registry (unknown ID rejected);
 4. no `Validates` remnant; `§ID` read on the test name line;
-5. `docs/requirement-index.md` matches the generated index.
-
-`extras/check_trace.py --write` regenerates `docs/requirement-index.md`
+docs are the one source of truth
 from docs. The gate reports drift; it never edits product code.
 `extras/check_mutation.py` remains the separate mutation gate; it reads
 test `§ID` citations, not a separate registry. `extras/check_no_comments.py`

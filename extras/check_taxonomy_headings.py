@@ -17,8 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+GENERATED = set()
 NONCANONICAL = {"todo.md", "todo", "history", "histories", "log", "status"}
-GENERATED = {"docs/requirement-index.md"}
 
 
 def canonical(f: str) -> bool:

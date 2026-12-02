@@ -50,7 +50,7 @@ are required, not banned. `extras/check_no_comments.py` enforces a ratchet
   the same rule and the named test is not the one holding it.
 - **Each requirement names a test, and each test cites its rule.**
   `extras/check_trace.py` proves both directions against the docs-derived
-  registry and generated `docs/requirement-index.md`;
+  registry;
   `extras/check_mutation.py` proves the anchors. `§ID` goes on the test
   name line. See [docs/taxonomy.md](taxonomy.md) for the ID scheme.
 - **A test that would pass with the implementation deleted is decoration.**

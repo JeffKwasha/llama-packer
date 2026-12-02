@@ -53,7 +53,7 @@ def test_all_is_ordered_longest_first_then_name():
     assert [m.name for m in Macro.all()] == ["big", "mid", "small"]
 
 
-def test_definitions_render_flags_and_preserve_order():
+def test_definitions_render_flags_and_preserve_order():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("X", "s", {"--cache-type-k": "q8_0", "--cache-type-v": "q8_0"})
     Macro("Y", "s", {"--jinja": ""})
     Macro("E", "s", {})
@@ -64,7 +64,7 @@ def test_definitions_render_flags_and_preserve_order():
 
 
 
-def test_apply_replaces_matching_subset_at_first_occurrence():
+def test_apply_replaces_matching_subset_at_first_occurrence():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("CACHE", "s", {"--cache-type-k": "q8_0", "--cache-type-v": "q8_0"})
     out = Macro.apply(
         "llama-server --parallel 4 --cache-type-k q8_0 --cache-type-v q8_0 --seed 1")
@@ -98,7 +98,7 @@ def test_apply_greedy_longest_first_claims_overlapping_flags():
     assert "${SMALL}" not in out
 
 
-def test_apply_multiple_disjoint_macros():
+def test_apply_multiple_disjoint_macros():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("A", "s", {"--a": "1"})
     Macro("B", "s", {"--b": "2"})
     assert Macro.apply("bin --a 1 --b 2") == "bin ${A} ${B}"
@@ -153,7 +153,7 @@ def test_no_builtin_common_gpu():
     assert Macro.get("COMMON_GPU") is None
 
 
-def test_builder_parses_explicit_macro_strings():
+def test_builder_parses_explicit_macro_strings():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macros({"macros": {"FAST": "--flash-attn on -b 512"}})
     assert Macro.get("FAST").flags == {"--flash-attn": "on", "-b": "512"}
 
