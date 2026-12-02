@@ -26,7 +26,7 @@ def _stub_vram(m):
 
 
 @pytest.mark.parametrize("role", ["t2s", "s2t", "image"])
-def test_filter_supported_rejects_audio_image_roles_on_llama_server(
+def test_filter_supported_rejects_audio_image_roles_on_llama_server(  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
         make_model, caplog, role):
     # Non-chat roles are rejected before they can reach llama-server (via the
     # engine's role set).  The audible contract is rejection + an error log.
@@ -37,13 +37,13 @@ def test_filter_supported_rejects_audio_image_roles_on_llama_server(
     assert "needs " in caplog.text
 
 
-def test_filter_supported_allows_role_on_matching_backend(make_model):
+def test_filter_supported_allows_role_on_matching_backend(make_model):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     m = _stub_vram(make_model("m", role="t2s", backend="audio-cpp"))
     assert writer._filter_supported([m], "q8_0") != []
 
 
 
-def test_audio_cpp_invalid_backend_falls_back_to_cpu(make_model, caplog):
+def test_audio_cpp_invalid_backend_falls_back_to_cpu(make_model, caplog):  # §AUDIO_CPP_BACKEND
     m = make_model("a", role="t2s")
     with caplog.at_level("WARNING"):
         cmd, _ = get_backend("audio-cpp").build_cmd(
@@ -53,7 +53,7 @@ def test_audio_cpp_invalid_backend_falls_back_to_cpu(make_model, caplog):
     assert "bogus" in caplog.text
 
 
-def test_audio_cpp_non_mapping_block_is_ignored(make_model, caplog):
+def test_audio_cpp_non_mapping_block_is_ignored(make_model, caplog):  # §AUDIO_CPP_BACKEND
     m = make_model("a", role="t2s", audio_cpp="not-a-mapping")
     with caplog.at_level("WARNING"):
         cmd, _ = get_backend("audio-cpp").build_cmd(
@@ -63,7 +63,7 @@ def test_audio_cpp_non_mapping_block_is_ignored(make_model, caplog):
 
 
 
-def test_vllm_explicit_container_args_replace_default_device_flags(make_model):
+def test_vllm_explicit_container_args_replace_default_device_flags(make_model):  # §VLLM_BACKEND_DOCKER_PODMAN
     m = make_model("v", hf_repo="org/model")
     cmd, _ = get_backend("vllm-docker").build_cmd(
         m, 4096, 1, "q8_0",
@@ -74,7 +74,7 @@ def test_vllm_explicit_container_args_replace_default_device_flags(make_model):
 
 
 
-def test_macros_root_models_yaml_named_after_root(tmp_path):
+def test_macros_root_models_yaml_named_after_root(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro.clear()
     root = tmp_path / "models"
     root.mkdir()
@@ -85,14 +85,14 @@ def test_macros_root_models_yaml_named_after_root(tmp_path):
     Macro.clear()
 
 
-def test_macros_apply_whitespace_only_is_identity():
+def test_macros_apply_whitespace_only_is_identity():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro.clear()
     Macro("A", "s", {"--a": "1"})
     assert Macro.apply("   ") == "   "
     Macro.clear()
 
 
-def test_parse_mem_mb_kilobyte_unit():
+def test_parse_mem_mb_kilobyte_unit():  # §SPEC_SPECIFICATION_MANAGEMENT
     from llama_packer import utils
     assert utils.parse_mem_mb("2048k") == 2
     assert utils.parse_mem_mb("64k") == 1          # floor at 1 MiB
