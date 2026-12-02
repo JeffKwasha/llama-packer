@@ -21,7 +21,7 @@ CITE_RE = re.compile(r"§\s*\b([A-Z][A-Z0-9_]+_[A-Z0-9_]+)\b")
 VALIDATES_RE = re.compile(r"\bValidates\s*:", re.IGNORECASE)
 
 
-def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:
+def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:  # §TAXONOMY_SYNTAX_GATE
     """Defined tests, `§ID`s on each test's name line, `Validates` remnants."""
     defined: set[str] = set()
     cited: dict[str, set[str]] = {}
@@ -36,13 +36,34 @@ def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:
             defined.add(node.name)
             name_line = lines[node.lineno - 1] if node.lineno - 1 < len(lines) else ""
             cited[node.name] = set(CITE_RE.findall(name_line))
+            if not cited[node.name]:
+                problems.append(f"{node.name}: no §ID on the name line")
             source = ast.get_source_segment(text, node) or ""
             if VALIDATES_RE.search(source):
                 problems.append(f"{node.name}: `Validates` removed; use `§ID` on the name line")
     return defined, cited, problems
 
 
-def validate(entries: tuple[Heading, ...],
+def scan_source() -> list[str]:  # §TAXONOMY_SYNTAX_GATE
+    """Public top-level source units without a `§ID` on the name line."""
+    problems: list[str] = []
+    for d in ("llama_packer", "extras"):
+        for path in sorted((ROOT / d).rglob("*.py")):
+            text = path.read_text()
+            lines = text.splitlines()
+            for node in ast.parse(text).body:
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
+                                         ast.ClassDef)):
+                    continue
+                if node.name.startswith("_"):
+                    continue
+                if "§" not in lines[node.lineno - 1]:
+                    rel = path.relative_to(ROOT)
+                    problems.append(f"{rel}:{node.lineno}: {node.name}: no §ID")
+    return problems
+
+
+def validate(entries: tuple[Heading, ...],  # §TAXONOMY_SYNTAX_GATE
              cited: dict[str, set[str]], problems: list[str]) -> list[str]:
     errors: list[str] = list(problems)
     for h in entries:
@@ -61,9 +82,10 @@ def validate(entries: tuple[Heading, ...],
     return errors
 
 
-def main() -> int:
+def main() -> int:  # §TAXONOMY_SYNTAX_GATE
     entries = registry()
     defined, cited, problems = scan_tests()
+    problems += scan_source()
     errors = validate(entries, cited, problems)
     print(f"{len(set(h.id for h in entries))} requirements, "
           f"{len(defined)} tests defined")

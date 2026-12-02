@@ -47,9 +47,10 @@ Two scripts split the checks, and the docs are the one source of truth:
 - `extras/check_taxonomy_headings.py` enforces `Word: original`, one-word
   headings, derives `<DOCNAME>_<HEADING>_<SUBHEADING>...` IDs, and rejects
   repo-wide collisions.
-- `extras/check_trace.py` rejects malformed and duplicate IDs, rejects a test
-  citing an ID absent from the registry, and rejects any `Validates` remnant;
-  `§ID` is read on the test name line.
+- `extras/check_trace.py` rejects malformed and duplicate IDs, rejects any
+  test or public top-level source unit with no `§ID`, rejects a citation
+  absent from the registry, and rejects any `Validates` remnant. `§ID` is
+  read on the name line.
 
 `extras/check_mutation.py` remains the separate mutation gate; it reads test
 `§ID` citations, not a separate registry. `extras/check_no_comments.py` bans

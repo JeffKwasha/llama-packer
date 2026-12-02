@@ -81,7 +81,7 @@ def derive(path: str) -> list[tuple[str, str, int, int, str]]:  # §TAXONOMY_SYN
     return out
 
 
-class Heading(NamedTuple):
+class Heading(NamedTuple):  # §TAXONOMY_SYNTAX_GATE
     id: str
     doc: str
     line: int
