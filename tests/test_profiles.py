@@ -43,7 +43,7 @@ def test_check_profiles_names_every_nested_error():  # §PROFILES_AUTHORING_PROF
     assert "dirs: retired" in text
 
 
-def test_check_profiles_accepts_llama_server_bin():
+def test_check_profiles_accepts_llama_server_bin():  # §LLAMA_SERVER_BACKEND_PROFILES_YAML
     # llama_server.bin is the first tier for the llama.cpp binary.
     problems = check_profiles({
         "profiles": {"default": {}},
@@ -103,7 +103,7 @@ def test_check_mode_exits_before_discovery(tmp_path):  # §PROFILES_AUTHORING_PR
     assert exc.value.code == 1
 
 
-def test_retired_set_placeholders_error():
+def test_retired_set_placeholders_error():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
     # __CHAT_VARS__/__COLOAD_VARS__ placeholders are retired.
     problems = check_profiles({
         "profiles": {"default": {}},
@@ -114,7 +114,7 @@ def test_retired_set_placeholders_error():
     assert text.count("are retired") == 2
 
 
-def test_task_intent_is_accepted():
+def test_task_intent_is_accepted():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     # The parser reads intent; the validator must mirror it.
     problems = check_profiles({
         "profiles": {"default": {}},
@@ -124,7 +124,7 @@ def test_task_intent_is_accepted():
     assert problems == []
 
 
-def test_retired_and_invalid_keys_are_reported_once():
+def test_retired_and_invalid_keys_are_reported_once():  # §PROFILES_AUTHORING_PROFILES_YAML
     problems = check_profiles({
         "profiles": {"default": {}},
         "matrix": {"sets": "not-a-map", "embed_context": 4096},
@@ -138,7 +138,7 @@ def test_retired_and_invalid_keys_are_reported_once():
     assert "routing.use" not in text
 
 
-def test_task_device_is_validated():
+def test_task_device_is_validated():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     problems = check_profiles({
         "profiles": {"default": {}},
         "tasks": {"chat": {"endpoint": "openai.chat.completions",
