@@ -27,7 +27,7 @@ _spec.loader.exec_module(bench)
 
 
 
-def test_history_is_appended_and_read_back(tmp_path):
+def test_history_is_appended_and_read_back(tmp_path):  # §BENCH_TOOL_APPEND_ONLY
     path = tmp_path / "bench.jsonl"
     for i in range(3):
         bench.append_history({"ts": i, "tok_per_s": 10 + i}, path)
@@ -35,7 +35,7 @@ def test_history_is_appended_and_read_back(tmp_path):
     assert [r["tok_per_s"] for r in records] == [10, 11, 12]
 
 
-def test_an_existing_record_is_never_rewritten(tmp_path):
+def test_an_existing_record_is_never_rewritten(tmp_path):  # §BENCH_TOOL_APPEND_ONLY
     """Append-only: a benchmark history is evidence."""
     path = tmp_path / "bench.jsonl"
     bench.append_history({"ts": 1, "tok_per_s": 100}, path)
@@ -45,7 +45,7 @@ def test_an_existing_record_is_never_rewritten(tmp_path):
     assert json.loads(lines[0])["tok_per_s"] == 100
 
 
-def test_a_truncated_last_line_does_not_break_the_history(tmp_path):
+def test_a_truncated_last_line_does_not_break_the_history(tmp_path):  # §BENCH_TOOL_APPEND_ONLY
     """A crash mid-write must cost one record, not the whole file."""
     path = tmp_path / "bench.jsonl"
     bench.append_history({"ts": 1, "tok_per_s": 100}, path)
@@ -56,7 +56,7 @@ def test_a_truncated_last_line_does_not_break_the_history(tmp_path):
     assert records[0]["tok_per_s"] == 100
 
 
-def test_missing_history_reads_as_empty_not_an_error(tmp_path):
+def test_missing_history_reads_as_empty_not_an_error(tmp_path):  # §BENCH_TOOL_APPEND_ONLY
     assert bench.load_history(tmp_path / "nope.jsonl") == []
 
 
@@ -71,7 +71,7 @@ def _rec(**kw):
     return base
 
 
-def test_the_same_configuration_compares():
+def test_the_same_configuration_compares():  # §BENCH_TOOL_MEASUREMENT
     old = _rec()
     assert bench.previous_for(_rec(ts=99, tok_per_s=900), [old]) is old
 
@@ -85,23 +85,23 @@ def test_the_same_configuration_compares():
     ("ubatch", 256),
     ("metric", "gen_tok_s"),    # prompt vs generation are not each other
 ])
-def test_a_changed_configuration_is_never_compared(field, value):
+def test_a_changed_configuration_is_never_compared(field, value):  # §BENCH_TOOL_MEASUREMENT
     assert bench.previous_for(_rec(ts=99, **{field: value}), [_rec()]) is None
 
 
-def test_timestamp_and_repetitions_are_not_part_of_the_identity():
+def test_timestamp_and_repetitions_are_not_part_of_the_identity():  # §BENCH_TOOL_MEASUREMENT
     """Otherwise nothing would ever be comparable to anything."""
     old = _rec(ts=1, samples=3)
     assert bench.previous_for(_rec(ts=9999, samples=10), [old]) is old
 
 
-def test_delta_is_relative_to_the_previous_run():
+def test_delta_is_relative_to_the_previous_run():  # §BENCH_TOOL_MEASUREMENT
     assert round(bench.delta_pct(110, 100), 1) == 10.0
     assert round(bench.delta_pct(90, 100), 1) == -10.0
     assert bench.delta_pct(5, 0) is None      # no false "infinite" regression
 
 
-def test_the_most_recent_previous_run_is_the_one_compared():
+def test_the_most_recent_previous_run_is_the_one_compared():  # §BENCH_TOOL_MEASUREMENT
     first = _rec(ts=1, tok_per_s=1000)
     second = _rec(ts=2, tok_per_s=800)
     third = _rec(ts=3, tok_per_s=700)
@@ -111,7 +111,7 @@ def test_the_most_recent_previous_run_is_the_one_compared():
 
 
 
-def test_device_lines_keep_the_card_name(tmp_path):
+def test_device_lines_keep_the_card_name(tmp_path):  # §BENCH_TOOL_BUILDS
     """Same binary and backend on two cards are two measurements."""
     binary = tmp_path / "srv"
     binary.write_text("#!/bin/sh\ncat <<'EOF'\nAvailable devices:\n"
@@ -125,7 +125,7 @@ def test_device_lines_keep_the_card_name(tmp_path):
     assert bench.backend_of(devices[1]) == "cpu"
 
 
-def test_a_binary_that_cannot_run_still_yields_a_version(tmp_path):
+def test_a_binary_that_cannot_run_still_yields_a_version(tmp_path):  # §BENCH_TOOL_BUILDS
     """An unrunnable engine is exactly when a history entry matters most."""
     broken = tmp_path / "srv"
     broken.write_bytes(b"\x7fELF not really")
@@ -134,7 +134,7 @@ def test_a_binary_that_cannot_run_still_yields_a_version(tmp_path):
     assert "unrunnable" in version or "unknown" in version
 
 
-def test_version_is_read_from_the_build_number(tmp_path):
+def test_version_is_read_from_the_build_number(tmp_path):  # §BENCH_TOOL_BUILDS
     binary = tmp_path / "llama-server"
     binary.write_text('#!/bin/sh\necho "version: 0.7.0-dev (build 11717, '
                       'commit c0fd78626)"\n')
@@ -144,7 +144,7 @@ def test_version_is_read_from_the_build_number(tmp_path):
 
 
 
-def test_a_prompt_row_is_never_reported_as_a_generation_row():
+def test_a_prompt_row_is_never_reported_as_a_generation_row():  # §BENCH_TOOL_ROW
     """Selecting by position rather than by fields is how this goes wrong."""
     rows = [
         {"n_prompt": 512, "n_gen": 0, "avg_ts": 6400.0},
@@ -154,13 +154,13 @@ def test_a_prompt_row_is_never_reported_as_a_generation_row():
     assert bench.pick_row(rows, 0, 64)["avg_ts"] == 117.0
 
 
-def test_a_missing_row_is_an_error_not_a_zero():
+def test_a_missing_row_is_an_error_not_a_zero():  # §BENCH_TOOL_ROW
     rows = [{"n_prompt": 512, "n_gen": 0, "avg_ts": 6400.0}]
     with pytest.raises(bench.BenchError, match="no row"):
         bench.pick_row(rows, 0, 64)
 
 
-def test_stddev_travels_with_the_mean():
+def test_stddev_travels_with_the_mean():  # §BENCH_TOOL_ROW
     """A run whose spread can invert a 5% change has not measured 5%."""
     row = {"avg_ts": 100.0, "stddev": 9.0, "n_samples": 3,
            "model_filename": "a.gguf"}
@@ -170,7 +170,7 @@ def test_stddev_travels_with_the_mean():
     assert got["samples"] == 3
 
 
-def test_empty_bench_output_is_an_error():
+def test_empty_bench_output_is_an_error():  # §BENCH_TOOL_ROW
     with pytest.raises(bench.BenchError, match="no output"):
         bench.llama_bench_rows(Path("/bin/false"), Path("/nonexistent.gguf"),
                                512, 512, 512, 64, 1)
@@ -178,7 +178,7 @@ def test_empty_bench_output_is_an_error():
 
 
 
-def test_old_builds_are_found_so_versions_can_be_compared(tmp_path):
+def test_old_builds_are_found_so_versions_can_be_compared(tmp_path):  # §BENCH_TOOL_BUILDS
     """After an update the previous binary is still on disk — that is the
     only way "was it faster before" is answerable at all."""
     for build in ("llama-b11658", "llama-b11717"):
@@ -189,12 +189,12 @@ def test_old_builds_are_found_so_versions_can_be_compared(tmp_path):
     assert [p.parent.name for p in found] == ["llama-b11717", "llama-b11658"]
 
 
-def test_the_stable_name_is_found_when_there_is_no_build_dir(tmp_path):
+def test_the_stable_name_is_found_when_there_is_no_build_dir(tmp_path):  # §BENCH_TOOL_BUILDS
     (tmp_path / "llama-server").write_bytes(b"bin")
     assert bench.llama_binaries(tmp_path) == [tmp_path / "llama-server"]
 
 
-def test_the_default_is_the_model_the_fleet_actually_runs(tmp_path):
+def test_the_default_is_the_model_the_fleet_actually_runs(tmp_path):  # §BENCH_TOOL_MEASURE
     config = tmp_path / "config.yaml"
     tiny = tmp_path / "tiny.gguf"
     tiny.write_bytes(b"x")
@@ -210,7 +210,7 @@ def test_the_default_is_the_model_the_fleet_actually_runs(tmp_path):
     assert bench.default_models(str(config), "smallest") == [tiny]
 
 
-def test_a_model_over_the_cap_falls_back_to_the_largest_that_fits(tmp_path):
+def test_a_model_over_the_cap_falls_back_to_the_largest_that_fits(tmp_path):  # §BENCH_TOOL_MEASURE
     config = tmp_path / "config.yaml"
     mid = tmp_path / "mid.gguf"
     mid.write_bytes(b"x")
@@ -224,7 +224,7 @@ def test_a_model_over_the_cap_falls_back_to_the_largest_that_fits(tmp_path):
     assert bench.default_models(str(config), cap_gib=24.0) == [mid]
 
 
-def test_indirect_paths_in_the_config_are_expanded(tmp_path, monkeypatch):
+def test_indirect_paths_in_the_config_are_expanded(tmp_path, monkeypatch):  # §BENCH_TOOL_MEASURE
     """The config is the source of truth, indirection and all."""
     model = tmp_path / "m.gguf"
     model.write_bytes(b"x")
@@ -236,7 +236,7 @@ def test_indirect_paths_in_the_config_are_expanded(tmp_path, monkeypatch):
     assert bench.default_models(str(config)) == [model]
 
 
-def test_audio_entries_come_from_the_config_ids(tmp_path):
+def test_audio_entries_come_from_the_config_ids(tmp_path):  # §BENCH_TOOL_MEASURE
     config = tmp_path / "config.yaml"
     config.write_text(
         "models:\n"
@@ -247,7 +247,7 @@ def test_audio_entries_come_from_the_config_ids(tmp_path):
                                                "parakeet-tdt-0.6b-v3.a"]
 
 
-def test_the_audio_backend_is_read_out_of_the_emitted_payload(tmp_path):
+def test_the_audio_backend_is_read_out_of_the_emitted_payload(tmp_path):  # §BENCH_TOOL_MEASURE
     config = tmp_path / "config.yaml"
     config.write_text(
         "models:\n"
@@ -259,13 +259,13 @@ def test_the_audio_backend_is_read_out_of_the_emitted_payload(tmp_path):
 
 
 
-def test_the_report_says_so_when_there_is_no_history(tmp_path, capsys):
+def test_the_report_says_so_when_there_is_no_history(tmp_path, capsys):  # §BENCH_TOOL_REPORT
     bench.print_report([], )
     out = capsys.readouterr().out
     assert "no history yet" in out
 
 
-def test_the_report_lists_records_newest_last(tmp_path, capsys):
+def test_the_report_lists_records_newest_last(tmp_path, capsys):  # §BENCH_TOOL_REPORT
     bench.print_report([
         _rec(ts=0, model="a.gguf", metric="prompt_tok_s", tok_per_s=1000),
         _rec(ts=1, model="b.gguf", metric="gen_tok_s", tok_per_s=50),
@@ -275,7 +275,7 @@ def test_the_report_lists_records_newest_last(tmp_path, capsys):
     assert "prompt_tok_s" in out and "gen_tok_s" in out
 
 
-def test_rtf_records_print_as_rtf_not_as_tok_per_second(tmp_path, capsys):
+def test_rtf_records_print_as_rtf_not_as_tok_per_second(tmp_path, capsys):  # §BENCH_TOOL_REPORT
     bench.print_report([{"ts": 0, "engine": "audiocpp_server",
                          "version": "v0.9.2", "backend": "cpu",
                          "model": "kokoro-82m.s", "metric": "tts_rtf",
@@ -283,12 +283,12 @@ def test_rtf_records_print_as_rtf_not_as_tok_per_second(tmp_path, capsys):
     assert "RTF" in capsys.readouterr().out
 
 
-def test_the_first_run_of_a_configuration_says_so(capsys):
+def test_the_first_run_of_a_configuration_says_so(capsys):  # §BENCH_TOOL_REPORT
     bench.compare_and_print(_rec(ts=1, tok_per_s=1000), [])
     assert "first recorded run" in capsys.readouterr().out
 
 
-def test_the_free_memory_counter_is_not_part_of_a_device_identity():
+def test_the_free_memory_counter_is_not_part_of_a_device_identity():  # §BENCH_TOOL_MEASUREMENT
     """The bug that made every run a first run.
 
     --list-devices ends its line with the card's free memory, which moves
@@ -304,20 +304,20 @@ def test_the_free_memory_counter_is_not_part_of_a_device_identity():
         bench.measurement_key(_rec(device=after))
 
 
-def test_a_different_card_is_still_a_different_measurement():
+def test_a_different_card_is_still_a_different_measurement():  # §BENCH_TOOL_MEASUREMENT
     r9700 = "Vulkan0: AMD Radeon AI Pro R9700 (RADV GFX1201) (32624 MiB, 29951 MiB free)"
     w7900 = "Vulkan0: NVIDIA GeForce RTX 7900 (32624 MiB, 29951 MiB free)"
     assert bench.measurement_key(_rec(device=r9700)) != \
         bench.measurement_key(_rec(device=w7900))
 
 
-def test_a_later_run_prints_the_change(capsys):
+def test_a_later_run_prints_the_change(capsys):  # §BENCH_TOOL_REPORT
     bench.compare_and_print(_rec(ts=2, tok_per_s=900),
                             [_rec(ts=1, tok_per_s=1000)])
     out = capsys.readouterr().out
     assert "-10.0%" in out
 
-def test_the_unit_follows_the_metric_name():
+def test_the_unit_follows_the_metric_name():  # §BENCH_TOOL_REPORT
     """A prompt-throughput record must not print as an RTF."""
     assert bench.metric_unit("prompt_tok_s") == ("tok_per_s", "tok/s")
     assert bench.metric_unit("gen_tok_s") == ("tok_per_s", "tok/s")
@@ -325,7 +325,7 @@ def test_the_unit_follows_the_metric_name():
     assert bench.metric_unit("asr_rtf") == ("rtf", "RTF")
 
 
-def test_a_prompt_throughput_record_prints_its_number(capsys):
+def test_a_prompt_throughput_record_prints_its_number(capsys):  # §BENCH_TOOL_REPORT
     bench.compare_and_print(_rec(ts=2, metric="prompt_tok_s", tok_per_s=6400),
                             [_rec(ts=1, metric="prompt_tok_s",
                                   tok_per_s=6400)])

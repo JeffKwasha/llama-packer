@@ -75,3 +75,8 @@ Tests with unclear/borderline/no appropriate `§ID`. No invented names.
 - tests/test_model_registry.py::from_file/getitem/zero_io -> §ARCHITECTURE_ARCHITECTURE_OWNERSHIP / §SPEC_SPECIFICATION_SIDECARS (identity registry, not explicitly named)
 - tests/test_model_registry.py::measured/stamp/fit_params_round_trip -> §SPEC_SPECIFICATION_PERSISTENCE / §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS (derived block reuse, not explicitly named)
 - tests/test_model_registry.py::consumed keys -> §SPEC_SPECIFICATION_METADATA_THROUGH / §SPEC_SPECIFICATION_METADATA_CHANNEL (pass-through boundary, not explicitly named)
+- tests/test_auto_parallel.py::value/knobs/plan_* -> §SPEC_SPECIFICATION_ALLOCATION_CONTROLS (`### controls` score and knobs; per-case details not named)
+- tests/test_auto_parallel.py::floor_* + category_floor/multi_category/pinned_parallel -> §SPEC_SPECIFICATION_MANAGEMENT_TASKS (design-derived floor cascade `## Tasks`)
+- tests/test_auto_parallel.py::pools_cfg/ledger/pools_spare -> §SPEC_SPECIFICATION_ALLOCATION_POOLS (`### Pools`; CSV/ledger details not named)
+- tests/test_auto_parallel.py::emit_parallel/emit_vllm/agentic_floor -> §SPEC_SPECIFICATION_METADATA_AUTHORED / §VLLM_BACKEND_SHAPE / §SPEC_SPECIFICATION_CONSTANTS (emission details not named)
+- tests/test_bench.py::* -> §BENCH_TOOL_APPEND_ONLY / §BENCH_TOOL_MEASUREMENT / §BENCH_TOOL_ROW / §BENCH_TOOL_REPORT / §BENCH_TOOL_MEASURE / §BENCH_TOOL_BUILDS (docs/bench canonical; per-test specifics not named)
