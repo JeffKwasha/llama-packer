@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TRACE = ROOT / "docs/plans/requirement-trace.md"
 INDEX = ROOT / "docs/requirement-index.md"
-FAMILIES = frozenset({"USER", "ARCH", "FLOW", "DEPLOY"})
+# no hardcoded family list; ID scheme <DOCNAME>_<HEADING>...; unknown IDs rejected
 BANNED = frozenset({"RULE", "REQ", "TEST", "MISC"})
 ID_RE = re.compile(r"^[A-Z]+(?:_[A-Z0-9]+){2,}$")
 ROW_RE = re.compile(
@@ -20,8 +20,7 @@ ROW_RE = re.compile(
 TEST_RE = re.compile(r"`(test_[A-Za-z0-9_]+)`")
 
 
-CITE_RE = re.compile(
-    r"§\s*\b((?:USER|ARCH|FLOW|DEPLOY)_[A-Z0-9_]+)\b")
+CITE_RE = re.compile(r"§\s*\b([A-Z][A-Z0-9_]+_[A-Z0-9_]+)\b")
 VALIDATES_RE = re.compile(r"Validates\s*:", re.IGNORECASE)
 
 
@@ -78,7 +77,7 @@ def validate(rows: list[dict], defined: set[str], cited: dict[str, set[str]],
     for row in rows:
         ident = row["id"]
         family, _, rest = ident.partition("_")
-        if family not in FAMILIES or not ID_RE.match(ident) \
+        if not ID_RE.match(ident) \
                 or set(rest.split("_")) & BANNED:
             errors.append(f"{ident}: malformed taxonomy ID")
         if ident in ids:
@@ -88,7 +87,7 @@ def validate(rows: list[dict], defined: set[str], cited: dict[str, set[str]],
         if not owner_ok(row["owner"]):
             errors.append(f"{ident}: owner does not resolve: {row['owner']}")
         for want_id in re.findall(r"\b[A-Z][A-Z0-9_]{4,}\b", row["satisfies"]):
-            if want_id not in ids and want_id not in FAMILIES:
+            if want_id not in ids:
                 errors.append(f"{ident}: unknown satisfied ID {want_id}")
         if not row["tests"]:
             errors.append(f"{ident}: no test named")

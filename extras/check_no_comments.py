@@ -35,7 +35,7 @@ DIRECTIVE = re.compile(
     r"pyre\b|noqa-file\b|noqa-all\b)",
     re.IGNORECASE,
 )
-TAXID = re.compile(r"\b(?:USER|ARCH|FLOW|DEPLOY)_[A-Z0-9_]+\b")
+TAXID = re.compile(r"\b[A-Z][A-Z0-9_]+_[A-Z0-9_]+\b")
 CITATION = re.compile(
     r"SPEC\s*§|SPEC\.md\s*§|docs/\S*\s*§|SPEC\.md\s*,|"
     r"docs/\S+\s*,|SPEC\s+§|SPEC\.md\b|docs/",
