@@ -52,3 +52,4 @@ Tests with unclear/borderline/no appropriate `§ID`. No invented names.
 - tests/test_persist.py::test_persist_* -> §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS (`derived` persistence canonical `### llama-fit-params`, not explicitly named)
 - tests/test_planner.py::matrix_knobs + matrix_set + capacity_* + vram_note -> §SPEC_SPECIFICATION_ALLOCATION_KEYS / §SPEC_SPECIFICATION_MANAGEMENT_NOTES / §ALLOCATION_ALLOCATION_AUCTION / §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX (not explicitly named)
 - tests/test_transport.py::* -> §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_ARE / §*_TRANSPORT (docs/transports canonical, not explicitly named per test)
+- tests/test_build_engine.py::* -> §BUILD_ENGINE_SOURCE* (docs/build-engine `## source`, not explicitly named per test)

@@ -72,7 +72,7 @@ def stub_download(monkeypatch, files: dict[str, bytes]):
 
 
 
-def test_a_built_engine_is_named_apart_from_a_downloaded_one():
+def test_a_built_engine_is_named_apart_from_a_downloaded_one():  # §BUILD_ENGINE_SOURCE_NAMING
     """Same version, different artifact; conflating them breaks rollback.
 
     ``audiocpp_server-v0.9.2`` is what update.py installs from a release
@@ -86,7 +86,7 @@ def test_a_built_engine_is_named_apart_from_a_downloaded_one():
     assert name != bld.upd.AUDIO_CPP.versioned.format(tag="v0.9.2")
 
 
-def test_the_arch_is_in_the_name_only_when_there_is_one():
+def test_the_arch_is_in_the_name_only_when_there_is_one():  # §BUILD_ENGINE_SOURCE_NAMING
     assert bld.versioned_name(bld.AUDIO, "v0.9.2", "cpu") \
         == "audiocpp_server-src-v0.9.2-cpu"
     assert "gfx1201+gfx1100" in bld.versioned_name(bld.AUDIO, "v0.9.2",
@@ -95,7 +95,7 @@ def test_the_arch_is_in_the_name_only_when_there_is_one():
 
 
 
-def test_the_plan_pins_the_arch_and_asks_for_a_deployment_build(tmp_path):
+def test_the_plan_pins_the_arch_and_asks_for_a_deployment_build(tmp_path):  # §BUILD_ENGINE_SOURCE_PLAN
     argv = bld.build_argv(bld.AUDIO, "hip", "gfx1201", 8,
                           Path("/src"), Path("/src/build"))
     joined = " ".join(argv)
@@ -109,7 +109,7 @@ def test_the_plan_pins_the_arch_and_asks_for_a_deployment_build(tmp_path):
     assert "--jobs 8" in joined
 
 
-def test_the_build_runs_the_upstream_script_not_a_reimplementation(tmp_path):
+def test_the_build_runs_the_upstream_script_not_a_reimplementation(tmp_path):  # §BUILD_ENGINE_SOURCE
     """Delegating keeps upstream's ROCm-clang and sticky-cache handling."""
     argv = bld.build_argv(bld.AUDIO, "vulkan", "", 0, Path("/src"),
                           Path("/src/build"))
@@ -117,7 +117,7 @@ def test_the_build_runs_the_upstream_script_not_a_reimplementation(tmp_path):
     assert "--gpu-targets" not in " ".join(argv)
 
 
-def test_source_url_is_the_codeload_endpoint():
+def test_source_url_is_the_codeload_endpoint():  # §BUILD_ENGINE_SOURCE
     url = bld.source_url(bld.AUDIO, "v0.9.2")
     assert url == ("https://codeload.github.com/0xShug0/audio.cpp/"
                    "tar.gz/refs/tags/v0.9.2")
@@ -128,7 +128,7 @@ def test_source_url_is_the_codeload_endpoint():
 
 
 
-def test_targets_come_from_amdgpu_arch_when_present(tmp_path, monkeypatch):
+def test_targets_come_from_amdgpu_arch_when_present(tmp_path, monkeypatch):  # §BUILD_ENGINE_SOURCE_TARGET
     rocm = tmp_path / "rocm"
     (rocm / "bin").mkdir(parents=True)
     make_binary(rocm / "bin" / "amdgpu-arch", "echo gfx1201")
@@ -136,7 +136,7 @@ def test_targets_come_from_amdgpu_arch_when_present(tmp_path, monkeypatch):
     assert bld.detect_gpu_targets() == "gfx1201"
 
 
-def test_rocminfo_is_the_fallback_and_only_full_lines_count(tmp_path,
+def test_rocminfo_is_the_fallback_and_only_full_lines_count(tmp_path,  # §BUILD_ENGINE_SOURCE_TARGET
                                                              monkeypatch):
     rocm = tmp_path / "rocm"
     (rocm / "bin").mkdir(parents=True)
@@ -151,7 +151,7 @@ def test_rocminfo_is_the_fallback_and_only_full_lines_count(tmp_path,
     assert bld.detect_gpu_targets() == "gfx1201"
 
 
-def test_no_device_means_no_target_rather_than_a_guess(tmp_path, monkeypatch):
+def test_no_device_means_no_target_rather_than_a_guess(tmp_path, monkeypatch):  # §BUILD_ENGINE_SOURCE_TARGET
     rocm = tmp_path / "rocm"
     rocm.mkdir()
     monkeypatch.setenv("ROCM_PATH", str(rocm))
@@ -161,18 +161,18 @@ def test_no_device_means_no_target_rather_than_a_guess(tmp_path, monkeypatch):
 
 
 
-def test_probe_reads_the_backends_a_binary_enumerates(tmp_path):
+def test_probe_reads_the_backends_a_binary_enumerates(tmp_path):  # §BUILD_ENGINE_SOURCE_TARGET
     binary = make_binary(tmp_path / "srv",
                          'echo "Available devices:"; echo "  HIP0: AMD Radeon"')
     assert bld.probe_backends(binary) == {"hip"}
 
 
-def test_probe_sees_nothing_when_the_engine_finds_no_device(tmp_path):
+def test_probe_sees_nothing_when_the_engine_finds_no_device(tmp_path):  # §BUILD_ENGINE_SOURCE_TARGET
     binary = make_binary(tmp_path / "srv", 'echo "Available devices:"')
     assert bld.probe_backends(binary) == set()
 
 
-def test_a_build_for_the_wrong_arch_is_refused(tmp_path):
+def test_a_build_for_the_wrong_arch_is_refused(tmp_path):  # §BUILD_ENGINE_SOURCE_TARGET
     """The gfx1201 failure this script exists for.
 
     A binary compiled without an offload binary for the target arch starts,
@@ -185,13 +185,13 @@ def test_a_build_for_the_wrong_arch_is_refused(tmp_path):
         bld.check_backends(binary, "hip", {"cpu"})
 
 
-def test_a_cpu_build_is_exempt_from_the_device_check(tmp_path):
+def test_a_cpu_build_is_exempt_from_the_device_check(tmp_path):  # §BUILD_ENGINE_SOURCE_TARGET
     """The cpu backend is the portable one, not a mistake."""
     binary = make_binary(tmp_path / "srv", "true")
     bld.check_backends(binary, "cpu", {"cpu"})     # must not raise
 
 
-def test_vulkan_and_hip_are_not_interchangeable(tmp_path):
+def test_vulkan_and_hip_are_not_interchangeable(tmp_path):  # §BUILD_ENGINE_SOURCE_TARGET
     binary = make_binary(tmp_path / "srv", "true")
     with pytest.raises(bld.BuildError, match="no VULKAN device"):
         bld.check_backends(binary, "vulkan", {"hip"})
@@ -200,13 +200,13 @@ def test_vulkan_and_hip_are_not_interchangeable(tmp_path):
 
 
 
-def test_a_build_tree_without_the_binary_is_an_error(tmp_path):
+def test_a_build_tree_without_the_binary_is_an_error(tmp_path):  # §BUILD_ENGINE_SOURCE
     (tmp_path / "build" / "bin").mkdir(parents=True)
     with pytest.raises(bld.BuildError, match="no audiocpp_server"):
         bld.collect_artifact(tmp_path / "build", bld.AUDIO)
 
 
-def test_the_whole_tree_is_collected_because_libs_must_travel(tmp_path):
+def test_the_whole_tree_is_collected_because_libs_must_travel(tmp_path):  # §BUILD_ENGINE_SOURCE_INSTALLING
     tree = fake_build_tree(tmp_path)
     artifact = bld.collect_artifact(tree / "build", bld.AUDIO)
     assert (artifact / "audiocpp_server").is_file()
@@ -227,7 +227,7 @@ def _stub_everything(monkeypatch, tmp_path, *, devices="HIP0: AMD Radeon",
     monkeypatch.setattr(bld, "probe_backends", lambda binary: {"hip"})
 
 
-def test_a_good_build_installs_beside_the_prebuilt_one_and_moves_the_link(
+def test_a_good_build_installs_beside_the_prebuilt_one_and_moves_the_link(  # §BUILD_ENGINE_SOURCE_INSTALLING
         tmp_path, monkeypatch):
     _stub_everything(monkeypatch, tmp_path)
     install = tmp_path / "tools"
@@ -244,7 +244,7 @@ def test_a_good_build_installs_beside_the_prebuilt_one_and_moves_the_link(
     assert (install / f"{final.name}.build.log").is_file()
 
 
-def test_a_failed_build_leaves_the_live_symlink_alone(tmp_path, monkeypatch):
+def test_a_failed_build_leaves_the_live_symlink_alone(tmp_path, monkeypatch):  # §BUILD_ENGINE_SOURCE_INSTALLING
     _stub_everything(monkeypatch, tmp_path, build_rc=1)
     install = tmp_path / "tools"
     install.mkdir()
@@ -260,7 +260,7 @@ def test_a_failed_build_leaves_the_live_symlink_alone(tmp_path, monkeypatch):
     assert (install / "audiocpp_server-src-v0.9.2-hip-gfx1201.build.log").is_file()
 
 
-def test_a_build_that_cannot_see_the_card_is_never_installed(tmp_path,
+def test_a_build_that_cannot_see_the_card_is_never_installed(tmp_path,  # §BUILD_ENGINE_SOURCE_TARGET
                                                             monkeypatch):
     """Same guarantee, at the device level rather than the exit-code level."""
     _stub_everything(monkeypatch, tmp_path, devices="CPU0: CPU")
@@ -277,7 +277,7 @@ def test_a_build_that_cannot_see_the_card_is_never_installed(tmp_path,
     assert not [d for d in install.glob("audiocpp_server-src-*") if d.is_dir()]
 
 
-def test_an_existing_build_is_not_replaced_without_asking(tmp_path,
+def test_an_existing_build_is_not_replaced_without_asking(tmp_path,  # §BUILD_ENGINE_SOURCE_INSTALLING
                                                           monkeypatch):
     _stub_everything(monkeypatch, tmp_path)
     install = tmp_path / "tools"
@@ -293,7 +293,7 @@ def test_an_existing_build_is_not_replaced_without_asking(tmp_path,
     assert "older build" in (install / name / "audiocpp_server").read_text()
 
 
-def test_rebuild_replaces_the_tree(tmp_path, monkeypatch):
+def test_rebuild_replaces_the_tree(tmp_path, monkeypatch):  # §BUILD_ENGINE_SOURCE_INSTALLING
     _stub_everything(monkeypatch, tmp_path)
     install = tmp_path / "tools"
     install.mkdir()
@@ -307,7 +307,7 @@ def test_rebuild_replaces_the_tree(tmp_path, monkeypatch):
     assert "older build" not in (install / name / "audiocpp_server").read_text()
 
 
-def test_a_real_file_where_the_symlink_belongs_is_not_overwritten(tmp_path,
+def test_a_real_file_where_the_symlink_belongs_is_not_overwritten(tmp_path,  # §BUILD_ENGINE_SOURCE_INSTALLING
                                                                   monkeypatch):
     _stub_everything(monkeypatch, tmp_path)
     install = tmp_path / "tools"
@@ -323,7 +323,7 @@ def test_a_real_file_where_the_symlink_belongs_is_not_overwritten(tmp_path,
 
 
 
-def test_the_toolchain_check_accepts_a_rocm_that_keeps_clang_under_llvm(
+def test_the_toolchain_check_accepts_a_rocm_that_keeps_clang_under_llvm(  # §BUILD_ENGINE_SOURCE_TOOLCHAIN
         tmp_path, monkeypatch):
     """This box's layout: no $ROCM_HOME/bin/clang++, clang under llvm/.
 
@@ -337,7 +337,7 @@ def test_the_toolchain_check_accepts_a_rocm_that_keeps_clang_under_llvm(
     assert bld.toolchain_problems(bld.AUDIO, "hip") == []
 
 
-def test_hipconfig_is_consulted_before_giving_up(tmp_path, monkeypatch):
+def test_hipconfig_is_consulted_before_giving_up(tmp_path, monkeypatch):  # §BUILD_ENGINE_SOURCE_TOOLCHAIN
     """Upstream's own resolution order, in the same order."""
     rocm = tmp_path / "rocm"
     libdir = rocm / "lib" / "llvm" / "bin"
@@ -349,14 +349,14 @@ def test_hipconfig_is_consulted_before_giving_up(tmp_path, monkeypatch):
     assert bld.rocm_clangxx() == libdir / "clang++"
 
 
-def test_a_missing_toolchain_is_reported_before_anything_is_fetched(tmp_path,
+def test_a_missing_toolchain_is_reported_before_anything_is_fetched(tmp_path,  # §BUILD_ENGINE_SOURCE_TOOLCHAIN
                                                                      monkeypatch):
     monkeypatch.setenv("ROCM_PATH", str(tmp_path / "nowhere"))
     problems = bld.toolchain_problems(bld.AUDIO, "hip")
     assert any("no ROCm" in p for p in problems)
 
 
-def test_dry_run_prints_the_plan_and_downloads_nothing(tmp_path, monkeypatch,
+def test_dry_run_prints_the_plan_and_downloads_nothing(tmp_path, monkeypatch,  # §BUILD_ENGINE_SOURCE_PLAN
                                                        capsys):
     monkeypatch.chdir(tmp_path)
     # A stub ROCm home — the plan must be a function of the arguments, not of
@@ -381,7 +381,7 @@ def test_dry_run_prints_the_plan_and_downloads_nothing(tmp_path, monkeypatch,
     assert not (tmp_path / "t").exists(), "--dry-run creates no directories"
 
 
-def test_a_build_that_cannot_succeed_does_not_start(tmp_path, monkeypatch):
+def test_a_build_that_cannot_succeed_does_not_start(tmp_path, monkeypatch):  # §BUILD_ENGINE_SOURCE_PLAN
     monkeypatch.setenv("ROCM_PATH", str(tmp_path / "nowhere"))
     monkeypatch.setattr(bld, "install_built",
                         lambda *a, **k: pytest.fail("must not build"))
@@ -395,7 +395,7 @@ def test_a_build_that_cannot_succeed_does_not_start(tmp_path, monkeypatch):
 # installed engine.
 
 
-def test_the_clang_diagnostic_patch_is_needed_and_named(tmp_path):
+def test_the_clang_diagnostic_patch_is_needed_and_named(tmp_path):  # §BUILD_ENGINE_SOURCE_PATCHING
     """The build cannot compile without it, and that is a recorded fact.
 
     Upstream builds app/server/parallel_runtime.cpp as C++17 with
@@ -418,7 +418,7 @@ def test_the_clang_diagnostic_patch_is_needed_and_named(tmp_path):
     assert "u8" in applied[0], "the record must explain why not C++20"
 
 
-def test_a_patch_that_no_longer_matches_is_reported_not_fatal(tmp_path):
+def test_a_patch_that_no_longer_matches_is_reported_not_fatal(tmp_path):  # §BUILD_ENGINE_SOURCE_PATCHING
     """Upstream fixing their own tree should make this a no-op, not a stop."""
     (tmp_path / "CMakeLists.txt").write_text("project(x)\n")
     applied = bld.apply_patches(tmp_path)
@@ -426,12 +426,12 @@ def test_a_patch_that_no_longer_matches_is_reported_not_fatal(tmp_path):
                for line in applied)
 
 
-def test_a_missing_file_is_reported_not_fatal(tmp_path):
+def test_a_missing_file_is_reported_not_fatal(tmp_path):  # §BUILD_ENGINE_SOURCE_PATCHING
     applied = bld.apply_patches(tmp_path)
     assert any("SKIPPED" in line and "is gone" in line for line in applied)
 
 
-def test_the_edits_are_recorded_next_to_the_installed_engine(tmp_path,
+def test_the_edits_are_recorded_next_to_the_installed_engine(tmp_path,  # §BUILD_ENGINE_SOURCE_PATCHING
                                                             monkeypatch, capsys):
     _stub_everything(monkeypatch, tmp_path)
     install = tmp_path / "tools"
@@ -455,7 +455,7 @@ def test_the_edits_are_recorded_next_to_the_installed_engine(tmp_path,
     assert "Source patches applied: 1/1" in capsys.readouterr().out
 
 
-def test_a_built_engine_says_it_was_patched_in_its_name(tmp_path):
+def test_a_built_engine_says_it_was_patched_in_its_name(tmp_path):  # §BUILD_ENGINE_SOURCE_NAMING
     """-src- is the flag; the .patched file is the detail."""
     name = bld.versioned_name(bld.AUDIO, "v0.9.2", "hip", "gfx1201")
     assert name.startswith("audiocpp_server-src-")
@@ -463,7 +463,7 @@ def test_a_built_engine_says_it_was_patched_in_its_name(tmp_path):
 
 
 
-def test_both_device_line_spellings_are_recognised(tmp_path):
+def test_both_device_line_spellings_are_recognised(tmp_path):  # §BUILD_ENGINE_SOURCE_TARGET
     """The check once reported a working HIP build as seeing no device.
 
     audio.cpp names a HIP device ``ROCm:0 "AMD Radeon AI PRO R9700" [GPU]`` —
@@ -484,7 +484,7 @@ def test_both_device_line_spellings_are_recognised(tmp_path):
     bld.check_backends(rocm, "hip", found)
 
 
-def test_the_llama_server_spelling_still_parses(tmp_path):
+def test_the_llama_server_spelling_still_parses(tmp_path):  # §BUILD_ENGINE_SOURCE_TARGET
     vulkan = make_binary(
         tmp_path / "srv",
         'echo "Available devices:"; echo '
@@ -494,7 +494,7 @@ def test_the_llama_server_spelling_still_parses(tmp_path):
     bld.check_backends(vulkan, "vulkan", found)
 
 
-def test_an_unknown_output_format_is_an_error_not_an_empty_result(tmp_path):
+def test_an_unknown_output_format_is_an_error_not_an_empty_result(tmp_path):  # §BUILD_ENGINE_SOURCE
     """A count with no parseable line means the format moved; say so."""
     binary = make_binary(tmp_path / "srv", 'echo "available_devices=2"; '
                                             'echo "device[0] yes"')
@@ -502,7 +502,7 @@ def test_an_unknown_output_format_is_an_error_not_an_empty_result(tmp_path):
         bld.probe_backends(binary)
 
 
-def test_installing_an_existing_build_tree_does_not_recompile(tmp_path,
+def test_installing_an_existing_build_tree_does_not_recompile(tmp_path,  # §BUILD_ENGINE_SOURCE_INSTALLING
                                                               monkeypatch):
     """The compile is twenty minutes; re-checking it should not cost that."""
     _stub_everything(monkeypatch, tmp_path)
@@ -523,7 +523,7 @@ def test_installing_an_existing_build_tree_does_not_recompile(tmp_path,
     assert "prebuilt tree" in (install / f"{final.name}.patched").read_text()
 
 
-def test_from_build_still_refuses_a_cardless_binary(tmp_path, monkeypatch):
+def test_from_build_still_refuses_a_cardless_binary(tmp_path, monkeypatch):  # §BUILD_ENGINE_SOURCE_TARGET
     _stub_everything(monkeypatch, tmp_path, devices="CPU0: CPU")
     monkeypatch.setattr(bld, "probe_backends", lambda binary: {"cpu"})
     install = tmp_path / "tools"
