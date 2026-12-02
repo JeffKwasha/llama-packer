@@ -29,14 +29,14 @@ def _profiles(defaults=None, profiles=None) -> Profiles:
 
 
 
-def test_lookup_by_name_and_missing_returns_none():
+def test_lookup_by_name_and_missing_returns_none():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     m = Macro("X", "src", {"--a": "1"})
     assert Macro["X"] is m
     assert Macro.get("X") is m
     assert Macro.get("missing") is None
 
 
-def test_duplicate_name_replaces_previous(caplog):
+def test_duplicate_name_replaces_previous(caplog):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("X", "first", {"--a": "1"})
     with caplog.at_level(logging.WARNING):
         Macro("X", "second", {"--b": "2"})
@@ -46,7 +46,7 @@ def test_duplicate_name_replaces_previous(caplog):
     assert any(r.levelno >= logging.WARNING for r in caplog.records)
 
 
-def test_all_is_ordered_longest_first_then_name():
+def test_all_is_ordered_longest_first_then_name():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("small", "s", {"--a": "1"})
     Macro("mid", "s", {"--a": "1", "--b": "2"})
     Macro("big", "s", {"--a": "1", "--b": "2", "--c": "3"})
@@ -71,18 +71,18 @@ def test_apply_replaces_matching_subset_at_first_occurrence():  # §PROFILES_AUT
     assert out == "llama-server --parallel 4 ${CACHE} --seed 1"
 
 
-def test_apply_requires_exact_value_match():
+def test_apply_requires_exact_value_match():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("CACHE", "s", {"--cache-type-k": "q8_0"})
     cmd = "llama-server --cache-type-k f16"
     assert Macro.apply(cmd) == cmd
 
 
-def test_apply_leaves_unmatched_flags_and_head_untouched():
+def test_apply_leaves_unmatched_flags_and_head_untouched():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("A", "s", {"--a": "1"})
     assert Macro.apply("bin --a 1 --flag val --bool") == "bin ${A} --flag val --bool"
 
 
-def test_apply_emits_each_macro_once():
+def test_apply_emits_each_macro_once():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("A", "s", {"--a": "1"})
     out = Macro.apply("bin --a 1 --b 2 --a 1")
     # Duplicate flags collapse in the flag map; the macro ref is emitted once.
@@ -90,7 +90,7 @@ def test_apply_emits_each_macro_once():
     assert "--a" not in out
 
 
-def test_apply_greedy_longest_first_claims_overlapping_flags():
+def test_apply_greedy_longest_first_claims_overlapping_flags():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("BIG", "s", {"--a": "1", "--b": "2"})
     Macro("SMALL", "s", {"--b": "2"})
     out = Macro.apply("bin --a 1 --b 2 --c 3")
@@ -104,13 +104,13 @@ def test_apply_multiple_disjoint_macros():  # §PROFILES_AUTHORING_PROFILES_YAML
     assert Macro.apply("bin --a 1 --b 2") == "bin ${A} ${B}"
 
 
-def test_apply_is_idempotent():
+def test_apply_is_idempotent():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("A", "s", {"--a": "1"})
     once = Macro.apply("bin --a 1 --b 2")
     assert Macro.apply(once) == once
 
 
-def test_apply_no_match_empty_and_no_registry_are_identity():
+def test_apply_no_match_empty_and_no_registry_are_identity():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("A", "s", {"--a": "1"})
     assert Macro.apply("bin --b 2") == "bin --b 2"
     assert Macro.apply("") == ""
@@ -118,27 +118,27 @@ def test_apply_no_match_empty_and_no_registry_are_identity():
     assert Macro.apply("bin --a 1") == "bin --a 1"
 
 
-def test_apply_unparsable_command_is_unchanged(caplog):
+def test_apply_unparsable_command_is_unchanged(caplog):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("A", "s", {"--a": "1"})
     bad = "bin --x 'unterminated"
     with caplog.at_level(logging.WARNING):
         assert Macro.apply(bad) == bad
 
 
-def test_apply_empty_flag_macro_never_matches():
+def test_apply_empty_flag_macro_never_matches():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("EMPTY", "s", {})
     assert Macro.apply("bin --a 1") == "bin --a 1"
 
 
 
-def test_apply_to_dict_reports_remaining_and_matched():
+def test_apply_to_dict_reports_remaining_and_matched():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("A", "s", {"--a": "1"})
     remaining, matched = Macro.apply_to_dict({"--a": "1", "--b": "2"})
     assert remaining == {"--b": "2"}
     assert matched == ["A"]
 
 
-def test_apply_to_dict_requires_exact_value():
+def test_apply_to_dict_requires_exact_value():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("A", "s", {"--a": "1"})
     remaining, matched = Macro.apply_to_dict({"--a": "2"})
     assert remaining == {"--a": "2"}
@@ -146,7 +146,7 @@ def test_apply_to_dict_requires_exact_value():
 
 
 
-def test_no_builtin_common_gpu():
+def test_no_builtin_common_gpu():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     # llama-server defaults --n-gpu-layers to "auto" (offload all); there
     # is nothing for a builtin to pin.
     Macros({})
@@ -158,7 +158,7 @@ def test_builder_parses_explicit_macro_strings():  # §PROFILES_AUTHORING_PROFIL
     assert Macro.get("FAST").flags == {"--flash-attn": "on", "-b": "512"}
 
 
-def test_builder_ignores_non_string_and_unparsable_macros(caplog):
+def test_builder_ignores_non_string_and_unparsable_macros(caplog):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     with caplog.at_level(logging.WARNING):
         Macros({"macros": {"BADNUM": 123, "BADSH": "--a 'oops",
                            "GOOD": "--x 1"}})
@@ -168,13 +168,13 @@ def test_builder_ignores_non_string_and_unparsable_macros(caplog):
     assert any(r.levelno >= logging.WARNING for r in caplog.records)
 
 
-def test_builder_profile_defaults_macro():
+def test_builder_profile_defaults_macro():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macros({}, _profiles(defaults={"cache_type": "q8_0", "parallel": 4}))
     assert Macro.get("PROFILE_DEFAULTS").flags == {
         "--cache-type-k": "q8_0", "--cache-type-v": "q8_0", "--parallel": "4"}
 
 
-def test_builder_per_profile_names_are_normalised():
+def test_builder_per_profile_names_are_normalised():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macros({}, _profiles(profiles={
         "fast-tools": {"parallel": 8},
         "plain": {"cache_type": "f16"},
@@ -186,13 +186,13 @@ def test_builder_per_profile_names_are_normalised():
     assert Macro.get("PROFILE_NOOP") is None
 
 
-def test_builder_last_registration_wins_across_builds():
+def test_builder_last_registration_wins_across_builds():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macros({"macros": {"X": "--a 1"}})
     Macros({"macros": {"X": "--b 2"}})
     assert Macro.get("X").flags == {"--b": "2"}
 
 
-def test_builder_models_yaml_macro_named_from_directory(tmp_path):
+def test_builder_models_yaml_macro_named_from_directory(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     d = tmp_path / "models" / "chat"
     d.mkdir(parents=True)
     (d / "models.yaml").write_text("defaults:\n  cache_type: f16\n")
@@ -202,7 +202,7 @@ def test_builder_models_yaml_macro_named_from_directory(tmp_path):
     assert m.flags["--cache-type-k"] == "f16"
 
 
-def test_builder_chat_template_implies_jinja_and_resolves_relative(tmp_path):
+def test_builder_chat_template_implies_jinja_and_resolves_relative(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     d = tmp_path / "models" / "chat"
     d.mkdir(parents=True)
     (d / "tpl.jinja").write_text("{{ x }}")
@@ -213,7 +213,7 @@ def test_builder_chat_template_implies_jinja_and_resolves_relative(tmp_path):
     assert flags["--chat-template-file"] == str(d / "tpl.jinja")
 
 
-def test_builder_chat_template_paths_pass_through_sub(tmp_path):
+def test_builder_chat_template_paths_pass_through_sub(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     d = tmp_path / "models" / "chat"
     d.mkdir(parents=True)
     (d / "tpl.jinja").write_text("{{ x }}")
@@ -224,7 +224,7 @@ def test_builder_chat_template_paths_pass_through_sub(tmp_path):
         "${MODELS_DIR}/tpl.jinja"
 
 
-def test_builder_loras_accepts_string_and_list(tmp_path):
+def test_builder_loras_accepts_string_and_list(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     d = tmp_path / "models" / "chat"
     d.mkdir(parents=True)
     (d / "a.lora").write_text("a")
@@ -242,7 +242,7 @@ def test_builder_loras_accepts_string_and_list(tmp_path):
         f"{d / 'a.lora'},{d / 'b.lora'}"
 
 
-def test_builder_reasoning_flags(tmp_path):
+def test_builder_reasoning_flags(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     d = tmp_path / "models" / "chat"
     d.mkdir(parents=True)
     (d / "models.yaml").write_text(
@@ -253,7 +253,7 @@ def test_builder_reasoning_flags(tmp_path):
     assert flags["--reasoning-preserve"] == ""
 
 
-def test_builder_cli_args_win_over_other_settings(tmp_path):
+def test_builder_cli_args_win_over_other_settings(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     d = tmp_path / "models" / "chat"
     d.mkdir(parents=True)
     (d / "models.yaml").write_text(
@@ -264,7 +264,7 @@ def test_builder_cli_args_win_over_other_settings(tmp_path):
     assert flags["--cache-type-v"] == "q8_0"
 
 
-def test_flags_from_cache_parallel_ignores_non_mappings():
+def test_flags_from_cache_parallel_ignores_non_mappings():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     assert _flags_from_cache_parallel(None) == {}
     assert _flags_from_cache_parallel("not-a-dict") == {}
     assert _flags_from_cache_parallel({"cache_type": None, "parallel": None}) == {}
