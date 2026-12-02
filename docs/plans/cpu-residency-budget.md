@@ -205,8 +205,8 @@ residents, and the GPU side is free either way.
 
 Portions 1–2 shipped: recursive set pricing and the canonical CPU
 pin, then composition validation, per-category `ctx:` and host-ledger unit
-judgement. Their requirements are citable in
-[`requirement-trace.md`](requirement-trace.md); the rules they produced are
+judgement. Their requirements are citable in the generated
+[`docs/requirement-index.md`](../requirement-index.md); the rules they produced are
 in `SPEC.md` §VRAM Allocation. Portion 3 (solver generalisation) is superseded by the capacity router;
 the solver consumes the current vocabulary (SPEC.md §Capacity routing).
 

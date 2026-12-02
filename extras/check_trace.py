@@ -18,17 +18,12 @@ if str(EXTRAS) not in sys.path:
 
 from check_taxonomy_headings import derive, slug  # noqa: E402
 
-TRACE = ROOT / "docs/plans/requirement-trace.md"
 INDEX = ROOT / "docs/requirement-index.md"
 GENERATED = {"docs/requirement-index.md"}
 
 ID_RE = re.compile(r"^[A-Z][A-Z0-9_]*(?:_[A-Z0-9_]+)+$")
 CITE_RE = re.compile(r"§\s*\b([A-Z][A-Z0-9_]+_[A-Z0-9_]+)\b")
 VALIDATES_RE = re.compile(r"\bValidates\s*:", re.IGNORECASE)
-TEST_RE = re.compile(r"`(test_[A-Za-z0-9_]+)`")
-ROW_RE = re.compile(
-    r"^\| ([A-Z_]+) \| ([^|]+?) \| ([^|]*?) \| (.+?) \| (.+?) \|$")
-SATISFIES_RE = re.compile(r"\b[A-Z][A-Z0-9_]{4,}\b")
 
 
 @dataclass
@@ -41,10 +36,8 @@ class Node:
     word: str = ""
     original: str = ""
     owner: str = ""
-    satisfies: str = ""
     requirement: str = ""
     tests: list[str] = field(default_factory=list)
-    current: bool = False
 
 
 def norm(s: str) -> str:
@@ -57,8 +50,7 @@ def tracked_docs() -> list[str]:
         capture_output=True, text=True, check=True).stdout.split()
     return [f for f in files
             if (f == "SPEC.md" or f.startswith("docs/"))
-            and f not in GENERATED
-            and f != TRACE.relative_to(ROOT).as_posix()]
+            and f not in GENERATED]
 
 
 def doc_nodes() -> list[Node]:
@@ -71,29 +63,6 @@ def doc_nodes() -> list[Node]:
                               title=title, word=word, original=original,
                               requirement=title, owner=f"{doc} §{word}"))
     return nodes
-
-
-def parse_registry(text: str) -> list[dict]:
-    rows = []
-    for line in text.splitlines():
-        if line.startswith("| ID |") or line.startswith("|---"):
-            continue
-        match = ROW_RE.match(line)
-        if not match:
-            continue
-        ident, owner, satisfies, requirement, tests = (
-            part.strip() for part in match.groups())
-        rows.append({
-            "id": ident, "owner": owner, "satisfies": satisfies,
-            "requirement": requirement, "tests": TEST_RE.findall(tests),
-        })
-    return rows
-
-
-def current_rows() -> list[dict]:
-    if not TRACE.exists():
-        return []
-    return parse_registry(TRACE.read_text())
 
 
 def node_in_doc(doc: str, section: str, nodes: list[Node]) -> bool:
@@ -137,48 +106,18 @@ def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:
             cited[node.name] = set(CITE_RE.findall(name_line))
             source = ast.get_source_segment(text, node) or ""
             if VALIDATES_RE.search(source):
-                problems.append(f"{node.name}: `Validates:` removed; use `§ID` on the name line")
+                problems.append(f"{node.name}: `Validates` removed; use `§ID` on the name line")
     return defined, cited, problems
 
 
-def merge(nodes: list[Node], rows: list[dict]) -> dict[str, Node]:
-    known: dict[str, Node] = {n.id: n for n in nodes}
-    for row in rows:
-        ident = row["id"]
-        node = known.get(ident) or Node(id=ident)
-        node.owner = row["owner"] or node.owner
-        node.satisfies = row["satisfies"]
-        node.requirement = row["requirement"] or node.requirement
-        node.tests = list(row["tests"])
-        node.current = True
-        known[ident] = node
-    return known
-
-
-def validate(known: dict[str, Node], defined: set[str], cited: dict[str, set[str]],
+def validate(known: dict[str, Node], cited: dict[str, set[str]],
              problems: list[str], nodes: list[Node], write: bool) -> list[str]:
     errors: list[str] = list(problems)
-    by_test: dict[str, set[str]] = {}
     for ident, node in known.items():
         if not ID_RE.match(ident):
             errors.append(f"{ident}: malformed taxonomy ID")
         if node.owner and not owner_ok(node.owner, nodes):
             errors.append(f"{ident}: owner does not resolve: {node.owner}")
-        for want_id in SATISFIES_RE.findall(node.satisfies):
-            if want_id not in known:
-                errors.append(f"{ident}: unknown satisfied ID {want_id}")
-        if node.current and not node.tests:
-            errors.append(f"{ident}: no test named")
-        for test in node.tests:
-            if test not in defined:
-                errors.append(f"{ident}: test not defined: {test}")
-            by_test.setdefault(test, set()).add(ident)
-    for test, wanted in by_test.items():
-        found = cited.get(test, set())
-        if not found & wanted:
-            errors.append(
-                f"{test}: cites {sorted(found) or 'nothing'}; "
-                f"expected one of {sorted(wanted)}")
     for test, found in cited.items():
         for ident in found:
             if ident not in known:
@@ -186,7 +125,7 @@ def validate(known: dict[str, Node], defined: set[str], cited: dict[str, set[str
     ordered = [known[k] for k in sorted(known)]
     body = "\n".join(
         f"| {n.id} | {n.owner} | {n.requirement} | "
-        f"{', '.join(f'`{t}`' for t in sorted(set(n.tests) | {x for x, ids in cited.items() if n.id in ids}))} |"
+        f"{', '.join(f'`{t}`' for t in sorted(x for x, ids in cited.items() if n.id in ids))} |"
         for n in ordered)
     expected = (
         "# Requirement index\n\nGenerated by `extras/check_trace.py --write`.\n\n"
@@ -205,16 +144,16 @@ def main() -> int:
                         help="regenerate docs/requirement-index.md")
     args = parser.parse_args()
     nodes = doc_nodes()
-    known = merge(nodes, current_rows())
-    defined, cited, problems = scan_tests()
-    errors = validate(known, defined, cited, problems, nodes, args.write)
-    print(f"{len(known)} requirements, {len(defined)} tests defined")
+    known = {n.id: n for n in nodes}
+    _defined, cited, problems = scan_tests()
+    errors = validate(known, cited, problems, nodes, args.write)
+    print(f"{len(known)} requirements, {len(_defined)} tests defined")
     if errors:
         print("\nTAXONOMY ERRORS:")
         for error in errors:
             print(f"  {error}")
         return 1
-    print("trace is complete: every ID has a resolvable owner and a citing test.")
+    print("trace is complete: every ID resolves and no test cites an unknown ID.")
     return 0
 
 

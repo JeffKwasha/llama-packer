@@ -5,8 +5,9 @@ Comments are banned except a small allowlist: shebangs, tool-parsable
 directives (`# noqa`, `# type:`, `# pragma`, `# nosec`, `# fmt`, `# pylint`,
 `# mypy`, `# ruff`, `# flake8`, `# coding`, `# isort`, `# nocover`,
 `# pyright`, `# fmt:`, `# noqa:`), taxonomy citations
-(`# Validates: ID`, `(USER|ARCH|FLOW|DEPLOY)_...`, `SPEC §...`, `SPEC.md`,
-`docs/...`, `SPEC.md, 'Section'`, `docs/..., 'Section'`). Repo policy:
+(`§ID`, `SPEC §...`, `SPEC.md`,
+`docs/...`, `SPEC.md, 'Section'`, `docs/..., 'Section'`). `Validates`
+is rejected. Repo policy:
 comments for unexpected constraints/external quirks/invariants belong in an
 ADR (docs/adr/) or a taxonomy-cited docstring, not inline.
 
@@ -46,7 +47,7 @@ CITATION = re.compile(
 def allowed(text: str) -> bool:
     """Tool directive, taxonomy citation, or `comment-lint: allow`."""
     if re.search(r"\bValidates\s*:", text, re.IGNORECASE):
-        return False  # `Validates:` removed; use `§ID`.
+        return False
     return bool(
         SHEBANG.match(text)
         or DIRECTIVE.match(text)

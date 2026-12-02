@@ -20,7 +20,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TRACE = ROOT / "docs/plans/requirement-trace.md"
 MUTATIONS = {
     "test_every_category_gets_an_entry": ("llama_packer/writer.py", "for demand in (*self.demands_for(model), fallback):"),
     "test_untagged_gets_a_bare_id": (
@@ -197,11 +196,6 @@ MUTATIONS = {
 }
 
 
-def tests_for(req: str, trace: str) -> list[str]:
-    row = re.search(rf"^\| {re.escape(req)} \|(.+)$", trace, re.MULTILINE)
-    return re.findall(r"`(test_[A-Za-z0-9_]+)`", row.group(1)) if row else []
-
-
 #: Entries a test run never reads: VCS metadata, caches, and the dev engine
 #: artifacts in a checkout that doubles as a deployment.
 SKIP_NAMES = {".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache",
@@ -260,23 +254,40 @@ def outcomes(output: str) -> dict[str, set[str]]:
 WORK = ROOT.parent / ".mutation-check.tmp"
 
 
+def sibling_tests(root: Path) -> dict[str, set[str]]:
+    """test name -> other tests citing a shared taxonomy id."""
+    from check_trace import scan_tests
+    _, cited, _ = scan_tests()
+    inverse: dict[str, set[str]] = {}
+    for name, ids in cited.items():
+        for ident in ids:
+            inverse.setdefault(ident, set()).add(name)
+    sibling: dict[str, set[str]] = {}
+    for name, ids in cited.items():
+        peers: set[str] = set()
+        for ident in ids:
+            peers |= inverse.get(ident, set())
+        peers.discard(name)
+        sibling[name] = peers
+    return sibling
+
+
 def main() -> int:
-    trace = TRACE.read_text()
     index = test_index(ROOT)
+    sibling = sibling_tests(ROOT)
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir()
     try:
         scratch_copy(WORK)
-        return _run(trace, index, WORK)
+        return _run(sibling, index, WORK)
     finally:
         shutil.rmtree(WORK, ignore_errors=True)
 
 
-def _run(trace: str, index: dict[str, list[str]], work: Path) -> int:
+def _run(sibling: dict[str, set[str]], index: dict[str, list[str]], work: Path) -> int:
     bad = 0
     for test_name, (rel, needle, *replacement) in sorted(MUTATIONS.items()):
-        row = next((ln for ln in trace.splitlines() if f"`{test_name}`" in ln), "")
-        names = [test_name] + [n for n in re.findall(r"`(test_[A-Za-z0-9_]+)`", row) if n != test_name]
+        names = [test_name] + sorted(sibling.get(test_name, set()))
         missing = [n for n in names if n not in index]
         if missing:
             print(f"  {test_name} no tests named: {', '.join(missing)}")

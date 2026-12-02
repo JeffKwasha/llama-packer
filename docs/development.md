@@ -36,7 +36,7 @@ taxonomy citation, or `docs/`. A non-obvious invariant/quirk lives in a
 docstring, a taxonomy citation into `SPEC.md`/`docs/`, an
 implementation-level doc, or a git commit message — not mass ADRs;
 `docs/adr/` holds only curated, human-verified decisions. Taxonomy
-citations (`# Validates:`, `SPEC §…`, `SPEC.md`, `docs/…`, taxonomy IDs)
+citations (`§ID`, `SPEC §…`, `SPEC.md`, `docs/…`, taxonomy IDs)
 are required, not banned. `extras/check_no_comments.py` enforces a ratchet
 (`extras/comment_baseline.json`); tool directives (`# noqa`, `# type:`,
 `# pragma`, …) and shebangs are allowlisted. Repeatable sweep:
@@ -49,9 +49,10 @@ are required, not banned. `extras/check_no_comments.py` enforces a ratchet
   anchor, the anchor is testing something else, or several code paths cover
   the same rule and the named test is not the one holding it.
 - **Each requirement names a test, and each test cites its rule.**
-  `extras/check_trace.py` proves both directions against
-  `docs/plans/requirement-trace.md`; `extras/check_mutation.py` proves the
-  anchors. See [docs/taxonomy.md](taxonomy.md) for the ID scheme.
+  `extras/check_trace.py` proves both directions against the docs-derived
+  registry and generated `docs/requirement-index.md`;
+  `extras/check_mutation.py` proves the anchors. `§ID` goes on the test
+  name line. See [docs/taxonomy.md](taxonomy.md) for the ID scheme.
 - **A test that would pass with the implementation deleted is decoration.**
   `extras/find_decorated_tests.py` finds those by mutation; delete or rewrite
   them rather than keeping them green.

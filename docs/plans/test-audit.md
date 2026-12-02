@@ -148,12 +148,11 @@ rule, which is the same defect wearing a different hat.
 ## changed: What changed
 
 - **Every test names its rule, and names it as a requirement in a design
-  doc.** Each test carries a `Validates:` line of the form
-  `Validates: <doc>, '<section>': <the rule>` — `SPEC.md, 'Context Tiers'`,
-  `docs/plans/requirement-trace.md #21`, `docs/backends/llama-server.md,
-  'Command shape'`. No citation points at a function: a function is where a
-  rule is implemented, not where it is stated, and a citation that names the
-  code cannot be checked against the design.
+  doc.** Each test carries a `§ID` taxonomy citation on its name line
+  naming a real docs-derived hierarchy node — `SPEC.md` + `docs/**`
+  heading. No citation points at a function: a function is where a rule is
+  implemented, not where it is stated, and a citation that names the code
+  cannot be checked against the design.
 - **Each test file says in its docstring which part of the design it
   covers**, again by document and section.
 - **Three tests were made to hold the rule they name** (above), each with the

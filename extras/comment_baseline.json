@@ -3,7 +3,6 @@
  "extras/bench.py": 9,
  "extras/build_engine.py": 45,
  "extras/check_mutation.py": 15,
- "extras/check_trace.py": 1,
  "extras/find_decorated_tests.py": 11,
  "extras/gpu_vram_monitor.py": 3,
  "extras/hardlink-audio.py": 5,

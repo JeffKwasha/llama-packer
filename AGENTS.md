@@ -54,7 +54,7 @@ check.
 2. Resolve each hit. There are only two legal outcomes:
    - **the claim is no longer true** → delete the sentence, not just the path;
    - **the claim still stands** → repoint it at where the information now
-     lives (SPEC §section, `docs/` page, requirement-trace row).
+     lives (SPEC §section, `docs/` page, taxonomy ID, generated `docs/requirement-index.md` row).
 3. Do not guess where it moved. Search for the claim in plain words:
    `qmd query "<the claim>"` (hybrid BM25 + vector over the indexed
    collections) or `qmd search "<exact phrase>"` for a literal hit.
