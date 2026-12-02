@@ -118,7 +118,7 @@ def test_capacity_unestimated_serving_uses_the_file_size_estimate():  # §SPEC_S
     assert caps["capacities"]["default"] == 20000 + 128
 
 
-def test_capacity_unmeasured_cpu_charges_ram():
+def test_capacity_unmeasured_cpu_charges_ram():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     caps = _capacity_fields(
         _model(size_mb=20000, on_cpu=True),
         _variant(mem_vram_mib=None, mem_ram_mib=None),
@@ -126,6 +126,6 @@ def test_capacity_unmeasured_cpu_charges_ram():
     assert caps["capacities"]["ram"] == 20000 + 128
 
 
-def test_int_spare_is_mib_not_gigabytes():
+def test_int_spare_is_mib_not_gigabytes():  # §SPEC_SPECIFICATION_ALLOCATION
     p = Planner([], Profiles({}), "fit", 24576, spare=64)
     assert p.capacity_pools["default"] == 24576 - 2048 - 64
