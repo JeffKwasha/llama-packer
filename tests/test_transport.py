@@ -30,7 +30,7 @@ class Dummy:
     """Stand-in for a Model — the transports do not touch it today."""
 
 
-def test_registry_pairs_are_engine_by_transport():
+def test_registry_pairs_are_engine_by_transport():  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_ARE
     # host keeps the bare engine name; every other transport suffixes it.
     assert BACKENDS["vllm"].transport.name == "host"
     assert BACKENDS["vllm-podman"].engine.name == "vllm"
@@ -42,7 +42,7 @@ def test_registry_pairs_are_engine_by_transport():
     assert BACKENDS["vllm-podman"].transport.container is True
 
 
-def test_transport_preference_is_host_then_podman_then_docker():
+def test_transport_preference_is_host_then_podman_then_docker():  # §DOCKER_TRANSPORT
     assert TRANSPORT_PREFERENCE == ("host", "podman", "docker")
     names = [n for n in BACKENDS if BACKENDS[n].engine.name == "vllm"]
     assert names == ["vllm", "vllm-podman", "vllm-docker"]
@@ -58,11 +58,11 @@ def test_transport_preference_is_host_then_podman_then_docker():
     ("cpu", "docker", ""),
     ("cpu", "podman", ""),
 ])
-def test_container_device_flags(vendor, runtime, expected):
+def test_container_device_flags(vendor, runtime, expected):  # §DOCKER_TRANSPORT
     assert container_device_flags(vendor, runtime) == expected
 
 
-def test_host_transport_is_identity():
+def test_host_transport_is_identity():  # §HOST_TRANSPORT
     t = HostTransport()
     assert t.bind_name("vllm") == "vllm"
     p = Path("/models/a.gguf")
@@ -73,12 +73,12 @@ def test_host_transport_is_identity():
     assert t.is_available({}) is True
 
 
-def test_bind_name_suffixes_non_host():
+def test_bind_name_suffixes_non_host():  # §PODMAN_TRANSPORT
     assert ContainerTransport("podman").bind_name("vllm") == "vllm-podman"
     assert ContainerTransport("docker").bind_name("vllm") == "vllm-docker"
 
 
-def test_container_runtime_gating():
+def test_container_runtime_gating():  # §DOCKER_TRANSPORT
     t = ContainerTransport("podman")
     assert t.is_available({}) is True            # not probed -> do not gate
     assert t.is_available({"podman": True}) is True
@@ -86,7 +86,7 @@ def test_container_runtime_gating():
     assert ContainerTransport("docker").is_available({"docker": False}) is False
 
 
-def test_path_map_prefers_hf_root_over_models_dir(tmp_path):
+def test_path_map_prefers_hf_root_over_models_dir(tmp_path):  # §HOST_TRANSPORT_FILES
     hf = tmp_path / "hf"
     snap = hf / "hub" / "models--org--m" / "snapshots" / "s1" / "m.safetensors"
     snap.parent.mkdir(parents=True)
@@ -101,7 +101,7 @@ def test_path_map_prefers_hf_root_over_models_dir(tmp_path):
     assert f"-v {models}:/models" in pm.mounts
 
 
-def test_path_map_models_dir_and_outside(tmp_path):
+def test_path_map_models_dir_and_outside(tmp_path):  # §HOST_TRANSPORT_FILES
     models = tmp_path / "models"
     inside = models / "chat" / "m.gguf"
     inside.parent.mkdir(parents=True)
@@ -116,11 +116,11 @@ def test_path_map_models_dir_and_outside(tmp_path):
     assert f"-v {outside.resolve().parent}:/ext0" in pm.mounts
 
 
-def test_path_map_unmapped_falls_back_to_str():
+def test_path_map_unmapped_falls_back_to_str():  # §HOST_TRANSPORT_FILES
     assert PathMap({}).ref(Path("/x/y")) == "/x/y"
 
 
-def test_container_wrap_shape():
+def test_container_wrap_shape():  # §DOCKER_TRANSPORT
     pm = PathMap({}, mounts=["-v /m:/models"])
     launch = Launch(
         image="img:1", port=8000, args="--device x",
@@ -136,7 +136,7 @@ def test_container_wrap_shape():
 
 
 
-def test_validate_backend_names_accepts_registered_pairs():
+def test_validate_backend_names_accepts_registered_pairs():  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_ARE
     from llama_packer.backends import validate_backend_names
 
     assert validate_backend_names([]) is None
@@ -145,7 +145,7 @@ def test_validate_backend_names_accepts_registered_pairs():
          "sd-server", "whisper-server", "audio-cpp"]) is None
 
 
-def test_validate_backend_names_reports_unknown_name():
+def test_validate_backend_names_reports_unknown_name():  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_ARE
     from llama_packer.backends import validate_backend_names
 
     err = validate_backend_names(["llama-server", "bogus"])
@@ -153,7 +153,7 @@ def test_validate_backend_names_reports_unknown_name():
     assert "bogus" in err
 
 
-def test_validate_backend_names_rejects_removed_kokoro():
+def test_validate_backend_names_rejects_removed_kokoro():  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_ARE
     from llama_packer.backends import validate_backend_names
 
     err = validate_backend_names(["kokoro-podman"])
