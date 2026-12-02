@@ -29,22 +29,22 @@ def _model(tmp_path, size_mb=0, backend="llama-server"):
     return SimpleNamespace(gguf_path=gguf, backend=backend)
 
 
-def test_health_check_floor_and_formula(tmp_path):
+def test_health_check_floor_and_formula(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT
     models = [_model(tmp_path, 1000)]  # 1000 MiB at 500 MB/s -> 2.4s -> floor
     assert _health_check_timeout(models, _args()) == 120
 
 
-def test_health_check_scales_with_model(tmp_path):
+def test_health_check_scales_with_model(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT
     models = [_model(tmp_path, 100000)]  # 100000/500*1.2 = 240s
     assert _health_check_timeout(models, _args()) == 240
 
 
-def test_health_check_vllm_backend_raises_floor(tmp_path):
+def test_health_check_vllm_backend_raises_floor(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT
     models = [_model(tmp_path, 1000), _model(tmp_path, 10, backend="vllm")]
     assert _health_check_timeout(models, _args()) == 300
 
 
-def test_health_check_vllm_size_floor(tmp_path):
+def test_health_check_vllm_size_floor(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT
     # vLLM loads at an assumed 100 MB/s: floor = largest vLLM model size / 100.
     # 60000 MiB -> 600 s (a ~60 GB NVFP4 model loads in ~10 min on DGX Spark);
     # the 1.2 * size / drive_speed term (144 s here) must not undercut it.
@@ -55,7 +55,7 @@ def test_health_check_vllm_size_floor(tmp_path):
     assert _health_check_timeout(models, _args()) == 144
 
 
-def test_health_check_explicit_speed_and_env(tmp_path, monkeypatch):
+def test_health_check_explicit_speed_and_env(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT
     models = [_model(tmp_path, 100000)]
     assert _health_check_timeout(models, _args(drive_speed=1000)) == 120
     monkeypatch.setenv("GEN_CONFIG_DRIVE_SPEED", "1000")
@@ -63,7 +63,7 @@ def test_health_check_explicit_speed_and_env(tmp_path, monkeypatch):
     assert _health_check_timeout(models, _args(drive_speed=None)) == 120
 
 
-def test_apply_env_subst_longest_prefix_wins():
+def test_apply_env_subst_longest_prefix_wins():  # §SPEC_SPECIFICATION_CONFIG_ENV
     # Manual prefix map: compute_env_prefixes groups by mount, which is
     # environment-dependent; this test targets substitution ordering only.
     sub = make_subp = make_subst({"/opt/bin": "LLAMA_DIR",
@@ -77,14 +77,14 @@ def test_apply_env_subst_longest_prefix_wins():
     assert cmd == "${LLAMA_DIR}/llama-server -m ${MODELS_DIR}/a.gguf"
 
 
-def test_apply_env_subst_leaves_unmatched_paths_alone():
+def test_apply_env_subst_leaves_unmatched_paths_alone():  # §SPEC_SPECIFICATION_CONFIG_ENV
     sub = make_subst({})
     config = {"models": {"m": {"cmd": "run /elsewhere/m.gguf"}}}
     out = _apply_env_subst(config, sub, [])
     assert out["models"]["m"]["cmd"] == "run /elsewhere/m.gguf"
 
 
-def test_backend_args_validation(caplog):
+def test_backend_args_validation(caplog):  # §LLAMA_SERVER_BACKEND_PROFILES_YAML
     import logging
     from llama_packer.__main__ import backend_args
 
@@ -110,13 +110,13 @@ def test_backend_args_validation(caplog):
     assert "stringified container" in caplog.text
 
 
-def test_detect_matrix_returns_none_without_a_section():
+def test_detect_matrix_returns_none_without_a_section():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
     from llama_packer.__main__ import _detect_matrix
 
     assert _detect_matrix({}) is None
 
 
-def test_detect_matrix_returns_the_section():
+def test_detect_matrix_returns_the_section():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
     # model ids; there is no RAG pair or category pick.
     from llama_packer.__main__ import _detect_matrix
 
@@ -124,7 +124,7 @@ def test_detect_matrix_returns_the_section():
     assert _detect_matrix({"matrix": matrix_cfg}) == matrix_cfg
 
 
-def test_parse_args_spare_pool_is_repeatable():
+def test_parse_args_spare_pool_is_repeatable():  # §SPEC_SPECIFICATION_ALLOCATION
     from llama_packer.__main__ import parse_args
 
     args = parse_args(["prog", "--spare-pool", "gpu0=1G",
@@ -132,7 +132,7 @@ def test_parse_args_spare_pool_is_repeatable():
     assert args.spare_pool == ["gpu0=1G", "ram=2G"]
 
 
-def test_parse_args_spare_and_baseline():
+def test_parse_args_spare_and_baseline():  # §SPEC_SPECIFICATION_ALLOCATION
     from llama_packer.__main__ import parse_args
 
     args = parse_args(["prog", "--spare", "20G", "--baseline", "10G"])
@@ -149,7 +149,7 @@ def _bin(path, name="engine", text="#!/bin/sh\n"):
     return path
 
 
-def test_host_binary_found_in_run_directory(tmp_path, monkeypatch):
+def test_host_binary_found_in_run_directory(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_SELECTION
     # The standard: binaries sit beside the config, so no profiles.yaml
     # entry, no env var, and no PATH edit is needed. llama.cpp has always
     # worked this way (a cwd scan for llama-b[0-9]*); every other backend
@@ -163,7 +163,7 @@ def test_host_binary_found_in_run_directory(tmp_path, monkeypatch):
     assert Path(got).is_file()
 
 
-def test_host_binary_precedence_cli_then_profiles_then_env_then_run_dir(
+def test_host_binary_precedence_cli_then_profiles_then_env_then_run_dir(  # §SPEC_SPECIFICATION_SELECTION
         tmp_path, monkeypatch):
     monkeypatch.setenv("AUDIOCPP_BIN_DIR", str(tmp_path / "from-env"))
     monkeypatch.setattr(shutil, "which", lambda n: None)
@@ -186,7 +186,7 @@ def test_host_binary_precedence_cli_then_profiles_then_env_then_run_dir(
                                run_dir=tmp_path) == str(tmp_path / "audiocpp_server")
 
 
-def test_host_binary_env_var_may_name_a_directory(tmp_path, monkeypatch):
+def test_host_binary_env_var_may_name_a_directory(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_SELECTION
     # Mirrors LLAMA_BIN_DIR: a directory expands to <dir>/<name>.
     monkeypatch.setenv("WHISPER_BIN_DIR", str(tmp_path))
     monkeypatch.setattr(shutil, "which", lambda n: None)
@@ -196,7 +196,7 @@ def test_host_binary_env_var_may_name_a_directory(tmp_path, monkeypatch):
         tmp_path / "whisper-server")
 
 
-def test_host_binary_path_used_when_nothing_resolves(tmp_path, monkeypatch):
+def test_host_binary_path_used_when_nothing_resolves(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_SELECTION
     monkeypatch.setattr(shutil, "which", lambda n: None)
     got = resolve_host_binary(None, None, "SD_BIN_DIR", "sd-server",
                               run_dir=tmp_path)
@@ -206,7 +206,7 @@ def test_host_binary_path_used_when_nothing_resolves(tmp_path, monkeypatch):
                               fallback="sd", run_dir=tmp_path) == "sd"
 
 
-def test_host_binary_stale_explicit_path_is_not_silently_replaced(
+def test_host_binary_stale_explicit_path_is_not_silently_replaced(  # §SPEC_SPECIFICATION_SELECTION
         tmp_path, monkeypatch):
     # A stale `bin:` must keep pointing there: is_available then reports
     # False and the operator gets a message naming what is wrong, rather
@@ -218,7 +218,7 @@ def test_host_binary_stale_explicit_path_is_not_silently_replaced(
     assert got == str(tmp_path / "gone")
 
 
-def test_every_backend_uses_the_same_chain():
+def test_every_backend_uses_the_same_chain():  # §SPEC_SPECIFICATION_SELECTION
     # The point of the helper: one rule, not three copies of it.
     import inspect
     src = inspect.getsource(resolve_host_binary)
@@ -269,7 +269,7 @@ def test_role_device_does_not_override_a_sidecar(tmp_path):  # §SPEC_SPECIFICAT
     assert not model.on_cpu
 
 
-def test_matrix_sets_validation():
+def test_matrix_sets_validation():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
     from llama_packer.__main__ import validate_matrix_sets
     assert validate_matrix_sets({}) is None
     assert "must be a mapping" in validate_matrix_sets(
@@ -280,7 +280,7 @@ def test_matrix_sets_validation():
         {"matrix": {"sets": {"rag": "chat & embeddings"}}}) is None
 
 
-def test_expand_matrix_sets_replaces_only_role_leaves():
+def test_expand_matrix_sets_replaces_only_role_leaves():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
     from llama_packer.__main__ import _expand_matrix_sets
     out = _expand_matrix_sets(
         {"base": "chat", "rag": "+base & jina-embeddings-v3"},
@@ -290,7 +290,7 @@ def test_expand_matrix_sets_replaces_only_role_leaves():
     assert out["rag"] == "(qwen | qwen.aux) & jina-embeddings-v3"
 
 
-def test_expand_matrix_sets_rejects_an_unknown_literal():
+def test_expand_matrix_sets_rejects_an_unknown_literal():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
     import pytest
     from llama_packer.__main__ import _expand_matrix_sets
     with pytest.raises(ValueError, match="not a role"):
@@ -298,7 +298,7 @@ def test_expand_matrix_sets_rejects_an_unknown_literal():
                             {"qwen": ["qwen"]})
 
 
-def test_expand_matrix_sets_rejects_orphans():
+def test_expand_matrix_sets_rejects_orphans():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
     import pytest
     from llama_packer.__main__ import _expand_matrix_sets
     with pytest.raises(ValueError, match="cannot be priced"):
@@ -306,14 +306,14 @@ def test_expand_matrix_sets_rejects_orphans():
                             {"qwen": ["qwen"]})
 
 
-def test_parse_device_auto():
+def test_parse_device_auto():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     from llama_packer.utils import parse_device
     assert parse_device("auto") == (None, None)
     assert parse_device("cpu") == ("cpu", None)
     assert parse_device("gpu")[1] is not None
 
 
-def test_empty_role_is_pruned_from_a_set(caplog):
+def test_empty_role_is_pruned_from_a_set(caplog):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
     import logging
     from llama_packer.__main__ import _expand_matrix_sets
     with caplog.at_level(logging.WARNING):
@@ -333,7 +333,7 @@ def _build(root, tag="llama-b9"):
     return binary
 
 
-def test_llama_server_prefers_profiles_over_the_environment(tmp_path, monkeypatch):
+def test_llama_server_prefers_profiles_over_the_environment(tmp_path, monkeypatch):  # §LLAMA_SERVER_BACKEND
     # profiles.yaml is the first tier after the CLI, then the environment.
     base = tmp_path / "run"
     base.mkdir()
@@ -350,7 +350,7 @@ def test_llama_server_prefers_profiles_over_the_environment(tmp_path, monkeypatc
     assert bin_dir == str(chosen.resolve().parent)
 
 
-def test_llama_server_profiles_bin_accepts_a_directory(tmp_path):
+def test_llama_server_profiles_bin_accepts_a_directory(tmp_path):  # §LLAMA_SERVER_BACKEND
     # directory names the binary inside it, as the env tier does.
     base = tmp_path / "run"
     base.mkdir()
@@ -376,7 +376,7 @@ def test_llama_server_config_names_the_stable_link(tmp_path, monkeypatch):  # §
     assert bin_dir == str(build.parent)
 
 
-def test_llama_server_profiles_bin_keeps_a_stable_link(tmp_path):
+def test_llama_server_profiles_bin_keeps_a_stable_link(tmp_path):  # §LLAMA_SERVER_BACKEND
     # link stays a link in the config; only its siblings need the real build.
     base = tmp_path / "run"
     base.mkdir()
@@ -398,7 +398,7 @@ def test_llama_server_refuses_a_dangling_named_link(tmp_path):  # §INSTALL_SYST
         resolve_llama_bin(None, str(link), "latest", tmp_path)
 
 
-def test_llama_server_falls_back_to_the_environment_then_tools(
+def test_llama_server_falls_back_to_the_environment_then_tools(  # §LLAMA_SERVER_BACKEND
         tmp_path, monkeypatch):
     # with no profiles entry, the environment wins, then tools/.
     base = tmp_path / "run"

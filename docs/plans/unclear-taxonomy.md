@@ -46,3 +46,4 @@ Tests with unclear/borderline/no appropriate `§ID`. No invented names.
 - tests/test_gpu_vram_monitor.py::fdinfo_* -> §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION (per-process fdinfo canonical `## attribution`, not explicitly named)
 - tests/test_model_resolution.py::test_freethought_coercion -> §SPEC_SPECIFICATION_METADATA (`freethought`, not explicitly named; metadata node chosen)
 - tests/test_allocation.py::test_floor_mb_from_the_quad -> §ALLOCATION_ALLOCATION_FLOOR (`floor_mb`, not explicitly named)
+- tests/test_main.py::health_check_* + host_binary_* + resolve_llama_bin -> §SPEC_SPECIFICATION_MANAGEMENT / §SPEC_SPECIFICATION_SELECTION / §LLAMA_SERVER_BACKEND (CLI helpers not explicitly named in canonical)
