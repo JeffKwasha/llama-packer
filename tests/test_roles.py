@@ -36,7 +36,7 @@ def test_share_values_are_uncapped():  # §PROFILES_AUTHORING_PROFILES_YAML
     assert table["e"].share == Share("zero", 0.0)
 
 
-def test_percentage_claims_above_one_hundred_warn():
+def test_percentage_claims_above_one_hundred_warn():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     # in a 100-point space; claims that cannot all be met are warned about.
     _table, problems = roles.parse_roles({"roles": {
         "a": {"share": "80%"},
@@ -76,7 +76,7 @@ def test_custom_role_is_data_and_gets_its_own_pool():  # §PROFILES_AUTHORING_PR
         roles.configure(None)
 
 
-def test_dir_is_one_path_or_a_list_and_is_normalised():
+def test_dir_is_one_path_or_a_list_and_is_normalised():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     table, problems = roles.parse_roles({"roles": {
         "chat": {"dir": ["./chat/", "T2T"]},
         "pics": {"dir": "img"},
@@ -86,7 +86,7 @@ def test_dir_is_one_path_or_a_list_and_is_normalised():
     assert table["pics"].dir == ("img",)
 
 
-def test_overlapping_role_trees_are_rejected():
+def test_overlapping_role_trees_are_rejected():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     _table, problems = roles.parse_roles({"roles": {
         "a": {"dir": "chat"},
         "b": {"dir": "chat/qwen"},
@@ -99,7 +99,7 @@ def test_overlapping_role_trees_are_rejected():
     assert any("both own" in p for p in problems)
 
 
-def test_role_dir_rejects_paths_outside_the_models_root():
+def test_role_dir_rejects_paths_outside_the_models_root():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     _table, problems = roles.parse_roles({"roles": {
         "a": {"dir": "/srv/models"},
         "b": {"dir": "../escape"},
@@ -126,13 +126,13 @@ def test_every_engine_endpoint_is_closed_and_served():  # §ARCHITECTURE_ARCHITE
     assert all(b.endpoints for b in BACKENDS.values())
 
 
-def test_ctx_cap_is_retired():
+def test_ctx_cap_is_retired():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     _table, problems = roles.parse_roles({"roles": {
         "a": {"dir": "x", "ctx_cap": 8192}}})
     assert any("'ctx_cap' is retired" in p for p in problems)
 
 
-def test_persistent_is_retired():
+def test_persistent_is_retired():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     _table, problems = roles.parse_roles({"roles": {
         "a": {"dir": "x", "persistent": True}}})
     assert any("'persistent' is retired" in p for p in problems)
@@ -154,14 +154,14 @@ def test_role_device_uses_the_sidecar_vocabulary():  # §SPEC_SPECIFICATION_ALLO
     assert sum("neither 'cpu' nor a GPU index" in p for p in problems) == 2
 
 
-def test_reserved_pool_names_are_rejected():
+def test_reserved_pool_names_are_rejected():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     # A role pool is named after the role; ram/default/gpuN are pool ids.
     _table, problems = roles.parse_roles({"roles": {
         "ram": {"dir": "a"}, "default": {"dir": "b"}, "gpu0": {"dir": "c"}}})
     assert sum("reserved pool name" in p for p in problems) == 3
 
 
-def test_one_role_may_list_overlapping_trees():
+def test_one_role_may_list_overlapping_trees():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
     # A role listing x and x/y is redundant, not two roles owning a tree.
     _table, problems = roles.parse_roles({"roles": {
         "a": {"dir": ["x", "x/y"]}}})

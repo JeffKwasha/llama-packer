@@ -54,3 +54,4 @@ Tests with unclear/borderline/no appropriate `§ID`. No invented names.
 - tests/test_transport.py::* -> §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_ARE / §*_TRANSPORT (docs/transports canonical, not explicitly named per test)
 - tests/test_build_engine.py::* -> §BUILD_ENGINE_SOURCE* (docs/build-engine `## source`, not explicitly named per test)
 - tests/test_macros.py::(macro matching/ordering/idempotent/builtin specifics) -> §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS (canonical `### macros`, not explicitly named per test)
+- tests/test_roles.py::* -> §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES (not explicitly named per test)
