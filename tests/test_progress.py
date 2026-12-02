@@ -17,7 +17,7 @@ import pytest
 from llama_packer.progress import PackerProgress
 
 
-def test_progress_noop_when_disabled():
+def test_progress_noop_when_disabled():  # §ARCHITECTURE_ARCHITECTURE_HOMES
     # Pins an implementation contract; no requirement states it: a disabled bar still counts, it just draws nothing.
     p = PackerProgress(enabled=False)
     p.start(3, "budgeting")
@@ -27,7 +27,7 @@ def test_progress_noop_when_disabled():
     p.stop()
 
 
-def test_progress_noop_under_pytest():
+def test_progress_noop_under_pytest():  # §ARCHITECTURE_ARCHITECTURE_HOMES
     # PYTEST_CURRENT_TEST is set by the runner, so the bar never activates.
     # Pins an implementation contract; no requirement states it: under the test runner the bar never activates.
     assert os.environ.get("PYTEST_CURRENT_TEST")
@@ -38,7 +38,7 @@ def test_progress_noop_under_pytest():
     p.stop()
 
 
-def test_active_bar_routes_logs_through_console(monkeypatch):
+def test_active_bar_routes_logs_through_console(monkeypatch):  # §ARCHITECTURE_ARCHITECTURE_HOMES
     # Pins an implementation contract; no requirement states it: while the bar is shown, log records print above it, and the previous handlers come back on stop.
     """While the bar is shown, log records render through the bar's rich
     console (which prints them ABOVE the bar) and the previous handlers are
@@ -67,7 +67,7 @@ def test_active_bar_routes_logs_through_console(monkeypatch):
     assert after == before
 
 
-def test_active_bar_restores_handlers_even_on_stop_error(monkeypatch):
+def test_active_bar_restores_handlers_even_on_stop_error(monkeypatch):  # §ARCHITECTURE_ARCHITECTURE_HOMES
     # Pins an implementation contract; no requirement states it: a failing stop still restores the log handlers.
     pytest.importorskip("rich")
     import llama_packer.progress as prog

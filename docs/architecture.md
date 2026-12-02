@@ -179,6 +179,7 @@ compatibility is checked once in `_filter_supported` before any budgeting.
 | Plans are values; rendering is pure | `Planner.plan()` returns `dict[stem, list[Variant]]`; `emit_config` has no side effects |
 | Precedence rules exist in one place | raw `defaults:`/`profiles:` dicts are only read through `Profiles` |
 | Backends are (engine × transport) bindings, not per-combination classes | `BoundBackend` over `ENGINES` × `TRANSPORTS` (`backends/__init__.py`); container mechanics are only in `transport.py` |
+| A progress bar is cosmetic: disabled/off-TTY/pytest still counts but draws nothing, and an active bar routes log records above itself and always restores the previous handlers | `progress.py` (`PackerProgress`) |
 
 The plan/emit split is deliberate: planning depends only on models'
 `VramBudget` interfaces (injectable/fakeable), emission is deterministic over
