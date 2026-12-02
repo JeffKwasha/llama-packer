@@ -42,14 +42,16 @@ def process_all_the_things(  # §ALLOCATION_ALLOCATION_AUCTION §SPEC_SPECIFICAT
 
 ## Gate: Gate
 
-`python extras/check_trace.py` checks every docs-derived node:
+Two scripts split the checks, and the docs are the one source of truth:
 
-1. a unique, well-formed ID `<DOCNAME>_<HEADING>_<SUBHEADING>...`, no hardcoded family;
-2. an `Owner` file and section that resolve to a hierarchy node;
-3. no test cites an ID absent from the registry (unknown ID rejected);
-4. no `Validates` remnant; `§ID` read on the test name line;
-docs are the one source of truth
-from docs. The gate reports drift; it never edits product code.
-`extras/check_mutation.py` remains the separate mutation gate; it reads
-test `§ID` citations, not a separate registry. `extras/check_no_comments.py`
-bans code comments with a ratchet.
+- `extras/check_taxonomy_headings.py` enforces `Word: original`, one-word
+  headings, derives `<DOCNAME>_<HEADING>_<SUBHEADING>...` IDs, and rejects
+  repo-wide collisions.
+- `extras/check_trace.py` rejects malformed and duplicate IDs, rejects a test
+  citing an ID absent from the registry, and rejects any `Validates` remnant;
+  `§ID` is read on the test name line.
+
+`extras/check_mutation.py` remains the separate mutation gate; it reads test
+`§ID` citations, not a separate registry. `extras/check_no_comments.py` bans
+code comments with a ratchet. The gates report drift; they never edit product
+code.
