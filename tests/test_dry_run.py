@@ -206,7 +206,7 @@ def test_note_fs_op_carries_the_detail(caplog):
     assert msg == "would update derived: in: /m.md (stem)"
 
 
-def test_verbosity_ladder_and_floor():  # §FLOW_PACK_LOG_FLOOR_WARNING
+def test_verbosity_ladder_and_floor():  # §SPEC_SPECIFICATION_LEVELS
     from llama_packer.__main__ import setup_logging
     import logging as _logging
     try:

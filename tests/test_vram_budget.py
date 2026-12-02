@@ -72,7 +72,7 @@ _CPU_SERVE_LOG = """\
 """
 
 
-def test_parse_host_buffers_reads_final_pass():  # §FLOW_HOST_PARSE_READS_FINAL_PASS
+def test_parse_host_buffers_reads_final_pass():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """Host sums from the final pass only: pass-1's real compute (36.10)
     must not double count, and the host weights equal the breakdown's
     model column (two CPU_Mapped buffers sum, 121.50 + 344.78)."""
@@ -84,7 +84,7 @@ def test_parse_host_buffers_reads_final_pass():  # §FLOW_HOST_PARSE_READS_FINAL
     assert host["output"] == pytest.approx(0.58)
 
 
-def test_parse_host_buffers_headerless_log_parses_whole():  # §FLOW_HOST_PARSE_REPORTS_COMPONENT_SUMS
+def test_parse_host_buffers_headerless_log_parses_whole():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     text = """\
 0.05.260.351 I load_tensors:   CPU_Mapped model buffer size =   344.78 MiB
 0.05.263.779 I llama_kv_cache:        CPU KV buffer size =   476.00 MiB
@@ -94,7 +94,7 @@ def test_parse_host_buffers_headerless_log_parses_whole():  # §FLOW_HOST_PARSE_
     assert host["kv"] == pytest.approx(476.00)
 
 
-def test_parse_device_buffers_whole_log_device_path():  # §FLOW_DEVICE_PARSE_EXCLUDES_HOST_SUMS
+def test_parse_device_buffers_whole_log_device_path():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """Device sums are unchanged by this refactor: host-side values of a
     CPU-shaped run contribute nothing to them (excluded upstream by the
     spill check)."""
@@ -109,7 +109,7 @@ def test_parse_spill_rejects_vulkanless_fullcpu_launch():
     assert parse_spill_mib(_CPU_SERVE_LOG) == pytest.approx(476.00)
 
 
-def test_run_measure_server_cpu_shape_returns_host_buffers(  # §FLOW_CPU_SHAPE_CARRIES_DEVICE_PIN
+def test_run_measure_server_cpu_shape_returns_host_buffers(  # §SPEC_SPECIFICATION_ALLOCATION_CPU
         make_model, tmp_path, guard_env):
     model = make_model("a", device="cpu")
     stub = _stub_server(
@@ -129,7 +129,7 @@ def test_run_measure_server_cpu_shape_returns_host_buffers(  # §FLOW_CPU_SHAPE_
     assert entry["outcome"] == "ok"
 
 
-def test_run_measure_server_gpu_refuses_vulkanless_fullcpu(  # §FLOW_CPU_SHAPE_SKIPS_SPILL_REJECTION
+def test_run_measure_server_gpu_refuses_vulkanless_fullcpu(  # §SPEC_SPECIFICATION_ALLOCATION_CPU
         make_model, tmp_path, guard_env):
     model = make_model("a")
     stub = _stub_server(
@@ -145,7 +145,7 @@ def test_run_measure_server_gpu_refuses_vulkanless_fullcpu(  # §FLOW_CPU_SHAPE_
     assert entry["outcome"] == "spill"
 
 
-def test_parse_fit_log_host_row_fallback():  # §FLOW_FIT_LOG_HOST_ROW_FALLBACK
+def test_parse_fit_log_host_row_fallback():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """Captured CPU-shaped fit-params run: the affine report row is named
     ``Host`` — today the parse rejects the whole run."""
     text = """\
@@ -165,7 +165,7 @@ Host 466 476 316
     assert parsed["rs"] == 0.0 and parsed["rs_cells"] == 0
 
 
-def test_parse_fit_log_prefers_device_row():  # §FLOW_FIT_LOG_HOST_ROW_FALLBACK
+def test_parse_fit_log_prefers_device_row():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     text = """\
 Vulkan0 18904 8704 1552
 Host 466 476 316
@@ -176,7 +176,7 @@ Host 466 476 316
     assert (parsed["context"], parsed["compute"]) == (8704, 1552)
 
 
-def test_measure_affine_trio_cpu_shape_persists_host_quad(  # §FLOW_CPU_QUAD_PERSISTED_UNDER_SHAPE
+def test_measure_affine_trio_cpu_shape_persists_host_quad(  # §SPEC_SPECIFICATION_ALLOCATION_CPU
         make_model, tmp_path):
     """Stub fit-params replays the three captured CPU-shaped runs
     (8192/1, 8192/2, 4096/1); c = (476−238)/4096, D = 0, weights 466.
@@ -202,7 +202,7 @@ def test_measure_affine_trio_cpu_shape_persists_host_quad(  # §FLOW_CPU_QUAD_PE
     assert again == params
 
 
-def test_host_measurement_does_not_leak_into_vram_pricing(make_model,  # §FLOW_CPU_SERVING_CHARGES_RAM_ONLY
+def test_host_measurement_does_not_leak_into_vram_pricing(make_model,  # §SPEC_SPECIFICATION_ALLOCATION_CPU
                                                          tmp_path):
     # measurement (allow_cpu=True, the host ledger) caches the same quad; a
     # VRAM-priced call must still see None, or the CPU-served model is charged
@@ -448,7 +448,7 @@ def test_solve_context_floors_at_min(make_model, caplog):
     assert model.vram.vram_squeezed is False
 
 
-def test_solve_context_never_reports_a_context_it_cannot_afford(make_model,  # §FLOW_NO_ENTRY_EXCEEDS_VRAM
+def test_solve_context_never_reports_a_context_it_cannot_afford(make_model,  # §SPEC_SPECIFICATION_ALLOCATION
                                                            caplog):
     """The invariant: an emitted entry must never need more VRAM than exists.
 
@@ -564,7 +564,7 @@ def test_solve_context_memory_margin_shrinks_ctx(make_model):
 
 
 
-def test_shape_key_strips_only_known_logging_flags():  # §FLOW_SHAPE_IGNORES_LOGGING_FLAGS
+def test_shape_key_strips_only_known_logging_flags():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # is the single decision point for what counts as a VRAM shape change.
     assert vram.shape_key("--flash-attn on -lv 5") == "--flash-attn on"
     assert vram.shape_key("-lv 5 --log-file x.log --flash-attn on") == \
@@ -787,7 +787,7 @@ def test_solve_context_image_floor_unaffordable_warns(make_model, tmp_path, capl
                for r in caplog.records)
 
 
-def test_solve_context_image_floor_native_vision(make_model, tmp_path):  # §FLOW_NATIVE_VISION_IMAGE_FLOOR
+def test_solve_context_image_floor_native_vision(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """Native vision (no mmproj file) must still get the image floor.
 
     Qwen3-VL / Gemma3 have vision baked into the main weights. image_max_tokens
@@ -836,7 +836,7 @@ _FIT = {"model_mib": 25000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
         "source": "llama-server", "shape": ""}
 
 
-def test_min_image_megapixels_converts_through_geometry(make_model, tmp_path):  # §FLOW_MEGAPIXEL_CONVERTS_THROUGH_GEOMETRY
+def test_min_image_megapixels_converts_through_geometry(make_model, tmp_path):  # §VISION_CONTEXT_LLAMA_CPP
     """2 megapixels at 1024 pixels/token is 1953 image tokens.
 
     """
@@ -847,7 +847,7 @@ def test_min_image_megapixels_converts_through_geometry(make_model, tmp_path):  
     assert model.image_output_reserve_tokens == 1024
 
 
-def test_min_image_megapixels_floor_includes_output_reserve(make_model, tmp_path):  # §FLOW_IMAGE_FLOOR_INCLUDES_OUTPUT_RESERVE
+def test_min_image_megapixels_floor_includes_output_reserve(make_model, tmp_path):  # §VISION_CONTEXT_LLAMA_CPP
     """The floor is image tokens plus room to answer, not the image alone.
 
     """
@@ -857,7 +857,7 @@ def test_min_image_megapixels_floor_includes_output_reserve(make_model, tmp_path
     assert model.view_for(True).vram._image_floor_tokens(True) == 977 + 2048
 
 
-def test_min_image_megapixels_ignored_on_non_proportional(make_model, tmp_path,  # §FLOW_NONPROPORTIONAL_PROJECTOR_WARNED
+def test_min_image_megapixels_ignored_on_non_proportional(make_model, tmp_path,  # §VISION_CONTEXT_LLAMA_CPP
                                                             caplog):
     """A projector that does not scale with pixels cannot honour the knob.
 
@@ -872,7 +872,7 @@ def test_min_image_megapixels_ignored_on_non_proportional(make_model, tmp_path, 
                for r in caplog.records)
 
 
-def test_min_image_megapixels_too_large_warns(make_model, tmp_path, caplog):  # §FLOW_IMAGE_BUDGET_CLAMPED_WITH_WARNING
+def test_min_image_megapixels_too_large_warns(make_model, tmp_path, caplog):  # §VISION_CONTEXT_LLAMA_CPP
     """A budget above the declared cap is reported, then clamped.
 
     """
@@ -886,7 +886,7 @@ def test_min_image_megapixels_too_large_warns(make_model, tmp_path, caplog):  # 
     assert model.view_for(True).vram._image_floor_tokens(True) == 16384 + 1024
 
 
-def test_min_image_megapixels_zero_allows_shedding(make_model, tmp_path, caplog):  # §FLOW_ZERO_IMAGE_BUDGET_DROPS_REQUIREMENT
+def test_min_image_megapixels_zero_allows_shedding(make_model, tmp_path, caplog):  # §VISION_CONTEXT_LLAMA_CPP
     """0 means vision is not required; it may be shed, and that warns.
 
     """
@@ -982,7 +982,7 @@ def test_whisper_fixed_compute_is_small(make_model):
     assert quad[3] == 100
 
 
-def test_sidecar_ceiling_binds_in_the_squeeze_branch(make_model):  # §FLOW_CONTEXT_LENGTH_IS_CEILING
+def test_sidecar_ceiling_binds_in_the_squeeze_branch(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """The operator's pin must bind whether or not the design context fits.
 
     SPEC spells out both clamps, and the caller cannot recover it --
@@ -1006,7 +1006,7 @@ def test_sidecar_ceiling_binds_in_the_squeeze_branch(make_model):  # §FLOW_CONT
     assert model.vram.vram_squeezed is True
 
 
-def test_sidecar_ceiling_is_a_min_not_a_fixed_cap(make_model):  # §FLOW_CONTEXT_LENGTH_IS_CEILING
+def test_sidecar_ceiling_is_a_min_not_a_fixed_cap(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """The ceiling must only ever lower the ceiling, never impose one.
 
     Worth asserting explicitly because make_model seeds every sidecar with

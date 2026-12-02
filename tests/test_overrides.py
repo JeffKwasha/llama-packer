@@ -64,7 +64,7 @@ def test_apply_overrides_sidecar_seed(make_model, tmp_path):
     assert m.frontmatter["cli_args"] == "--seed 1"
 
 
-def test_apply_overrides_backend_is_alien(make_model, caplog):  # §ARCH_AUTHORED_SIDECAR_DECLARES_ENGINES
+def test_apply_overrides_backend_is_alien(make_model, caplog):  # §SPEC_SPECIFICATION_BACKEND
     import logging
     profiles = {"overrides": [{"when": {"base_model": "qwen"}, "backend": "bogus"}]}
     m = make_model("qwen3-8", base_model="qwen3.8", name="qwen3-8")

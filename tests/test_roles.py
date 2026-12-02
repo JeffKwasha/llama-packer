@@ -7,7 +7,7 @@ from llama_packer.backends import BACKENDS
 from llama_packer.roles import Share
 
 
-def test_share_is_a_request_weight():  # §FLOW_SHARE_WEIGHTS_UNCAPPED
+def test_share_is_a_request_weight():  # §PROFILES_AUTHORING_PROFILES_YAML
     # weight, a percentage is a claim, and fill carries no baked-in weight.
     table, problems = roles.parse_roles({"roles": {
         "chat": {"share": "fill"},
@@ -20,7 +20,7 @@ def test_share_is_a_request_weight():  # §FLOW_SHARE_WEIGHTS_UNCAPPED
     assert table["chat"].share == Share("fill", 0.0)
 
 
-def test_share_values_are_uncapped():  # §FLOW_SHARE_WEIGHTS_UNCAPPED
+def test_share_values_are_uncapped():  # §PROFILES_AUTHORING_PROFILES_YAML
     # and may exceed 100; only percentage claims are checked.
     table, problems = roles.parse_roles({"roles": {
         "a": {"share": 80},
@@ -47,7 +47,7 @@ def test_percentage_claims_above_one_hundred_warn():
     assert "cannot" in problems[0]
 
 
-def test_bad_share_is_reported():  # §FLOW_SHARE_WEIGHTS_UNCAPPED
+def test_bad_share_is_reported():  # §PROFILES_AUTHORING_PROFILES_YAML
     _table, problems = roles.parse_roles({"roles": {
         "a": {"share": "banana"},
         "b": {"share": -1},
@@ -55,14 +55,14 @@ def test_bad_share_is_reported():  # §FLOW_SHARE_WEIGHTS_UNCAPPED
     assert sum("is not a weight" in p for p in problems) == 2
 
 
-def test_role_registry_derives_its_sets():  # §ARCH_ROLE_REGISTRY_CLOSED_ENDPOINTS
+def test_role_registry_derives_its_sets():  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS
     assert roles.names() == ("chat", "embeddings", "rerank",
                              "image", "s2t", "t2s")
     assert all(r.device is None for r in roles.ROLES.values())
     assert roles.get("embedder") is None
 
 
-def test_custom_role_is_data_and_gets_its_own_pool():  # §ARCH_ROLE_IS_OPERATOR_DATA
+def test_custom_role_is_data_and_gets_its_own_pool():  # §PROFILES_AUTHORING_PROFILES_YAML
     try:
         roles.configure({"roles": {
             "cat": {},
@@ -107,7 +107,7 @@ def test_role_dir_rejects_paths_outside_the_models_root():
     assert sum("must be relative" in p for p in problems) == 2
 
 
-def test_custom_role_parse_reports_every_problem():  # §ARCH_ROLE_IS_OPERATOR_DATA
+def test_custom_role_parse_reports_every_problem():  # §PROFILES_AUTHORING_PROFILES_YAML
     _roles, problems = roles.parse_roles({"roles": {
         "cat": {"kind": "unicorn", "weight": 0},
         "dog": {"unknown": 1},
@@ -118,7 +118,7 @@ def test_custom_role_parse_reports_every_problem():  # §ARCH_ROLE_IS_OPERATOR_D
     assert "unknown key 'unknown'" in text
 
 
-def test_every_engine_endpoint_is_closed_and_served():  # §ARCH_ROLE_REGISTRY_CLOSED_ENDPOINTS
+def test_every_engine_endpoint_is_closed_and_served():  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS
     from llama_packer import endpoints
 
     served = {e for b in BACKENDS.values() for e in b.endpoints}
@@ -138,7 +138,7 @@ def test_persistent_is_retired():
     assert any("'persistent' is retired" in p for p in problems)
 
 
-def test_role_device_uses_the_sidecar_vocabulary():  # §FLOW_ROLE_DEVICE_PLACEMENT
+def test_role_device_uses_the_sidecar_vocabulary():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     # sidecar; there is no gpu/any spelling.
     table, problems = roles.parse_roles({"roles": {
         "a": {"dir": "x", "device": "cpu"},
@@ -168,7 +168,7 @@ def test_one_role_may_list_overlapping_trees():
     assert problems == []
 
 
-def test_share_forms():  # §FLOW_SHARE_WEIGHTS_UNCAPPED
+def test_share_forms():  # §PROFILES_AUTHORING_PROFILES_YAML
     # `fill` is 100, `min` is 0 with no accept, and `0` accepts leftovers.
     def share(value):
         table, problems = roles.parse_roles(
@@ -184,7 +184,7 @@ def test_share_forms():  # §FLOW_SHARE_WEIGHTS_UNCAPPED
     assert share(0) == Share("zero", 0.0)
 
 
-def test_fill_is_not_a_role_key():  # §FLOW_SHARE_WEIGHTS_UNCAPPED
+def test_fill_is_not_a_role_key():  # §PROFILES_AUTHORING_PROFILES_YAML
     # request; there is no fill or per-role count key.
     _table, problems = roles.parse_roles({"roles": {
         "a": {"fill": True},

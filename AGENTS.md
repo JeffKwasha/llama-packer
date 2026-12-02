@@ -33,7 +33,7 @@ that PR.
 
 Legal references, in order of preference:
 
-1. a taxonomy ID — `FLOW_FILL_CLAIMS_RESIDUAL`, `DEPLOY_INSTALL_ATOMIC`;
+1. a taxonomy ID — `ALLOCATION_ALLOCATION_AUCTION`, `INSTALL_SYSTEMD`;
 2. a `SPEC.md` §section or `docs/` page — `SPEC §Knobs (matrix section keys)`;
 3. a symbol — `_host_unit_refusals`, `AGENTS.md`.
 

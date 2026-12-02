@@ -64,7 +64,7 @@ def test_fdinfo_sums_distinct_clients_in_one_process(tmp_path):
     assert procs[0]["vram_mib"] == 3.0
 
 
-def test_attribution_reports_incomplete_when_gpu_is_busy_but_unreadable(  # §DEPLOY_FDINFO_ATTRIBUTION_REPORTS_SCOPE
+def test_attribution_reports_incomplete_when_gpu_is_busy_but_unreadable(  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
         monkeypatch, tmp_path):
     # with VRAM figures while the GPU is in use is an explicit warning, not
     # an empty list a caller can mistake for an idle GPU.

@@ -152,7 +152,7 @@ def test_type_field_does_not_choose_a_role(tmp_path):
     assert [m.role for m in models] == ["chat"]
 
 
-def test_role_is_a_valid_sidecar_key(make_model, caplog):  # §FLOW_ROLE_KEY_AND_DEVICE_VOCABULARY
+def test_role_is_a_valid_sidecar_key(make_model, caplog):  # §PROFILES_AUTHORING_PROFILES_YAML
     import logging
     from llama_packer.discover import _warn_unsupported_values
     m = make_model("tk", role="chat", tasks=["chat"])
@@ -162,7 +162,7 @@ def test_role_is_a_valid_sidecar_key(make_model, caplog):  # §FLOW_ROLE_KEY_AND
                 if "role: is not a sidecar key" in r.message]
 
 
-def test_usage_is_an_alien_sidecar_key(tmp_path, caplog):  # §FLOW_ROLE_KEY_AND_DEVICE_VOCABULARY
+def test_usage_is_an_alien_sidecar_key(tmp_path, caplog):  # §PROFILES_AUTHORING_PROFILES_YAML
     import logging
     root = tmp_path / "models"
     root.mkdir()
@@ -174,7 +174,7 @@ def test_usage_is_an_alien_sidecar_key(tmp_path, caplog):  # §FLOW_ROLE_KEY_AND
                for r in caplog.records)
 
 
-def test_unknown_device_value_warns(tmp_path, caplog):  # §FLOW_ROLE_KEY_AND_DEVICE_VOCABULARY
+def test_unknown_device_value_warns(tmp_path, caplog):  # §PROFILES_AUTHORING_PROFILES_YAML
     # default GPU as if the key were absent.
     import logging
     root = tmp_path / "models"

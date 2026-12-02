@@ -120,7 +120,7 @@ def test_profiles_groups_fallback_when_nothing_matches(profiles, make_model):
     assert group == [("default", {"cache_type": "q8_0", "parallel": 1})]
 
 
-def test_allow_profiles_bad_regex_names_the_sidecar(profiles, make_model,  # §FLOW_REGEX_WARNING_NAMES_SIDECAR
+def test_allow_profiles_bad_regex_names_the_sidecar(profiles, make_model,  # §DEVELOPMENT_CODEBASE_CLAIMS
                                                    caplog):
     """An invalid `allow_profiles` regex concerns one sidecar's declaration,
     so the warning leads with that sidecar's name."""
@@ -431,7 +431,7 @@ def test_plan_vision_over_budget_falls_back_to_text(tmp_path, make_model,
 
 
 
-def test_plan_vision_and_text_both_over_budget_disables(tmp_path, make_model,  # §FLOW_TASK_UNSERVABLE_EMITS_NOTHING
+def test_plan_vision_and_text_both_over_budget_disables(tmp_path, make_model,  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
                                                         profiles):
     """Fallback is not a free pass: if no rung can load, nothing is emitted.
 
@@ -504,7 +504,7 @@ def _fake_vram(m, params):
 
 
 
-def test_served_ctx_caps_the_task_context(profiles):  # §FLOW_FIXED_SERVING_TASK_CONTEXT_CAP
+def test_served_ctx_caps_the_task_context(profiles):  # §ALLOCATION_ALLOCATION_AUCTION
     # ctx is a cap honoured by the served context and never a floor.
     from llama_packer.tasks import TaskCatalogue
     from llama_packer.writer import served_ctx
@@ -537,7 +537,7 @@ def make(stem, **fm):
 
 
 
-def test_plan_demotes_tools_below_the_threshold_without_a_matrix(profiles):  # §FLOW_TOOLS_DEMOTED_ON_OWN_CONTEXT
+def test_plan_demotes_tools_below_the_threshold_without_a_matrix(profiles):  # §SPEC_SPECIFICATION_ALLOCATION
     """Served at 32768 against a 131072 tools threshold, it must be demoted.
 
     This asserted the opposite. Demotion keyed off a shared chat context
@@ -558,7 +558,7 @@ def test_plan_demotes_tools_below_the_threshold_without_a_matrix(profiles):  # �
     assert entry["metadata"]["tools_demoted"] is True
 
 
-def test_plan_keeps_tools_when_the_context_clears_the_threshold(profiles):  # §FLOW_TOOLS_DEMOTED_ON_OWN_CONTEXT
+def test_plan_keeps_tools_when_the_context_clears_the_threshold(profiles):  # §SPEC_SPECIFICATION_ALLOCATION
     """The other direction, so the fix is not simply "always demote".
 
     cannot read as 'always demote'.
@@ -650,7 +650,7 @@ def _demand(name="coding", **kw):
     return Task(name, CHAT, "chat", **kw)
 
 
-def test_rung_drops_vision_when_it_buys_context(make_model):  # §FLOW_VISION_SHED_BUYS_CONTEXT
+def test_rung_drops_vision_when_it_buys_context(make_model):  # §SPEC_SPECIFICATION_TIERS
     """Both levels qualify here, which is what makes this a test of the
     *ranking* and not of the shed order: with only one level legal, any
     implementation that simply takes the first hit passes too.
@@ -665,7 +665,7 @@ def test_rung_drops_vision_when_it_buys_context(make_model):  # §FLOW_VISION_SH
     assert rung.ctx == 200000
 
 
-def test_rung_keeps_vision_when_it_is_free(make_model):  # §FLOW_VISION_KEPT_WHEN_FREE
+def test_rung_keeps_vision_when_it_is_free(make_model):  # §SPEC_SPECIFICATION_TIERS
     """Plentiful VRAM: text-only buys nothing, so the projector stays.
 
     "coding ... only adds vision if VRAM is sufficient for MAX DESIGN
@@ -682,7 +682,7 @@ def test_rung_keeps_vision_when_it_is_free(make_model):  # §FLOW_VISION_KEPT_WH
     assert rung.ctx == 200000
 
 
-def test_rung_is_none_when_the_category_cannot_be_served(make_model):  # §FLOW_TASK_UNSERVABLE_EMITS_NOTHING
+def test_rung_is_none_when_the_category_cannot_be_served(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """No id may claim a category the fleet cannot deliver.
 
     nothing.'
@@ -693,7 +693,7 @@ def test_rung_is_none_when_the_category_cannot_be_served(make_model):  # §FLOW_
                         cache_type="q8_0", spare_mb=0) is None
 
 
-def test_rung_honours_keep_then_falls_back_to_vision(make_model):  # §FLOW_INFEASIBLE_RUNG_SKIPPED
+def test_rung_honours_keep_then_falls_back_to_vision(make_model):  # §SPEC_SPECIFICATION_TIERS
     """keep: [draft] stops the ladder shedding MTP, so it moves to vision.
 
     """
@@ -706,7 +706,7 @@ def test_rung_honours_keep_then_falls_back_to_vision(make_model):  # §FLOW_INFE
     assert rung.shed == frozenset({"vision"})
 
 
-def test_fallback_keeps_capability_until_the_minimum_forces_it(make_model):  # §FLOW_FALLBACK_CAPABILITY_FIRST
+def test_fallback_keeps_capability_until_the_minimum_forces_it(make_model):  # §SPEC_SPECIFICATION_TIERS
     """Capability first; context only when there is none left to protect.
 
     Taking the bare 4096 and keeping the projector is the point: the
@@ -731,7 +731,7 @@ def test_fallback_keeps_capability_until_the_minimum_forces_it(make_model):  # �
                                prefer_capability=True).ctx == 262144
 
 
-def test_fallback_sheds_when_nothing_else_fits(make_model):  # §FLOW_FALLBACK_SHEDS_ONLY_WHEN_FORCED
+def test_fallback_sheds_when_nothing_else_fits(make_model):  # §SPEC_SPECIFICATION_TIERS
     """The other direction: no legal serving with the capability attached.
 
     """
@@ -746,7 +746,7 @@ def test_fallback_sheds_when_nothing_else_fits(make_model):  # §FLOW_FALLBACK_S
     assert rung.ctx >= 4096
 
 
-def test_keep_draft_is_enforced_now_that_the_axis_exists(make_model):  # §FLOW_KEEP_ENFORCED_ON_DRAFT_AXIS
+def test_keep_draft_is_enforced_now_that_the_axis_exists(make_model):  # §SPEC_SPECIFICATION_TIERS
     """Dropping the draft must buy context, and `keep` must prevent it.
 
     A category without `keep` has to be
@@ -778,7 +778,7 @@ def test_keep_draft_is_enforced_now_that_the_axis_exists(make_model):  # §FLOW_
 
 
 
-def test_every_category_gets_an_entry(make_model, profiles):  # §FLOW_TASK_EMITS_ONE_ENTRY
+def test_every_category_gets_an_entry(make_model, profiles):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """Each satisfiable category emits its own id.
 
     on a model that can serve both produces a `.coding` and a `.chat`, so a
@@ -801,7 +801,7 @@ def test_every_category_gets_an_entry(make_model, profiles):  # §FLOW_TASK_EMIT
     assert {"multi.coding", "multi.chat", "multi"} <= set(ids), ids
 
 
-def test_every_model_gets_a_fallback(make_model, profiles):  # §FLOW_MODEL_FALLBACK_ENTRY
+def test_every_model_gets_a_fallback(make_model, profiles):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """A category cannot satisfy every model, but the fallback always can.
 
     floor on "a category that cannot be met emits nothing", so an untagged
@@ -824,7 +824,7 @@ def test_every_model_gets_a_fallback(make_model, profiles):  # §FLOW_MODEL_FALL
                             profs, TVARS)["models"]) == ["lonely"]
 
 
-def test_model_with_no_rung_at_all_emits_nothing(make_model, profiles):  # §FLOW_FALLBACK_CAN_EMIT_NOTHING
+def test_model_with_no_rung_at_all_emits_nothing(make_model, profiles):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """Even the fallback can fail. Then the model is absent, not emitted at
     a context it cannot hold.
 
@@ -836,7 +836,7 @@ def test_model_with_no_rung_at_all_emits_nothing(make_model, profiles):  # §FLO
     assert planner.plan().get("huge", []) == []
 
 
-def test_category_prefers_context_over_capability(make_model):  # §FLOW_VISION_SHED_BUYS_CONTEXT
+def test_category_prefers_context_over_capability(make_model):  # §SPEC_SPECIFICATION_TIERS
     """A category takes the rung buying the MOST context.
 
     The mirror of the fallback's rule, and the reason the two differ: coding
@@ -851,7 +851,7 @@ def test_category_prefers_context_over_capability(make_model):  # §FLOW_VISION_
     assert rung.ctx == 262144, "took the text-only rung for the context"
 
 
-def test_require_prevents_the_entry_emitted(make_model, profiles, tmp_path):  # §FLOW_REQUIRED_CAPABILITY_GATES_EXISTENCE
+def test_require_prevents_the_entry_emitted(make_model, profiles, tmp_path):  # §SPEC_SPECIFICATION_TIERS
     """`require` gates existence end to end, not just the helper.
 
     `Planner.can_meet` is the unit; this is the behaviour a client sees: a
@@ -876,7 +876,7 @@ def test_require_prevents_the_entry_emitted(make_model, profiles, tmp_path):  # 
     assert "" in names, "the fallback must still serve it"
 
 
-def test_shed_order_is_configurable(make_model):  # §FLOW_UNNAMED_CAPABILITIES_SHED_LAST
+def test_shed_order_is_configurable(make_model):  # §SPEC_SPECIFICATION_TIERS
     """What a category omits is shed in the `shed:` order, not a constant.
 
     category omits are shed last, in the order from `shed:`.
@@ -892,7 +892,7 @@ def test_shed_order_is_configurable(make_model):  # §FLOW_UNNAMED_CAPABILITIES_
                       frozenset({"draft", "vision"}))
 
 
-def test_fallback_slot_exponent_is_zero(make_model):  # §FLOW_FALLBACK_SLOT_EXPONENT_ZERO
+def test_fallback_slot_exponent_is_zero(make_model):  # §ALLOCATION_ALLOCATION_AUCTION
     """The fallback runs the slot solve with slots worth nothing.
 
     Exponent 0 is not a special case for "parallel 1": it is the ordinary
@@ -919,7 +919,7 @@ def test_fallback_slot_exponent_is_zero(make_model):  # §FLOW_FALLBACK_SLOT_EXP
     assert 0.0 in seen, seen
 
 
-def test_ties_go_to_more_slots(make_model):  # §FLOW_TIE_PREFERS_MORE_SLOTS
+def test_ties_go_to_more_slots(make_model):  # §ALLOCATION_ALLOCATION_AUCTION
     """Equal score resolves upward, not to the first candidate.
 
     score go to more slots, which is what lets a plentiful-VRAM model keep
@@ -958,7 +958,7 @@ def test_served_ctx_uses_the_task_context(make_model, profiles):
     assert served_ctx(tight, tasks) == 2048
 
 
-def test_fixed_role_parallelism_is_ignored(make_model, profiles, caplog):  # §FLOW_FIXED_ROLE_PARALLEL_IGNORED
+def test_fixed_role_parallelism_is_ignored(make_model, profiles, caplog):  # §ALLOCATION_ALLOCATION_AUCTION
     """A fixed-overhead role's declared `parallel:` is ignored with a note.
 
     Its slots would come straight out of the chat context, which is the
@@ -986,7 +986,7 @@ def _mp_profiles():
                                      "sacrifice": ["vision"]}})})
 
 
-def test_min_image_megapixels_keeps_vision(make_model, tmp_path):  # §FLOW_IMAGE_BUDGET_KEEPS_VISION
+def test_min_image_megapixels_keeps_vision(make_model, tmp_path):  # §VISION_CONTEXT_LLAMA_CPP
     """A resolution budget must be served, so vision cannot be shed.
 
     The category sacrifices vision; the model's declared budget overrides
@@ -1003,7 +1003,7 @@ def test_min_image_megapixels_keeps_vision(make_model, tmp_path):  # §FLOW_IMAG
     assert all("vision" not in d.require for d in demands)
 
 
-def test_no_budget_leaves_vision_shed_able(make_model, tmp_path):  # §FLOW_NO_BUDGET_LETS_VISION_SHED
+def test_no_budget_leaves_vision_shed_able(make_model, tmp_path):  # §VISION_CONTEXT_LLAMA_CPP
     """Without a budget the category's sacrifice order stands.
 
     """
@@ -1015,7 +1015,7 @@ def test_no_budget_leaves_vision_shed_able(make_model, tmp_path):  # §FLOW_NO_B
     assert demands and all("vision" not in d.keep for d in demands)
 
 
-def test_zero_budget_drops_the_vision_requirement(make_model, tmp_path):  # §FLOW_NO_BUDGET_LETS_VISION_SHED
+def test_zero_budget_drops_the_vision_requirement(make_model, tmp_path):  # §VISION_CONTEXT_LLAMA_CPP
     """min_image_megapixels: 0 means vision need not be served at all.
 
     """
@@ -1030,7 +1030,7 @@ def test_zero_budget_drops_the_vision_requirement(make_model, tmp_path):  # §FL
 
 
 
-def test_cpu_variant_refused_on_small_pool(profiles, caplog):  # §FLOW_HOST_POOL_CLAMPS_TO_ZERO
+def test_cpu_variant_refused_on_small_pool(profiles, caplog):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     # quad exceeds the host pool emits no id and logs the shortfall.
     import logging
     m = make("cpu", role="chat", device="cpu")
@@ -1043,7 +1043,7 @@ def test_cpu_variant_refused_on_small_pool(profiles, caplog):  # §FLOW_HOST_POO
     assert any("host pool" in r.message for r in caplog.records)
 
 
-def test_cpu_parallel_charge_flips_the_served_context(profiles):  # §FLOW_CPU_CHAT_SLOTS_USE_HOST_BUDGET
+def test_cpu_parallel_charge_flips_the_served_context(profiles):  # §SPEC_SPECIFICATION_ALLOCATION
     # its ram allocation. Two slots charge two KV pools and lower the served
     # context; a pool below the floor drops the serving.
     def ctx(parallel, host_mb):
@@ -1187,7 +1187,7 @@ def test_cpu_model_emits_nothing_without_a_host_pool(profiles):
     assert "cpu" not in plan
     assert "ucpu" not in plan
 
-def test_no_host_pool_never_gates(profiles, caplog):  # §FLOW_NO_HOST_POOL_NO_GATE
+def test_no_host_pool_never_gates(profiles, caplog):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     # pool the planner never refuses on host grounds.
     import logging
     m = make("cpu", role="chat", device="cpu")
@@ -1199,7 +1199,7 @@ def test_no_host_pool_never_gates(profiles, caplog):  # §FLOW_NO_HOST_POOL_NO_G
     assert "cpu" in plan
 
 
-def test_cpu_solve_measures_through_allow_cpu(profiles):  # §FLOW_CPU_SERVING_CHARGES_RAM_ONLY
+def test_cpu_solve_measures_through_allow_cpu(profiles):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     # measures the host-resident quad under allow_cpu.
     m = make("e", role="embeddings", device="cpu", context_length=8192)
     seen = {}
@@ -1222,7 +1222,7 @@ def test_cpu_solve_measures_through_allow_cpu(profiles):  # §FLOW_CPU_SERVING_C
 
 
 
-def test_metadata_packing_cpu_entry(profiles):  # §FLOW_ENTRY_PACKING_METADATA
+def test_metadata_packing_cpu_entry(profiles):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     m = make("cpk", role="chat", device="cpu")
     _fake_vram(m, (466, 0.057, 346))
     variants = Planner([m], profiles, fit_bin="unused",
@@ -1240,7 +1240,7 @@ def test_metadata_packing_cpu_entry(profiles):  # §FLOW_ENTRY_PACKING_METADATA
     assert "vram_mib" not in p
 
 
-def test_metadata_packing_gpu_entry(profiles):  # §FLOW_ENTRY_PACKING_METADATA
+def test_metadata_packing_gpu_entry(profiles):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     m = make("gpk", role="chat")
     _fake_vram(m, (466, 0.057, 346))
     variants = Planner([m], profiles, fit_bin="unused",
@@ -1257,7 +1257,7 @@ def test_metadata_packing_gpu_entry(profiles):  # §FLOW_ENTRY_PACKING_METADATA
     assert p["kv_per_token"] == 59769
 
 
-def test_cpu_chat_entry_inherits_the_global_ttl(profiles):  # §FLOW_TTL_MOST_SPECIFIC_WINS
+def test_cpu_chat_entry_inherits_the_global_ttl(profiles):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     # the top-level ttl, so no per-entry key is emitted.
     m = make("ttlcpu", role="chat", device="cpu")
     _fake_vram(m, (466, 0.057, 346))
@@ -1267,7 +1267,7 @@ def test_cpu_chat_entry_inherits_the_global_ttl(profiles):  # §FLOW_TTL_MOST_SP
     assert "ttl" not in entry
 
 
-def test_gpu_entry_has_no_ttl(profiles):  # §FLOW_TTL_MOST_SPECIFIC_WINS
+def test_gpu_entry_has_no_ttl(profiles):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     # the inherited/global TTL (no per-model ttl key emitted).
     m = make("ttlgpu", role="chat")
     _fake_vram(m, (466, 0.057, 346))

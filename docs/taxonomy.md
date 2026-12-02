@@ -21,7 +21,7 @@ The docs themselves form the registry as described in IDs.
 
 Code and tests use inline citations by taxonomy ID
 ```
-def test_flow_fill_claims_residuals(): # §FLOW_FILL_CLAIMS_RESIDUAL
+def test_flow_fill_claims_residuals(): # §ALLOCATION_ALLOCATION_AUCTION
 ```
 
 brief prose may follow. Other tests may cite a doc section until they are traced

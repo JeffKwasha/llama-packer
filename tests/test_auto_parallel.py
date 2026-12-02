@@ -215,7 +215,7 @@ def test_plan_pinned_ctx_searches_slots_only(make_model):
     assert variants[0].ctx_size == 32768
 
 
-def test_design_max_is_a_ceiling_not_a_floor(make_model):  # §FLOW_MAX_CONTEXT_ONLY_PIN
+def test_design_max_is_a_ceiling_not_a_floor(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """context_length: is what the model was built for, not what to serve.
 
     The floor is half the design context, and with VRAM to spare the slot
@@ -237,7 +237,7 @@ def test_design_max_is_a_ceiling_not_a_floor(make_model):  # §FLOW_MAX_CONTEXT_
     assert variants[0].ctx_size == 32768, "while holding the design cap"
 
 
-def test_explicit_max_context_still_pins_and_floors(make_model):  # §FLOW_MAX_CONTEXT_ONLY_PIN
+def test_explicit_max_context_still_pins_and_floors(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """--max-context is a real pin, so the old behaviour survives there.
 
     """
@@ -404,7 +404,7 @@ def _planner_with_pools(model, pools):
                    matrix_cfg={"auto_parallel": True})
 
 
-def test_default_pool_spare_reduces_the_emitted_pool(make_model):  # §FLOW_POOL_SPARE_REDUCES_POOL
+def test_default_pool_spare_reduces_the_emitted_pool(make_model):  # §PROFILES_AUTHORING_PROFILES_YAML
     from llama_packer.writer import Planner
 
     m = make_model("ap", backend="llama-server", role="chat",
@@ -437,7 +437,7 @@ def test_serving_pin_rejects_non_positive():
     assert p._serving_pin(_view()) is None
 
 
-def test_serving_pin_ignores_the_design_max():  # §FLOW_MAX_CONTEXT_ONLY_PIN
+def test_serving_pin_ignores_the_design_max():  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """context_length is a ceiling; --max-context is the pin.
 
     min_context: is a separate key, for expressing a serving floor.
@@ -452,7 +452,7 @@ def test_serving_pin_ignores_the_design_max():  # §FLOW_MAX_CONTEXT_ONLY_PIN
 
 
 
-def test_category_floor_beats_the_tools_heuristic():  # §FLOW_CATEGORY_BEATS_TOOLS_HEURISTIC
+def test_category_floor_beats_the_tools_heuristic():  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """Declaring the work must not make the model less satisfiable.
 
     `resolve_min_ctx` fell back to tools_min_ctx (131072) for any model
@@ -468,7 +468,7 @@ def test_category_floor_beats_the_tools_heuristic():  # §FLOW_CATEGORY_BEATS_TO
     assert resolve_min_ctx(view, category_floor=81920) == 81920
 
 
-def test_category_floor_never_overrides_the_operator():  # §FLOW_OPERATOR_FLOORS_OUTRANK_CATEGORY
+def test_category_floor_never_overrides_the_operator():  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """`min_context:` and --max-context are the operator's, not a guess.
 
     """
@@ -487,7 +487,7 @@ def test_multi_category_takes_the_heaviest():
     assert resolve_min_ctx(view, category_floor=133120) == 133120
 
 
-def test_cpu_served_chat_prices_slots_in_its_host_allocation(make_model):  # §FLOW_CPU_CHAT_SLOTS_USE_HOST_BUDGET
+def test_cpu_served_chat_prices_slots_in_its_host_allocation(make_model):  # §SPEC_SPECIFICATION_ALLOCATION
     # context and parallel inside its role's allocation in its pool.
     from llama_packer.profiles import Profiles as _P
     model = make_model("cpu-chat", role="chat", device="cpu",

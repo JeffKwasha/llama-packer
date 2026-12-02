@@ -10,20 +10,20 @@ from llama_packer.backends import BACKENDS
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_registry_invariants_hold():  # §ARCH_ENDPOINT_REGISTRY_SINGLE_OWNER
+def test_registry_invariants_hold():  # §SPEC_SPECIFICATION_BACKEND
     assert endpoints.check_registry() == []
 
 
-def test_registry_engine_table_matches_backends():  # §ARCH_ENDPOINT_REGISTRY_SINGLE_OWNER
+def test_registry_engine_table_matches_backends():  # §SPEC_SPECIFICATION_BACKEND
     for bound in BACKENDS.values():
         assert bound.endpoints == endpoints.ENGINE_ENDPOINTS[bound.engine.name]
 
 
-def test_registry_docs_agree():  # §ARCH_ENDPOINT_REGISTRY_SINGLE_OWNER
+def test_registry_docs_agree():  # §SPEC_SPECIFICATION_BACKEND
     assert endpoints.docs_agree(ROOT) == []
 
 
-def test_registry_engines_value_shape():  # §ARCH_ENDPOINT_REGISTRY_SINGLE_OWNER
+def test_registry_engines_value_shape():  # §SPEC_SPECIFICATION_BACKEND
     assert endpoints.validate_engines_value(None) == []
     assert endpoints.validate_engines_value("vllm") == []
     assert endpoints.validate_engines_value([]) == [

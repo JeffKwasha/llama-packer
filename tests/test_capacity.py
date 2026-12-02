@@ -28,7 +28,7 @@ def _variant(**kw):
     return SimpleNamespace(**base)
 
 
-def test_capacity_pools_are_gpu_budget_host_pool_and_role_singletons():  # §FLOW_EMITTED_POOLS_ARE_AVAILABLE
+def test_capacity_pools_are_gpu_budget_host_pool_and_role_singletons():  # §SPEC_SPECIFICATION_ALLOCATION_ROUTING
     # available GPU budget, the detected host pool, and one size-1 pool per
     # scheduling role.
     p = Planner([], Profiles({}), "fit", 32768, baseline_mb=4096,
@@ -39,14 +39,14 @@ def test_capacity_pools_are_gpu_budget_host_pool_and_role_singletons():  # §FLO
         assert p.capacity_pools[role] == 1
 
 
-def test_pools_ram_spare_shrinks_the_host_pool():  # §FLOW_POOL_SPARE_REDUCES_POOL
+def test_pools_ram_spare_shrinks_the_host_pool():  # §PROFILES_AUTHORING_PROFILES_YAML
     p = Planner([], Profiles({"pools": {"ram": {"spare": "2G"}}}), "fit",
                 32768, baseline_mb=4096, host_pool_mb=50000)
     assert p.capacity_pools["ram"] == 50000 - 2048
     assert p.host_pool_mb == 50000 - 2048
 
 
-def test_custom_role_gets_its_own_size_one_pool():  # §ARCH_ROLE_IS_OPERATOR_DATA
+def test_custom_role_gets_its_own_size_one_pool():  # §PROFILES_AUTHORING_PROFILES_YAML
     from llama_packer import roles
 
     try:
@@ -60,7 +60,7 @@ def test_custom_role_gets_its_own_size_one_pool():  # §ARCH_ROLE_IS_OPERATOR_DA
         roles.configure(None)
 
 
-def test_custom_role_entry_charges_its_own_pool():  # §ARCH_ROLE_IS_OPERATOR_DATA
+def test_custom_role_entry_charges_its_own_pool():  # §PROFILES_AUTHORING_PROFILES_YAML
     caps = _capacity_fields(
         _model(role="cat"),
         _variant(task_demands=(SimpleNamespace(role="cat"),)),
@@ -69,7 +69,7 @@ def test_custom_role_entry_charges_its_own_pool():  # §ARCH_ROLE_IS_OPERATOR_DA
     assert caps["capacities"]["cat"] == 1
 
 
-def test_capacity_fields_charge_gpu_ram_and_role():  # §FLOW_ENTRY_POOL_CHARGES_WITH_MARGIN
+def test_capacity_fields_charge_gpu_ram_and_role():  # §SPEC_SPECIFICATION_ALLOCATION_ROUTING
     # it consumes; chat entries also take their role's singleton slot.
     caps = _capacity_fields(_model(), _variant(), {"default": 30000,
                                                    "ram": 50000, "chat": 1},
@@ -78,7 +78,7 @@ def test_capacity_fields_charge_gpu_ram_and_role():  # §FLOW_ENTRY_POOL_CHARGES
     assert caps["evict_cost"] == 400  # 200 s load + 200 s prefill
 
 
-def test_capacity_fields_cpu_helper_charges_host_only():  # §FLOW_CPU_SERVING_CHARGES_RAM_ONLY
+def test_capacity_fields_cpu_helper_charges_host_only():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     # the host pool, never a GPU pool.
     caps = _capacity_fields(
         _model(on_cpu=True, size_mb=700, role="embeddings"),
@@ -90,7 +90,7 @@ def test_capacity_fields_cpu_helper_charges_host_only():  # §FLOW_CPU_SERVING_C
     assert caps["evict_cost"] == 7
 
 
-def test_capacity_evict_cost_ignores_prefill_for_stateless_roles():  # §FLOW_EVICT_COST_RELOAD_AND_PREFILL
+def test_capacity_evict_cost_ignores_prefill_for_stateless_roles():  # §SPEC_SPECIFICATION_ALLOCATION_ROUTING
     # pays the lost-prefill term; helpers pay reload time.
     caps = _capacity_fields(
         _model(role="rerank", size_mb=4000),
@@ -99,7 +99,7 @@ def test_capacity_evict_cost_ignores_prefill_for_stateless_roles():  # §FLOW_EV
     assert caps["evict_cost"] == 40
 
 
-def test_capacity_evict_cost_uses_sidecar_prompt_rate():  # §FLOW_EVICT_COST_RELOAD_AND_PREFILL
+def test_capacity_evict_cost_uses_sidecar_prompt_rate():  # §SPEC_SPECIFICATION_ALLOCATION_ROUTING
     # fleet default when pricing lost prefill.
     caps = _capacity_fields(
         _model(size_mb=20000, frontmatter={"pp_tps": 3000},
@@ -109,7 +109,7 @@ def test_capacity_evict_cost_uses_sidecar_prompt_rate():  # §FLOW_EVICT_COST_RE
     assert caps["evict_cost"] == 267  # 200 s load + 67 s prefill
 
 
-def test_capacity_unestimated_serving_uses_the_file_size_estimate():  # §FLOW_ENTRY_POOL_CHARGES_WITH_MARGIN
+def test_capacity_unestimated_serving_uses_the_file_size_estimate():  # §SPEC_SPECIFICATION_ALLOCATION_ROUTING
     # flagged, never the whole pool.
     caps = _capacity_fields(
         _model(size_mb=20000),

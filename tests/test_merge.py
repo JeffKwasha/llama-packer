@@ -60,7 +60,7 @@ def test_merge_base_expression_missing_below_skipped(caplog):
                for r in caplog.records)
 
 
-def test_merge_bad_base_expression_names_the_origin(caplog):  # §FLOW_BASE_ERROR_NAMES_ORIGIN
+def test_merge_bad_base_expression_names_the_origin(caplog):  # §DEVELOPMENT_CODEBASE_CLAIMS
     """A `base *` expression that cannot be evaluated warns naming the
     layer the expression came from, not a bare fact."""
     import logging

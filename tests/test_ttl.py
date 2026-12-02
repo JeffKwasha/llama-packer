@@ -19,33 +19,33 @@ def _task(ttl=None, role="chat"):
     return SimpleNamespace(ttl=ttl, role=role)
 
 
-def test_sidecar_wins_over_task_and_role():  # §FLOW_TTL_MOST_SPECIFIC_WINS
+def test_sidecar_wins_over_task_and_role():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     assert resolve_entry_ttl(
         _m(sidecar_keys=frozenset({"ttl"}), frontmatter={"ttl": 1800}),
         _task(ttl=3600), role_ttl=600) == 1800
 
 
-def test_task_wins_over_role_even_when_larger():  # §FLOW_TTL_MOST_SPECIFIC_WINS
+def test_task_wins_over_role_even_when_larger():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     # not the smallest.
     assert resolve_entry_ttl(_m(), _task(ttl=7200), role_ttl=600) == 7200
 
 
-def test_role_wins_when_nothing_more_specific():  # §FLOW_TTL_MOST_SPECIFIC_WINS
+def test_role_wins_when_nothing_more_specific():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     assert resolve_entry_ttl(_m(), _task(), role_ttl=600) == 600
 
 
-def test_zero_is_a_value_not_an_absence():  # §FLOW_TTL_MOST_SPECIFIC_WINS
+def test_zero_is_a_value_not_an_absence():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     assert resolve_entry_ttl(
         _m(sidecar_keys=frozenset({"ttl"}), frontmatter={"ttl": 0}),
         _task(ttl=3600), role_ttl=600) == 0
     assert resolve_entry_ttl(_m(), _task(ttl=0), role_ttl=600) == 0
 
 
-def test_device_entry_with_nothing_declared_inherits_the_top_level():  # §FLOW_TTL_MOST_SPECIFIC_WINS
+def test_device_entry_with_nothing_declared_inherits_the_top_level():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     assert resolve_entry_ttl(_m(), _task()) is None
 
 
-def test_role_ttl_reaches_a_helper_without_a_task_demand():  # §FLOW_TTL_MOST_SPECIFIC_WINS
+def test_role_ttl_reaches_a_helper_without_a_task_demand():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     assert resolve_entry_ttl(_m(on_cpu=True, role="embeddings"), None,
                              role_ttl=0) == 0
 

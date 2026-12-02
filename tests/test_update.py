@@ -749,7 +749,7 @@ def test_cpp_already_present_is_noop_for_pruning(tmp_path, monkeypatch):
     assert os.readlink(tmp_path / "server") == "llama-b10000"
 
 
-def test_cpp_truncated_dir_is_not_certified_as_installed(tmp_path,  # §DEPLOY_INSTALL_ATOMIC
+def test_cpp_truncated_dir_is_not_certified_as_installed(tmp_path,  # §INSTALL_SYSTEMD
                                                         monkeypatch, capsys):
     """An interrupted extraction must not read as a good install.
 
@@ -1113,7 +1113,7 @@ def test_cleanup_engine_versions_keeps_referenced(tmp_path):
     assert not (tmp_path / "audiocpp_server-v2").exists()
 
 
-def test_bare_run_plans_every_engine(monkeypatch, tmp_path):  # §DEPLOY_UPDATE_ALL_ENGINES
+def test_bare_run_plans_every_engine(monkeypatch, tmp_path):  # §INSTALL_SYSTEMD
     # contract — a bare run plans every engine, including the unverified ones.
     monkeypatch.setattr(upd.sys, "argv", ["update.py"])
     seen = []
@@ -1159,7 +1159,7 @@ def test_target_glob_selects_a_set():
     assert _sel("*") == upd.ALL_TARGETS
 
 
-def test_ambiguous_prefix_is_an_error_not_a_guess():  # §DEPLOY_AMBIGUOUS_SELECTOR_EXITS_NONZERO
+def test_ambiguous_prefix_is_an_error_not_a_guess():  # §INSTALL_SYSTEMD
     """
     non-zero instead of falling through to the default targets.
     """
@@ -1314,7 +1314,7 @@ def _bundle(install_dir, name):
     return d
 
 
-def test_prune_never_removes_the_bundle_a_symlink_points_at(tmp_path):  # §DEPLOY_PRUNE_KEEPS_SYMLINK_TARGET
+def test_prune_never_removes_the_bundle_a_symlink_points_at(tmp_path):  # §INSTALL_SYSTEMD
     """A bundle symlink names ``<dir>/<binary>``, not ``<dir>``.
 
     bundle a symlink points at.
@@ -1354,7 +1354,7 @@ def test_version_sort_key_orders_mixed_naming_schemes():
 
 
 
-def test_cpu_backend_does_not_install_vulkan(tmp_path, monkeypatch):  # §DEPLOY_CPU_CUDA_NEVER_VULKAN
+def test_cpu_backend_does_not_install_vulkan(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD
     """`update.py cpu` never installs Vulkan.
 
     DEFAULT_VERSION is "latest-vulkan", but an explicit backend
@@ -1629,7 +1629,7 @@ def test_dir_override_must_be_engine_equals_path():
         upd.parse_dir_overrides(["nope=/x"])
 
 
-def test_a_failed_target_is_reported_with_its_reason(  # §DEPLOY_UPDATE_ALL_ENGINES
+def test_a_failed_target_is_reported_with_its_reason(  # §INSTALL_SYSTEMD
         tmp_path, monkeypatch, capsys):
     # was not updated and why, instead of calling everything up to date.
     def _plan(engine, directory, *a, **k):

@@ -90,7 +90,7 @@ def test_llama_server_mtp_args(make_model):
                     "mtp_draft_p_min": 0.75}
 
 
-def test_llama_server_single_slot_draft_engine_survives_multi_slot(make_model):  # §FLOW_DSPARK_SURVIVES_MULTI_SLOT
+def test_llama_server_single_slot_draft_engine_survives_multi_slot(make_model):  # §SPEC_SPECIFICATION_DECODING_ENGINES
     # guard is gone after concurrent-request tests on build 12600.
     b = LlamaServerBackend()
     m = make_model("m", mtp=True, mtp_spec_type="draft-dspark")
@@ -275,7 +275,7 @@ def test_warn_unhandled(caplog):
     assert any("loras" in r.message for r in caplog.records)
 
 
-def test_warn_unhandled_names_the_sidecar(caplog):  # §FLOW_UNHANDLED_WARNING_NAMES_SIDECAR
+def test_warn_unhandled_names_the_sidecar(caplog):  # §DEVELOPMENT_CODEBASE_CLAIMS
     import logging
     b = get_backend("vllm")
     with caplog.at_level(logging.WARNING):
@@ -347,7 +347,7 @@ def test_infer_backend_gguf_prefers_llama_server(make_model):
     assert infer_backend(make_model("g"), {"llama_bin": "/opt/llama-server"}) == "llama-server"
 
 
-def test_infer_backend_gguf_image_goes_to_sd_server(make_model):  # §ARCH_ROLE_REGISTRY_CLOSED_ENDPOINTS
+def test_infer_backend_gguf_image_goes_to_sd_server(make_model):  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS
     from llama_packer.backends import infer_backend
     m = make_model("img", role="image")
     assert infer_backend(m, {"llama_bin": "/opt/llama-server",
@@ -561,7 +561,7 @@ def test_measurement_shape_stamps_builtin_ubatch(make_model):
         "--flash-attn on -ub 512"
 
 
-def test_measurement_shape_stamps_cpu_device(make_model):  # §FLOW_CPU_SHAPE_CARRIES_DEVICE_PIN
+def test_measurement_shape_stamps_cpu_device(make_model):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """A CPU-served model's measurement shape carries the device pin:
     fit-params reports host buffers under it, and a later device flip
     (sidecar edit) invalidates the persisted block by shape."""
@@ -776,7 +776,7 @@ def test_infer_backend_allowed_reorders_and_disables(make_model):
     assert infer_backend(m, avail, allowed=["nope", "vllm"]) == "vllm"
 
 
-def test_apply_overrides_backend_is_alien(make_model, caplog):  # §ARCH_AUTHORED_SIDECAR_DECLARES_ENGINES
+def test_apply_overrides_backend_is_alien(make_model, caplog):  # §SPEC_SPECIFICATION_BACKEND
     from llama_packer.scope import ScopeStack
     m = make_model("p", backend="vllm-docker")
     m.stub = False

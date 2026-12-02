@@ -43,7 +43,7 @@ def test_cpu_served_uses_cpu_layers(make_model):
     assert "--n-gpu-layers 0" in entry["cmd"]
 
 
-def test_capabilities_context_is_served_window(make_model):  # §FLOW_CAPABILITIES_CONTEXT_SERVED_WINDOW
+def test_capabilities_context_is_served_window(make_model):  # §SPEC_SPECIFICATION_METADATA
     model = make_model("m", backend="llama-server")
     _, entry = _build_entry(
         model, parallel=1, cache_type="q8_0",
@@ -58,7 +58,7 @@ def test_capabilities_context_is_served_window(make_model):  # §FLOW_CAPABILITI
     assert "--kv-unified-per-slot 131072" in entry["cmd"]
 
 
-def test_sidecar_lowers_max_output_tokens(make_model):  # §FLOW_MAX_OUTPUT_TOKENS_CANNOT_RAISE_WINDOW
+def test_sidecar_lowers_max_output_tokens(make_model):  # §SPEC_SPECIFICATION_METADATA
     # generation ceiling below the served window.
     model = make_model("m", backend="llama-server", max_output_tokens=32768)
     _, entry = _build_entry(
@@ -70,7 +70,7 @@ def test_sidecar_lowers_max_output_tokens(make_model):  # §FLOW_MAX_OUTPUT_TOKE
     assert entry["metadata"]["max_output_tokens"] == 32768
 
 
-def test_max_output_tokens_never_exceeds_the_served_window(make_model):  # §FLOW_MAX_OUTPUT_TOKENS_CANNOT_RAISE_WINDOW
+def test_max_output_tokens_never_exceeds_the_served_window(make_model):  # §SPEC_SPECIFICATION_METADATA
     # to the served window even when the sidecar asks for more.
     model = make_model("m", backend="llama-server", max_output_tokens=262144)
     _, entry = _build_entry(
@@ -341,7 +341,7 @@ def test_vision_capability_removed(make_model, caplog):
                for r in caplog.records if r.levelno >= logging.ERROR)
 
 
-def test_mmproj_capability_check_is_role_agnostic(make_model, tmp_path, caplog):  # §ARCH_MMPROJ_CHECK_IGNORES_ROLE_NAMES
+def test_mmproj_capability_check_is_role_agnostic(make_model, tmp_path, caplog):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     # operator-defined, so the companion/capability check cannot key on them.
     (tmp_path / "v-mmproj.gguf").write_bytes(b"x")
     warnings = {}
@@ -553,7 +553,7 @@ def test_write_yaml_preserves_heredoc_newlines(tmp_path, make_model):
     assert yaml.safe_load(text)["models"]["m"]["cmd"] == cmd
 
 
-def test_overallocation_guard_catches_an_injected_violation(make_model, caplog):  # §FLOW_NO_ENTRY_EXCEEDS_VRAM
+def test_overallocation_guard_catches_an_injected_violation(make_model, caplog):  # §SPEC_SPECIFICATION_ALLOCATION
     # An injected over-budget entry is removed at ERROR, never emitted.
     import logging
 
@@ -584,7 +584,7 @@ def test_overallocation_guard_catches_an_injected_violation(make_model, caplog):
     assert config["models"] == {}
 
 
-def test_overallocation_guard_is_quiet_when_the_plan_is_sane(make_model,  # §FLOW_OVERALLOCATION_GUARD_QUIET_WHEN_SANE
+def test_overallocation_guard_is_quiet_when_the_plan_is_sane(make_model,  # §SPEC_SPECIFICATION_ALLOCATION
                                                              monkeypatch, caplog):
     """The other half: silence when the plan is fine.
 

@@ -122,7 +122,7 @@ def test_render_unit_lists_only_present_gpu_nodes(monkeypatch):
     assert "card0" not in body
 
 
-def test_render_unit_lists_only_present_hidden_dirs(monkeypatch):  # §DEPLOY_INACCESSIBLE_PATHS_EXIST_ONLY
+def test_render_unit_lists_only_present_hidden_dirs(monkeypatch):  # §INSTALL_SYSTEMD
     # /efi is absent on a box without a separate ESP, and a missing path in
     # InaccessiblePaths= is a fatal namespace error (226/NAMESPACE) — the
     # service never starts. Only what exists may be listed.
@@ -137,14 +137,14 @@ def test_render_unit_lists_only_present_hidden_dirs(monkeypatch):  # §DEPLOY_IN
     assert not any("/efi" in ln for ln in directives)
 
 
-def test_inaccessible_paths_omits_absent(tmp_path):  # §DEPLOY_INACCESSIBLE_PATHS_EXIST_ONLY
+def test_inaccessible_paths_omits_absent(tmp_path):  # §INSTALL_SYSTEMD
     there = tmp_path / "there"
     there.mkdir()
     gone = tmp_path / "gone"
     assert ins.inaccessible_paths((str(there), str(gone))) == [str(there)]
 
 
-def test_unit_is_enableable():  # §DEPLOY_UNIT_IS_ENABLEABLE
+def test_unit_is_enableable():  # §INSTALL_SYSTEMD
     # Without [Install] WantedBy=, `systemctl enable` fails and the service
     # never comes back after a reboot.
     body = ins.TEMPLATE.read_text()
@@ -498,7 +498,7 @@ def test_report_resolved_quiet_when_hf_home_exists(tmp_path, caplog):
     assert not caplog.records, [r.message for r in caplog.records]
 
 
-def test_report_resolved_warns_when_hf_home_is_unreadable(tmp_path, monkeypatch,  # §DEPLOY_UNREADABLE_HF_HOME_WARNS
+def test_report_resolved_warns_when_hf_home_is_unreadable(tmp_path, monkeypatch,  # §INSTALL_SYSTEMD
                                                           caplog):
     """EACCES (an HF_HOME under /root, say) must warn, not raise.
 
@@ -529,7 +529,7 @@ def _install_unit(monkeypatch, unit, dir_, verify):
     return out, seen.get("p")
 
 
-def test_rejected_unit_leaves_the_previous_one_installed(tmp_path, monkeypatch):  # §DEPLOY_UNIT_VERIFIED_BEFORE_INSTALL
+def test_rejected_unit_leaves_the_previous_one_installed(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD
     """systemd re-reads the unit directory on any daemon-reload or at boot, so
     a unit that failed verification would become the one that starts -- not
     running now, but silently wrong once reloaded.
@@ -549,7 +549,7 @@ def test_rejected_unit_leaves_the_previous_one_installed(tmp_path, monkeypatch):
     assert not list(tmp_path.glob("*candidate*")), "candidate left behind"
 
 
-def test_candidate_name_is_a_valid_unit_name(tmp_path, monkeypatch):  # §DEPLOY_UNIT_VERIFIED_BEFORE_INSTALL
+def test_candidate_name_is_a_valid_unit_name(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD
     """systemd-analyze cannot parse "x.service.tmp".
 
     It prints "Failed to prepare filename: Invalid argument" and exits 0
@@ -565,7 +565,7 @@ def test_candidate_name_is_a_valid_unit_name(tmp_path, monkeypatch):  # §DEPLOY
     assert unit.is_file()
 
 
-def test_validate_runs_as_the_service_user(tmp_path, monkeypatch):  # §DEPLOY_VALIDATE_AS_SERVICE_USER
+def test_validate_runs_as_the_service_user(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD
     """The run directory is group-writable on purpose.
 
     Unlink+rename there needs only directory write permission, not ownership
@@ -590,7 +590,7 @@ def test_validate_runs_as_the_service_user(tmp_path, monkeypatch):  # §DEPLOY_V
     assert validate[0][:4] == ["runuser", "-u", "lemonade", "--"], validate[0]
 
 
-def test_probe_waits_for_a_slow_start(monkeypatch, capsys):  # §DEPLOY_PROBE_WAITS_FOR_SOCKET
+def test_probe_waits_for_a_slow_start(monkeypatch, capsys):  # §INSTALL_SYSTEMD
     """A single request races the socket against llama-swap's bind, so the
     probe must poll — otherwise it reports a dead service for one that came
     up fine, which is what it did on the first successful install.
@@ -623,7 +623,7 @@ def test_probe_waits_for_a_slow_start(monkeypatch, capsys):  # §DEPLOY_PROBE_WA
     assert "1 models" in capsys.readouterr().out
 
 
-def test_probe_gives_up_after_the_deadline(monkeypatch):  # §DEPLOY_PROBE_DEADLINE_WITH_JOURNAL_HINT
+def test_probe_gives_up_after_the_deadline(monkeypatch):  # §INSTALL_SYSTEMD
     import urllib.error
 
     clock = {"t": 0.0}

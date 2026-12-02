@@ -34,7 +34,7 @@ def test_parse_ctx_size_rejects_junk(raw):
     assert _parse_ctx_size(raw) is None
 
 
-def test_task_declares_device_and_max_context():  # §ARCH_ROLE_IS_OPERATOR_DATA
+def test_task_declares_device_and_max_context():  # §PROFILES_AUTHORING_PROFILES_YAML
     cat = TaskCatalogue.from_cfg({
         "spot": {"endpoint": CHAT, "device": 1,
                  "max_context": "8k", "min_context": "2k"},
@@ -133,7 +133,7 @@ def test_resolve_tasks_dedupes_repeats():
     assert [d.id for d in resolve_tasks(["chat", "chat"], cat)] == ["chat"]
 
 
-def test_resolve_tasks_ignores_unblessed_tag_with_warning(caplog):  # §FLOW_TASK_UNKNOWN_WARNS_IGNORED
+def test_resolve_tasks_ignores_unblessed_tag_with_warning(caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     cat = catalogue({"chat": {"min_context": "64k"}})
     with caplog.at_level("WARNING"):
         got = resolve_tasks(["chat", "code"], cat)
@@ -370,7 +370,7 @@ def test_ids_stable_when_context_changes(make_model):
     assert list(a["models"]) == list(b["models"]) == ["qwen38.coding.ti"]
 
 
-def test_untagged_gets_a_bare_id(make_model):  # §FLOW_MODEL_FALLBACK_ENTRY
+def test_untagged_gets_a_bare_id(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """No category, no context segment -- just the model.
 
     Every model emits an id: an untagged one is served on the bare minimums
@@ -386,7 +386,7 @@ def test_untagged_gets_a_bare_id(make_model):  # §FLOW_MODEL_FALLBACK_ENTRY
     assert config["models"]["plain"]["metadata"]["ctx_size"] == 131072
 
 
-def test_same_model_two_groups_disambiguated(make_model):  # §FLOW_ENTRY_ID_STABLE_ACROSS_REPACKS
+def test_same_model_two_groups_disambiguated(make_model):  # §SPEC_SPECIFICATION_FORMAT
     """
     disambiguator describes the serving and never the solve.
     """
@@ -404,7 +404,7 @@ def test_same_model_two_groups_disambiguated(make_model):  # §FLOW_ENTRY_ID_STA
                                       "qwen38.coding.ti-q8_0-vis"]
 
 
-def test_duplicate_ids_do_not_move_when_context_moves(make_model):  # §FLOW_ENTRY_ID_IGNORES_CONTEXT
+def test_duplicate_ids_do_not_move_when_context_moves(make_model):  # §SPEC_SPECIFICATION_FORMAT
     """The suffix must survive a repack that only changes VRAM.
 
     opencode/hermes cache ids at startup, so a context-derived suffix
@@ -435,7 +435,7 @@ def test_category_slugged_for_the_id(make_model):
     assert list(config["models"]) == ["m.my-code.t"]
 
 
-def test_unusable_category_name_falls_back_to_a_bare_id(make_model):  # §FLOW_UNSLUGGABLE_NAME_DROPS_SEGMENT
+def test_unusable_category_name_falls_back_to_a_bare_id(make_model):  # §SPEC_SPECIFICATION_FORMAT
     """A name that cannot survive slugging drops the segment, not the entry.
 
     segment, not the entry.
@@ -447,7 +447,7 @@ def test_unusable_category_name_falls_back_to_a_bare_id(make_model):  # §FLOW_U
     assert list(config["models"]) == ["m"]
 
 
-def test_require_gates_existence(make_model, tmp_path):  # §FLOW_REQUIRED_CAPABILITY_GATES_EXISTENCE
+def test_require_gates_existence(make_model, tmp_path):  # §SPEC_SPECIFICATION_TIERS
     """A model lacking a required capability does not satisfy the category.
 
     This is `require` and not `keep`: `keep` only forbids shedding, while a
@@ -480,7 +480,7 @@ def test_require_gates_existence(make_model, tmp_path):  # §FLOW_REQUIRED_CAPAB
     assert planner.can_meet(text_only, keeps)
 
 
-def test_shed_levels_are_prefixes_of_the_declared_order():  # §FLOW_SACRIFICE_ORDER_DRIVES_LADDER
+def test_shed_levels_are_prefixes_of_the_declared_order():  # §SPEC_SPECIFICATION_TIERS
     """`sacrifice: [draft]` must try draft first, not vision.
 
     A category that would rather keep vision and give up its draft has its
@@ -500,14 +500,14 @@ def test_shed_levels_are_prefixes_of_the_declared_order():  # §FLOW_SACRIFICE_O
         frozenset(), frozenset({"vision"}), frozenset({"vision", "draft"}))
 
 
-def test_required_capabilities_are_never_shed():  # §FLOW_REQUIRED_CAPABILITY_NEVER_SHED
+def test_required_capabilities_are_never_shed():  # §SPEC_SPECIFICATION_TIERS
     """
     """
     order = writer.shed_levels(("vision",), required=frozenset({"vision"}))
     assert frozenset({"vision"}) not in order, order
 
 
-def test_unnamed_capabilities_come_last_not_first():  # §FLOW_UNNAMED_CAPABILITIES_SHED_LAST
+def test_unnamed_capabilities_come_last_not_first():  # §SPEC_SPECIFICATION_TIERS
     """A category that names nothing still degrades, in the default order.
 
     Empty tuple is *no stated preference*, not *refuse to degrade* — the
@@ -540,7 +540,7 @@ def test_fallback_is_a_bare_minimum_category():
 
 
 
-def test_keep_protects_from_shedding_without_gating_existence():  # §FLOW_KEEP_FORBIDS_SHED_ONLY
+def test_keep_protects_from_shedding_without_gating_existence():  # §SPEC_SPECIFICATION_TIERS
     """`coding` refuses to drop MTP, but a model without MTP is still coding.
 
     Making this `require` would silently drop every coding model that has no
@@ -598,7 +598,7 @@ def test_keep_is_parsed_from_profiles():
 
 
 
-def test_task_ids_resolve_to_declared_demands():  # §FLOW_TASK_DECLARED_ONLY
+def test_task_ids_resolve_to_declared_demands():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """A sidecar's `tasks:` resolves to exactly what profiles.yaml declared.
 
     the sidecar tag; nothing infers or overrides it.
@@ -632,7 +632,7 @@ def test_usage_tag_not_declared_warns_and_is_ignored(caplog):
         r.message for r in caplog.records]
 
 
-def test_usage_warnings_lead_with_the_sidecar_name(caplog):  # §FLOW_WARNING_NAMES_SIDECAR
+def test_usage_warnings_lead_with_the_sidecar_name(caplog):  # §DEVELOPMENT_CODEBASE_CLAIMS
     """Every `tasks:` warning is about one sidecar, so it names it first.
 
     with the sidecar's name, so an operator can triage it by name.
@@ -651,7 +651,7 @@ def test_usage_warnings_lead_with_the_sidecar_name(caplog):  # §FLOW_WARNING_NA
     assert all(m.startswith("s1:") for m in warned), warned
 
 
-def test_audio_cpp_task_must_match_the_model_task(make_model, caplog):  # §ARCH_TASK_CATALOGUE_ONLY_VOCABULARY
+def test_audio_cpp_task_must_match_the_model_task(make_model, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     from llama_packer.discover import _warn_unsupported_values
 
     m = make_model("tts", tasks=["s2t"], audio_cpp={"family": "qwen3_tts",
@@ -663,7 +663,7 @@ def test_audio_cpp_task_must_match_the_model_task(make_model, caplog):  # §ARCH
 
 
 
-def test_a_declared_task_id_is_arbitrary(make_model, tmp_path):  # §ARCH_TASK_ID_IS_DECLARED_DATA
+def test_a_declared_task_id_is_arbitrary(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """A task id that appears nowhere in the code still serves.
 
     in profiles; only the endpoint and scheduling role are checked.
@@ -689,7 +689,7 @@ def test_a_declared_task_id_is_arbitrary(make_model, tmp_path):  # §ARCH_TASK_I
     assert list(config["models"]) == [f"qwen3-8b.{arbitrary}"]
 
 
-def test_an_undeclared_task_id_fails(make_model, caplog):  # §ARCH_TASK_ID_IS_DECLARED_DATA
+def test_an_undeclared_task_id_fails(make_model, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """The same arbitrary id, undeclared, is not a task.
 
     declared catalogue warns and produces no task entry.

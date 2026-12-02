@@ -40,7 +40,7 @@ def _run(budget, **kwargs):
                              llama_args="--flash-attn on", **kwargs)
 
 
-def test_fit_crash_records_argv_and_stderr(budget, artifact_dir, monkeypatch,  # §FLOW_FIT_FAILURE_RECORDS_EVIDENCE
+def test_fit_crash_records_argv_and_stderr(budget, artifact_dir, monkeypatch,  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
                                            caplog):
     def fake_run(cmd, **kwargs):
         assert kwargs["capture_output"] is True
@@ -70,7 +70,7 @@ def test_fit_crash_records_argv_and_stderr(budget, artifact_dir, monkeypatch,  #
     assert "failed to load model from file" in caplog.text
 
 
-def test_fit_crash_recorded_once_per_invocation(budget, artifact_dir,  # §FLOW_FIT_FAILURE_RECORDS_EVIDENCE
+def test_fit_crash_recorded_once_per_invocation(budget, artifact_dir,  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
                                                 monkeypatch, caplog):
     def fake_run(cmd, **kwargs):
         return subprocess.CompletedProcess(cmd, 1, "", "error: boom\n")
@@ -83,7 +83,7 @@ def test_fit_crash_recorded_once_per_invocation(budget, artifact_dir,  # §FLOW_
     assert caplog.text.count("fit-params crashed") == 1
 
 
-def test_fit_timeout_records_argv(budget, artifact_dir, monkeypatch):  # §FLOW_FIT_FAILURE_RECORDS_EVIDENCE
+def test_fit_timeout_records_argv(budget, artifact_dir, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     def fake_run(cmd, **kwargs):
         raise subprocess.TimeoutExpired(cmd, 60)
 
@@ -97,7 +97,7 @@ def test_fit_timeout_records_argv(budget, artifact_dir, monkeypatch):  # §FLOW_
     assert "-c 4096" in text
 
 
-def test_fit_unparseable_records_output(budget, artifact_dir, monkeypatch):  # §FLOW_FIT_FAILURE_RECORDS_EVIDENCE
+def test_fit_unparseable_records_output(budget, artifact_dir, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     def fake_run(cmd, **kwargs):
         return subprocess.CompletedProcess(cmd, 0, "not a fit-params log\n",
                                            "")

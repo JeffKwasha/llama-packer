@@ -232,7 +232,7 @@ def test_every_backend_uses_the_same_chain():
 
 
 
-def test_role_device_places_every_model_of_the_role(tmp_path):  # §FLOW_ROLE_DEVICE_PLACEMENT
+def test_role_device_places_every_model_of_the_role(tmp_path):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     # owns, indistinguishable from a sidecar device: cpu.
     from llama_packer import roles
     from llama_packer.discover import discover
@@ -253,7 +253,7 @@ def test_role_device_places_every_model_of_the_role(tmp_path):  # §FLOW_ROLE_DE
     assert by_stem["tts"].device == 1
 
 
-def test_role_device_does_not_override_a_sidecar(tmp_path):  # §FLOW_ROLE_DEVICE_PLACEMENT
+def test_role_device_does_not_override_a_sidecar(tmp_path):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     from llama_packer import roles
     from llama_packer.discover import discover
     root = tmp_path / "models"
@@ -361,7 +361,7 @@ def test_llama_server_profiles_bin_accepts_a_directory(tmp_path):
     assert llama_bin == str(binary.resolve())
 
 
-def test_llama_server_config_names_the_stable_link(tmp_path, monkeypatch):  # §DEPLOY_CONFIG_NAMES_STABLE_LINK
+def test_llama_server_config_names_the_stable_link(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD
     # 'The updater installs the engines': a config that names the link follows
     # an engine update instead of pinning the build it was generated against.
     base = tmp_path / "run"
@@ -390,7 +390,7 @@ def test_llama_server_profiles_bin_keeps_a_stable_link(tmp_path):
     assert bin_dir == str(build.parent)
 
 
-def test_llama_server_refuses_a_dangling_named_link(tmp_path):  # §DEPLOY_DANGLING_LINK_REFUSED
+def test_llama_server_refuses_a_dangling_named_link(tmp_path):  # §INSTALL_SYSTEMD
     # link with a missing target is refused, not emitted as a broken command.
     link = tmp_path / "llama-server"
     link.symlink_to(tmp_path / "llama-b9999/llama-server")
