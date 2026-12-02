@@ -167,20 +167,20 @@ def boom(*_a, **_k):
 
 
 
-def test_vendor_prefers_amd_smi(monkeypatch):
+def test_vendor_prefers_amd_smi(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(0, "{}"))))
     assert hardware.detect_gpu_vendor() == "amd"
 
 
-def test_vendor_falls_back_to_rocminfo(monkeypatch):
+def test_vendor_falls_back_to_rocminfo(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                rocm=Completed(0))))
     assert hardware.detect_gpu_vendor() == "amd"
 
 
-def test_vendor_falls_back_to_nvidia(monkeypatch):
+def test_vendor_falls_back_to_nvidia(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                rocm=Completed(1),
@@ -188,7 +188,7 @@ def test_vendor_falls_back_to_nvidia(monkeypatch):
     assert hardware.detect_gpu_vendor() == "nvidia"
 
 
-def test_vendor_nvidia_without_output_is_cpu(monkeypatch):
+def test_vendor_nvidia_without_output_is_cpu(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                rocm=Completed(1),
@@ -196,26 +196,26 @@ def test_vendor_nvidia_without_output_is_cpu(monkeypatch):
     assert hardware.detect_gpu_vendor() == "cpu"
 
 
-def test_vendor_nothing_available_is_cpu(monkeypatch):
+def test_vendor_nothing_available_is_cpu(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware.subprocess, "run", stub_run(tool_dispatch()))
     assert hardware.detect_gpu_vendor() == "cpu"
 
 
 
-def test_env_var_amd(monkeypatch):
+def test_env_var_amd(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(0, "{}"))))
     assert hardware.detect_gpu_env_var() == "ROCR_VISIBLE_DEVICES"
 
 
-def test_env_var_nvidia(monkeypatch):
+def test_env_var_nvidia(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                nvidia=Completed(0, "8192"))))
     assert hardware.detect_gpu_env_var() == "CUDA_VISIBLE_DEVICES"
 
 
-def test_env_var_inconclusive_defaults_to_rocm(monkeypatch):
+def test_env_var_inconclusive_defaults_to_rocm(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware.subprocess, "run", stub_run(tool_dispatch()))
     assert hardware.detect_gpu_env_var() == "ROCR_VISIBLE_DEVICES"
 
@@ -227,14 +227,14 @@ def test_env_var_inconclusive_defaults_to_rocm(monkeypatch):
     ("Not Supported", None),   # unified-memory host: caller falls back to RAM
     ("", None),
 ])
-def test_nvidia_vram_sentinels(monkeypatch, out, expected):
+def test_nvidia_vram_sentinels(monkeypatch, out, expected):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(nvidia=Completed(0, out))))
     assert hardware._detect_vram_nvidia() == expected
 
 
 
-def test_amd_vram_from_amd_smi_json(monkeypatch):
+def test_amd_vram_from_amd_smi_json(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     payload = '{"gpu_data":[{"mem_usage":{"total_vram":{"value":24576}}}]}'
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(0, payload))))
@@ -242,34 +242,34 @@ def test_amd_vram_from_amd_smi_json(monkeypatch):
 
 
 
-def test_baseline_from_amd_smi(monkeypatch):
+def test_baseline_from_amd_smi(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     payload = '{"gpu_data":[{"mem_usage":{"used_vram":{"value":1234}}}]}'
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(0, payload))))
     assert hardware.detect_vram_baseline_mb() == 1234
 
 
-def test_baseline_from_nvidia(monkeypatch):
+def test_baseline_from_nvidia(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                nvidia=Completed(0, "512"))))
     assert hardware.detect_vram_baseline_mb() == 512
 
 
-def test_baseline_nvidia_not_supported_is_zero(monkeypatch):
+def test_baseline_nvidia_not_supported_is_zero(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                nvidia=Completed(0, "Not Supported"))))
     assert hardware.detect_vram_baseline_mb() == 0
 
 
-def test_baseline_no_tools_is_zero(monkeypatch):
+def test_baseline_no_tools_is_zero(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware.subprocess, "run", stub_run(tool_dispatch()))
     assert hardware.detect_vram_baseline_mb() == 0
 
 
 
-def test_system_ram_parsed_from_free(monkeypatch):
+def test_system_ram_parsed_from_free(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     out = ("              total        used        free\n"
            "Mem:          131072       1000       90000\n")
     monkeypatch.setattr(hardware.subprocess, "run",
@@ -277,19 +277,19 @@ def test_system_ram_parsed_from_free(monkeypatch):
     assert hardware._detect_system_ram_mb() == 131072
 
 
-def test_pool_prefers_discrete_amd(monkeypatch):
+def test_pool_prefers_discrete_amd(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware, "_detect_vram_amd", lambda: 24576)
     monkeypatch.setattr(hardware, "_detect_vram_nvidia", lambda: 8192)
     assert hardware._detect_pool_mb() == (24576, False)
 
 
-def test_pool_uses_discrete_nvidia(monkeypatch):
+def test_pool_uses_discrete_nvidia(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware, "_detect_vram_amd", lambda: None)
     monkeypatch.setattr(hardware, "_detect_vram_nvidia", lambda: 8192)
     assert hardware._detect_pool_mb() == (8192, False)
 
 
-def test_pool_unified_when_nvidia_reports_na(monkeypatch):
+def test_pool_unified_when_nvidia_reports_na(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware, "_detect_vram_amd", lambda: None)
     monkeypatch.setattr(hardware, "_detect_vram_nvidia", lambda: None)
     monkeypatch.setattr(hardware, "_detect_system_ram_mb", lambda: 122880)
@@ -298,7 +298,7 @@ def test_pool_unified_when_nvidia_reports_na(monkeypatch):
     assert hardware._detect_pool_mb() == (122880, True)
 
 
-def test_pool_falls_back_to_system_ram_without_tools(monkeypatch):
+def test_pool_falls_back_to_system_ram_without_tools(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware, "_detect_vram_amd", lambda: None)
     monkeypatch.setattr(hardware, "_detect_vram_nvidia", lambda: None)
     monkeypatch.setattr(hardware, "_detect_system_ram_mb", lambda: 65536)
@@ -306,7 +306,7 @@ def test_pool_falls_back_to_system_ram_without_tools(monkeypatch):
     assert hardware._detect_pool_mb() == (65536, True)
 
 
-def test_pool_raises_clean_systemexit_when_undetectable(monkeypatch):
+def test_pool_raises_clean_systemexit_when_undetectable(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware, "_detect_vram_amd", lambda: None)
     monkeypatch.setattr(hardware, "_detect_vram_nvidia", lambda: None)
     monkeypatch.setattr(hardware.subprocess, "run", stub_run(tool_dispatch()))
@@ -316,30 +316,30 @@ def test_pool_raises_clean_systemexit_when_undetectable(monkeypatch):
         hardware._detect_pool_mb()
 
 
-def test_detect_vram_mb_returns_pool_total(monkeypatch):
+def test_detect_vram_mb_returns_pool_total(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (12345, True))
     assert hardware.detect_vram_mb() == 12345
 
 
 
-def test_from_args_explicit_vram_skips_detection(monkeypatch):
+def test_from_args_explicit_vram_skips_detection(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware, "_detect_pool_mb", boom)
     assert GpuProfile.from_args(vram="32G").vram_mb == 32 * 1024
 
 
-def test_from_args_yaml_vram_used_when_no_cli(monkeypatch):
+def test_from_args_yaml_vram_used_when_no_cli(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware, "_detect_pool_mb", boom)
     assert GpuProfile.from_args(yaml_hw={"vram": "16G"}).vram_mb == 16 * 1024
 
 
-def test_from_args_autodetects_when_unset(monkeypatch):
+def test_from_args_autodetects_when_unset(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (24576, False))
     p = GpuProfile.from_args()
     assert p.vram_mb == 24576
     assert p.baseline_mb == 0
 
 
-def test_from_args_family_precedence():
+def test_from_args_family_precedence():  # §SPEC_SPECIFICATION_DETECTION
     assert GpuProfile.from_args(vram="1G", gpu_family="rocm7",
                                 yaml_hw={"gpu_family": "cuda12"}).family == "rocm7"
     assert GpuProfile.from_args(vram="1G",
@@ -347,46 +347,46 @@ def test_from_args_family_precedence():
     assert GpuProfile.from_args(vram="1G").family == "default"
 
 
-def test_from_args_yaml_baseline_when_no_cli():
+def test_from_args_yaml_baseline_when_no_cli():  # §SPEC_SPECIFICATION_ALLOCATION
     p = GpuProfile.from_args(vram="1G", yaml_hw={"baseline_mb": "4G"})
     assert p.baseline_mb == 4 * 1024
 
 
-def test_from_args_cli_baseline_beats_yaml():
+def test_from_args_cli_baseline_beats_yaml():  # §SPEC_SPECIFICATION_ALLOCATION
     # Documented contract: explicit args > YAML > auto-detect.
     p = GpuProfile.from_args(vram="1G", baseline="2G",
                              yaml_hw={"baseline_mb": "4G"})
     assert p.baseline_mb == 2 * 1024
 
 
-def test_from_args_unified_folds_default_system_reserve(monkeypatch):
+def test_from_args_unified_folds_default_system_reserve(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
     p = GpuProfile.from_args()
     assert p.baseline_mb == max(0, _UNIFIED_SYSTEM_RESERVE_DEFAULT - _RESERVE_SYSTEM)
 
 
-def test_from_args_unified_system_knob_cli_beats_yaml(monkeypatch):
+def test_from_args_unified_system_knob_cli_beats_yaml(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
     p = GpuProfile.from_args(unified_system_mb="16G",
                              yaml_hw={"unified_system_mb": "32G"})
     assert p.baseline_mb == 16 * 1024 - _RESERVE_SYSTEM
 
 
-def test_from_args_explicit_baseline_disables_unified_folding(monkeypatch):
+def test_from_args_explicit_baseline_disables_unified_folding(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
     p = GpuProfile.from_args(baseline="2G")
     assert p.baseline_mb == 2 * 1024
 
 
 
-def test_detect_discrete_keeps_measured_baseline(monkeypatch):
+def test_detect_discrete_keeps_measured_baseline(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (24576, False))
     monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: 777)
     p = GpuProfile.detect()
     assert (p.vram_mb, p.baseline_mb) == (24576, 777)
 
 
-def test_detect_unified_folds_system_reserve(monkeypatch):
+def test_detect_unified_folds_system_reserve(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
     monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: 0)
     p = GpuProfile.detect()
