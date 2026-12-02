@@ -31,3 +31,6 @@ Tests with unclear/borderline/no appropriate `§ID`. No invented names.
 - tests/test_backends.py::test_fixed_overhead_backends_include_whisper -> §SPEC_SPECIFICATION_MANAGEMENT (FIXED_OVERHEAD_BACKENDS not explicit)
 - tests/test_backends.py::test_llama_server_unset_batch_ubatch_renders_no_flag -> §LLAMA_SERVER_BACKEND (None tier not explicit)
 - tests/test_backends.py::test_audio_cpp_* (many) -> §AUDIO_CPP_BACKEND_SIDECAR (audio.cpp recipe keys canonical thin; docs/backends/audio-cpp canonical; no invented)
+- tests/test_writer.py::test_emitted_config_plain_is_a_plain_dict -> §ARCHITECTURE_ARCHITECTURE_OWNS (`EmittedConfig.plain`; evidence `SPEC ### write_yaml`; canonical thin)
+- tests/test_writer.py::test_chat_models_still_have_no_proxy_fields -> §LLAMA_SWAP_THEM_CAPABILITIES (proxy non-proxied not explicit)
+- tests/test_writer.py::test_cache_type_and_parallel_not_in_metadata -> §SPEC_SPECIFICATION_METADATA (exclusion not explicit)
