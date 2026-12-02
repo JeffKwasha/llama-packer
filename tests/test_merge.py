@@ -12,24 +12,24 @@ from llama_packer.writer import _build_mode_params
 
 
 
-def test_merge_scalars_upper_wins():
+def test_merge_scalars_upper_wins():  # §SPEC_SPECIFICATION_RULES_RULE
     assert utils.merge_layer({"a": 1, "b": 2}, {"b": 3}) == {"a": 1, "b": 3}
 
 
-def test_merge_dicts_recurse():
+def test_merge_dicts_recurse():  # §SPEC_SPECIFICATION_RULES_RULE
     below = {"modes": {"coding": {"temperature": 0.5, "top_p": 0.9}}}
     above = {"modes": {"coding": {"temperature": 0.2}}}
     assert utils.merge_layer(below, above) == {
         "modes": {"coding": {"temperature": 0.2, "top_p": 0.9}}}
 
 
-def test_merge_lists_union_append_dedup():
+def test_merge_lists_union_append_dedup():  # §SPEC_SPECIFICATION_RULES_RULE
     assert utils.merge_layer({"capabilities": ["tools"]},
                              {"capabilities": ["image", "tools"]}) == {
         "capabilities": ["tools", "image"]}
 
 
-def test_merge_list_removal_syntax():
+def test_merge_list_removal_syntax():  # §SPEC_SPECIFICATION_RULES_RULE
     assert utils.merge_layer({"capabilities": ["tools", "image"]},
                              {"capabilities": ["-image"]}) == {
         "capabilities": ["tools"]}
@@ -39,20 +39,20 @@ def test_merge_list_removal_syntax():
         "capabilities": ["tools"]}
 
 
-def test_merge_none_deletes():
+def test_merge_none_deletes():  # §SPEC_SPECIFICATION_RULES_RULE
     assert utils.merge_layer({"top_p": 0.9, "temperature": 0.5},
                              {"top_p": None}) == {"temperature": 0.5}
     # Deleting a missing key is a no-op.
     assert utils.merge_layer({"a": 1}, {"b": None}) == {"a": 1}
 
 
-def test_merge_base_expression_against_below():
+def test_merge_base_expression_against_below():  # §SPEC_SPECIFICATION_RULES_RULE
     assert utils.merge_layer({"temperature": 1.0},
                              {"temperature": "base * 0.8"}) == {
         "temperature": 0.8}
 
 
-def test_merge_base_expression_missing_below_skipped(caplog):
+def test_merge_base_expression_missing_below_skipped(caplog):  # §SPEC_SPECIFICATION_RULES_RULE
     import logging
     with caplog.at_level(logging.WARNING, logger="llama_packer.utils"):
         assert utils.merge_layer({}, {"temperature": "base * 0.8"}) == {}
@@ -85,7 +85,7 @@ def test_merge_does_not_alias_inputs():
     assert above == {"d": {"y": 2}, "l": ["b"], "s": "v"}
 
 
-def test_resolve_params_none_deletes():
+def test_resolve_params_none_deletes():  # §SPEC_SPECIFICATION_RULES_RULE
     # profiles: coding: {top_p: None} drops the inherited top_p outright.
     assert utils.resolve_params({"top_p": None, "temperature": 0.2},
                                 {"top_p": 0.9, "temperature": 0.5}) == {
@@ -93,7 +93,7 @@ def test_resolve_params_none_deletes():
 
 
 
-def test_scope_defaults_lists_append():
+def test_scope_defaults_lists_append():  # §SPEC_SPECIFICATION_RULES_RULE
     from llama_packer.scope import ScopeStack
     stack = ScopeStack()
     stack.push({"defaults": {"capabilities": ["tools"]}}, origin="t")
@@ -103,7 +103,7 @@ def test_scope_defaults_lists_append():
     stack.pop()
 
 
-def test_scope_rules_append_and_delete(make_model):
+def test_scope_rules_append_and_delete(make_model):  # §SPEC_SPECIFICATION_RULES
     from llama_packer.scope import ScopeStack
     m = make_model("m", loras=["a.gguf"], cache_type="q8_0")
     stack = ScopeStack()
@@ -120,7 +120,7 @@ def test_scope_rules_append_and_delete(make_model):
 
 
 
-def test_sidecar_mode_inherits_profile_keys(make_model):
+def test_sidecar_mode_inherits_profile_keys(make_model):  # §SPEC_SPECIFICATION_MODES
     # (Single declared mode becomes the default → bare ${MODEL_ID} key.)
     m = make_model("m", modes={"coding": {"temperature": 0.2}})
     group = [("coding", {"temperature": 0.5, "top_p": 0.9, "min_p": 0.05})]
@@ -130,7 +130,7 @@ def test_sidecar_mode_inherits_profile_keys(make_model):
     assert params["${MODEL_ID}"]["min_p"] == 0.05
 
 
-def test_sidecar_mode_falls_back_to_defaults(make_model):
+def test_sidecar_mode_falls_back_to_defaults(make_model):  # §SPEC_SPECIFICATION_MODES
     # No same-named profile: layer over the fleet defaults.
     m = make_model("m", modes={"custom": {"temperature": 0.3},
                                "other": {"temperature": 0.4}})
@@ -142,7 +142,7 @@ def test_sidecar_mode_falls_back_to_defaults(make_model):
     assert params["${MODEL_ID}:other"]["temperature"] == 0.4
 
 
-def test_sidecar_mode_none_deletes_profile_key(make_model):
+def test_sidecar_mode_none_deletes_profile_key(make_model):  # §SPEC_SPECIFICATION_MODES
     m = make_model("m", modes={"coding": {"min_p": None}})
     group = [("coding", {"temperature": 0.5, "min_p": 0.05})]
     params = _build_mode_params(m, group, {})
@@ -151,7 +151,7 @@ def test_sidecar_mode_none_deletes_profile_key(make_model):
 
 
 
-def test_scope_defaults_intrinsic_warns(caplog):
+def test_scope_defaults_intrinsic_warns(caplog):  # §SPEC_SPECIFICATION_RULES_RULE
     import logging
     from llama_packer.scope import ScopeStack
     stack = ScopeStack()
@@ -164,7 +164,7 @@ def test_scope_defaults_intrinsic_warns(caplog):
     stack.pop()
 
 
-def test_sidecar_capability_removal_warns(tmp_path, caplog):
+def test_sidecar_capability_removal_warns(tmp_path, caplog):  # §SPEC_SPECIFICATION_RULES_RULE
     import logging
     from llama_packer import discover
     from llama_packer.scope import ScopeStack
@@ -180,7 +180,7 @@ def test_sidecar_capability_removal_warns(tmp_path, caplog):
 
 
 
-def test_block_resolves_and_views_split(make_model, tmp_path):
+def test_block_resolves_and_views_split(make_model, tmp_path):  # §SPEC_SPECIFICATION_METADATA_OPTIONS
     (tmp_path / "v-mmproj.gguf").write_bytes(b"mm")
     m = make_model("v", mmproj={"file": "v-mmproj.gguf",
                                 "capabilities": ["image"]})
@@ -193,7 +193,7 @@ def test_block_resolves_and_views_split(make_model, tmp_path):
     assert m.view_for(False) is m
 
 
-def test_bare_string_mmproj_errors(make_model, tmp_path):
+def test_bare_string_mmproj_errors(make_model, tmp_path):  # §SPEC_SPECIFICATION_METADATA_OPTIONS
     (tmp_path / "v-mmproj.gguf").write_bytes(b"mm")
     m = make_model("v", mmproj="v-mmproj.gguf")
     assert m.mmproj is None
@@ -201,14 +201,14 @@ def test_bare_string_mmproj_errors(make_model, tmp_path):
     assert "mapping" in m._override_error
 
 
-def test_block_denied_keys_error(make_model, tmp_path):
+def test_block_denied_keys_error(make_model, tmp_path):  # §SPEC_SPECIFICATION_METADATA_OPTIONS
     (tmp_path / "v-mmproj.gguf").write_bytes(b"mm")
     m = make_model("v", mmproj={"file": "v-mmproj.gguf", "role": "chat"})
     assert m.mmproj is None
     assert getattr(m, "_override_error", None) is not None
 
 
-def test_block_missing_file_warns_without_overlay(make_model, tmp_path):
+def test_block_missing_file_warns_without_overlay(make_model, tmp_path):  # §SPEC_SPECIFICATION_METADATA_OPTIONS
     m = make_model("v", mmproj={"file": "absent.gguf",
                                 "capabilities": ["image"]})
     assert m.mmproj is None
@@ -216,7 +216,7 @@ def test_block_missing_file_warns_without_overlay(make_model, tmp_path):
     assert m.view_for(True) is m
 
 
-def test_block_list_appends_to_base(make_model, tmp_path):
+def test_block_list_appends_to_base(make_model, tmp_path):  # §SPEC_SPECIFICATION_RULES_RULE
     (tmp_path / "v-mmproj.gguf").write_bytes(b"mm")
     m = make_model("v", capabilities=["tools"],
                    mmproj={"file": "v-mmproj.gguf",

@@ -20,7 +20,15 @@ ROOT = Path(__file__).resolve().parent.parent
 NONCANONICAL = {"todo.md", "todo", "history", "histories", "log", "status"}
 
 
+IGNORE_GENERATED = frozenset({
+    "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache",
+    "*.egg-info", "llama_packer.egg-info", "build", "dist", ".venv",
+    ".git", ".github", ".tox", ".coverage", ".nox", "htmlcov",
+})
 def canonical(f: str) -> bool:
+    parts = f.split("/")
+    if any(p in IGNORE_GENERATED or p.endswith(".egg-info") for p in parts):
+        return False
     if not (f == "SPEC.md" or f.startswith("docs/")):
         return False
     if f.startswith("docs/plans/") or f == "docs/plans":
