@@ -51,7 +51,7 @@ def eprint(*args) -> None:  # §INSTALL_SYSTEMD
     print(*args, file=sys.stderr)
 
 
-class ApiError(RuntimeError):  # §INSTALL_SYSTEMD
+class ApiError(RuntimeError):  # §INSTALL_SYSTEMD_ENGINES
     """GitHub API call failed with a message worth showing the user."""
 
 
@@ -75,7 +75,7 @@ def _parse_json(body: str):
         return None
 
 
-def gh_api(url: str):  # §INSTALL_SYSTEMD
+def gh_api(url: str):  # §INSTALL_SYSTEMD_ENGINES
     """GET a GitHub API URL and return the parsed JSON body.
 
     Uses curl rather than urllib: this box reaches the network through a
@@ -169,7 +169,7 @@ def _release_rank(release: dict):
     return (_release_date(release), version_sort_key(tag))
 
 
-def select_release(releases: list, channel: str, tag_re: str,  # §INSTALL_SYSTEMD
+def select_release(releases: list, channel: str, tag_re: str,  # §INSTALL_SYSTEMD_ENGINES
                    asset_pattern: str = "") -> dict | None:
     """Newest usable release whose tag matches and whose assets match."""
     candidates = [
@@ -185,7 +185,7 @@ def select_release(releases: list, channel: str, tag_re: str,  # §INSTALL_SYSTE
     return None
 
 
-def find_asset_entry(payload, pattern: str) -> dict:  # §INSTALL_SYSTEMD
+def find_asset_entry(payload, pattern: str) -> dict:  # §INSTALL_SYSTEMD_ENGINES
     if not isinstance(payload, dict):
         return {}
     for asset in payload.get("assets", []) or []:
@@ -194,12 +194,12 @@ def find_asset_entry(payload, pattern: str) -> dict:  # §INSTALL_SYSTEMD
     return {}
 
 
-def find_asset(payload, pattern: str) -> str:  # §INSTALL_SYSTEMD
+def find_asset(payload, pattern: str) -> str:  # §INSTALL_SYSTEMD_ENGINES
     """First browser_download_url in a release whose URL matches ``pattern``."""
     return find_asset_entry(payload, pattern).get("browser_download_url", "")
 
 
-def latest_llama_cpp_tag(asset_pattern: str = "") -> str:  # §INSTALL_SYSTEMD
+def latest_llama_cpp_tag(asset_pattern: str = "") -> str:  # §INSTALL_SYSTEMD_ENGINES
     """Newest llama.cpp build tag that carries a prebuilt Linux asset.
 
     llama.cpp publishes a source-only semver tag and a build tag on the same
@@ -211,18 +211,18 @@ def latest_llama_cpp_tag(asset_pattern: str = "") -> str:  # §INSTALL_SYSTEMD
     return release.get("tag_name", "") if release else ""
 
 
-def latest_llama_swap_tag() -> str:  # §INSTALL_SYSTEMD
+def latest_llama_swap_tag() -> str:  # §INSTALL_SYSTEMD_ENGINES
     release = select_release(
         _releases(gh_api(f"{LLAMA_SWAP_REPO}/releases")),
         "stable", r"v[0-9]+")
     return release.get("tag_name", "") if release else ""
 
 
-def release_assets(url: str):  # §INSTALL_SYSTEMD
+def release_assets(url: str):  # §INSTALL_SYSTEMD_ENGINES
     return gh_api(url)
 
 
-class ArchError(ValueError):  # §INSTALL_SYSTEMD
+class ArchError(ValueError):  # §INSTALL_SYSTEMD_ENGINES
     """An --arch spelling that is not in the table."""
 
 
@@ -265,7 +265,7 @@ ARCH_SD = {
 }
 
 
-def arch_arg(value: str) -> str:  # §INSTALL_SYSTEMD
+def arch_arg(value: str) -> str:  # §INSTALL_SYSTEMD_ENGINES
     """argparse type for --arch: accepted only if some resolver knows it."""
     if not value:
         return value
@@ -276,7 +276,7 @@ def arch_arg(value: str) -> str:  # §INSTALL_SYSTEMD
         + ", ".join(sorted(set(ARCH_CPP) | set(ARCH_SWAP) | set(ARCH_SD))))
 
 
-def get_llama_swap_arch(override: str = "") -> str:  # §INSTALL_SYSTEMD
+def get_llama_swap_arch(override: str = "") -> str:  # §INSTALL_SYSTEMD_ENGINES
     if override:
         return _normalize(override, ARCH_SWAP)
     machine = platform.machine()
@@ -287,7 +287,7 @@ def get_llama_swap_arch(override: str = "") -> str:  # §INSTALL_SYSTEMD
     return "linux_amd64"
 
 
-def get_llama_cpp_arch(override: str = "") -> str:  # §INSTALL_SYSTEMD
+def get_llama_cpp_arch(override: str = "") -> str:  # §INSTALL_SYSTEMD_ENGINES
     if override:
         return _normalize(override, ARCH_CPP)
     machine = platform.machine()
@@ -300,7 +300,7 @@ def get_llama_cpp_arch(override: str = "") -> str:  # §INSTALL_SYSTEMD
     return "x64"
 
 
-def get_sd_arch(override: str = "") -> str:  # §INSTALL_SYSTEMD
+def get_sd_arch(override: str = "") -> str:  # §INSTALL_SYSTEMD_ENGINES
     """stable-diffusion.cpp spells the architecture ``x86_64`` / ``aarch64``."""
     if override:
         return _normalize(override, ARCH_SD)
@@ -322,7 +322,7 @@ def _is_venv(path: Path) -> bool:
 
 
 @dataclass
-class InstallUnit:  # §INSTALL_SYSTEMD
+class InstallUnit:  # §INSTALL_SYSTEMD_INSTALLS
     """How one target's installs are recognized on disk."""
 
     key: str
@@ -402,7 +402,7 @@ for _key, _primary, _versioned, _env in (
     )
 
 
-def tools_root() -> Path:  # §INSTALL_SYSTEMD
+def tools_root() -> Path:  # §INSTALL_SYSTEMD_INSTALLS
     """The tools directory this run updates, from where it was run.
 
     Run from the install directory, it is that directory's ``tools/``; run
@@ -415,7 +415,7 @@ def tools_root() -> Path:  # §INSTALL_SYSTEMD
     return cwd / "tools"
 
 
-def install_root() -> Path:  # §INSTALL_SYSTEMD
+def install_root() -> Path:  # §INSTALL_SYSTEMD_INSTALLS
     """The directory that holds ``tools/`` for this run."""
     tools = tools_root()
     return tools.parent if tools.name == "tools" else tools
@@ -443,7 +443,7 @@ def _discovery_candidates() -> list[Path]:
     return [tools] if here == tools else [tools, here]
 
 
-def resolve_install_dirs(  # §INSTALL_SYSTEMD
+def resolve_install_dirs(  # §INSTALL_SYSTEMD_ENGINES
     overrides: dict[str, str] | None = None,
 ) -> dict[str, tuple[Path, str]]:
     """Directory and reason per engine; docs/install.md §Where an update installs."""
@@ -478,7 +478,7 @@ def resolve_install_dirs(  # §INSTALL_SYSTEMD
     return resolved
 
 
-def parse_dir_overrides(values: list[str] | None) -> dict[str, str]:  # §INSTALL_SYSTEMD
+def parse_dir_overrides(values: list[str] | None) -> dict[str, str]:  # §INSTALL_SYSTEMD_INSTALLS
     """``["audio=/x", "bad"]`` -> ``{"audio": "/x"}``; a bad one is an error."""
     out: dict[str, str] = {}
     for raw in values or []:
@@ -496,7 +496,7 @@ def parse_dir_overrides(values: list[str] | None) -> dict[str, str]:  # §INSTAL
     return out
 
 
-def report_install_dirs(dirs: dict[str, tuple[Path, str]]) -> None:  # §INSTALL_SYSTEMD
+def report_install_dirs(dirs: dict[str, tuple[Path, str]]) -> None:  # §INSTALL_SYSTEMD_INSTALLS
     """Print where each target will be updated, and how that was decided."""
     print("\nInstall locations:")
     width = max((len(k) for k in dirs), default=4)
@@ -518,7 +518,7 @@ def _can_prune(path: Path) -> bool:
         return False
 
 
-def highest_installed(install_dir: Path) -> int:  # §INSTALL_SYSTEMD
+def highest_installed(install_dir: Path) -> int:  # §INSTALL_SYSTEMD_ENGINES
     """Highest installed llama.cpp build number among llama-b<NNNN> dirs."""
     highest = 0
     for entry in install_dir.glob("llama-b[0-9]*"):
@@ -528,14 +528,14 @@ def highest_installed(install_dir: Path) -> int:  # §INSTALL_SYSTEMD
     return highest
 
 
-def cpp_build_number(tag: str) -> int | None:  # §INSTALL_SYSTEMD
+def cpp_build_number(tag: str) -> int | None:  # §INSTALL_SYSTEMD_ENGINES
     """11507 from 'b11507'; None when the tag has no numeric build part."""
     tag = tag.removeprefix("b")
     return int(tag) if tag.isdigit() else None
 
 
 @contextlib.contextmanager
-def dir_lock(install_dir: Path):  # §INSTALL_SYSTEMD
+def dir_lock(install_dir: Path):  # §INSTALL_SYSTEMD_ENGINES
     """One run at a time per directory.
 
     Without it, two runs sharing a tree delete each other's ``.stage-*`` as
@@ -564,7 +564,7 @@ def dir_lock(install_dir: Path):  # §INSTALL_SYSTEMD
 
 
 @contextlib.contextmanager
-def staging(install_dir: Path, label: str):  # §INSTALL_SYSTEMD
+def staging(install_dir: Path, label: str):  # §INSTALL_SYSTEMD_ENGINES
     """Scratch space *on the destination filesystem*, removed on exit.
 
     Promotion is an ``os.rename`` within one filesystem, so a versioned name
@@ -578,7 +578,7 @@ def staging(install_dir: Path, label: str):  # §INSTALL_SYSTEMD
         shutil.rmtree(path, ignore_errors=True)
 
 
-def promote(src: Path, target: Path, trash: Path) -> None:  # §INSTALL_SYSTEMD
+def promote(src: Path, target: Path, trash: Path) -> None:  # §INSTALL_SYSTEMD_ENGINES
     """Move a fully-built path into its final name, atomically."""
     if target.exists() or target.is_symlink():
         aside, n = trash / f".superseded-{target.name}", 0
@@ -589,7 +589,7 @@ def promote(src: Path, target: Path, trash: Path) -> None:  # §INSTALL_SYSTEMD
     os.rename(src, target)
 
 
-def is_real_file(path: Path) -> bool:  # §INSTALL_SYSTEMD
+def is_real_file(path: Path) -> bool:  # §INSTALL_SYSTEMD_ENGINES
     """True for a regular file, false for a symlink -- even a valid one.
 
     tarfile's ``data`` filter vets a member's *name* and drops setuid bits,
@@ -601,7 +601,7 @@ def is_real_file(path: Path) -> bool:  # §INSTALL_SYSTEMD
     return path.is_file() and not path.is_symlink()
 
 
-def extract_tar_gz(archive: Path, dest: Path) -> None:  # §INSTALL_SYSTEMD
+def extract_tar_gz(archive: Path, dest: Path) -> None:  # §INSTALL_SYSTEMD_ENGINES
     with tarfile.open(archive, "r:gz") as tf:
         # No try/except fallback: on an interpreter without `filter` the
         # unfiltered call is full CVE-2007-4559 traversal, and silently
@@ -609,7 +609,7 @@ def extract_tar_gz(archive: Path, dest: Path) -> None:  # §INSTALL_SYSTEMD
         tf.extractall(dest, filter="data")  # Python >= 3.11.4, 3.12+
 
 
-def extract_zip(archive: Path, dest: Path) -> None:  # §INSTALL_SYSTEMD
+def extract_zip(archive: Path, dest: Path) -> None:  # §INSTALL_SYSTEMD_ENGINES
     """Extract a zip release (stable-diffusion.cpp ships these, not tarballs).
 
     ``extractall`` writes every member as a regular file, symlink members
@@ -623,14 +623,14 @@ def extract_zip(archive: Path, dest: Path) -> None:  # §INSTALL_SYSTEMD
         zf.extractall(dest)
 
 
-def extract_archive(archive: Path, dest: Path, fmt: str = "tar.gz") -> None:  # §INSTALL_SYSTEMD
+def extract_archive(archive: Path, dest: Path, fmt: str = "tar.gz") -> None:  # §INSTALL_SYSTEMD_ENGINES
     if fmt == "zip":
         extract_zip(archive, dest)
     else:
         extract_tar_gz(archive, dest)
 
 
-def download(url: str, dest: Path, *, quiet: bool = True) -> None:  # §INSTALL_SYSTEMD
+def download(url: str, dest: Path, *, quiet: bool = True) -> None:  # §INSTALL_SYSTEMD_ENGINES
     """Download url to dest with curl (--fail so HTTP errors don't land on disk)."""
     cmd = ["curl", "-fSL", "--retry", "3", "--retry-delay", "2"]
     if quiet:
@@ -639,7 +639,7 @@ def download(url: str, dest: Path, *, quiet: bool = True) -> None:  # §INSTALL_
     subprocess.run(cmd, check=True)
 
 
-def fetch(url: str, dest: Path, label: str) -> bool:  # §INSTALL_SYSTEMD
+def fetch(url: str, dest: Path, label: str) -> bool:  # §INSTALL_SYSTEMD_ENGINES
     """Download with a visible progress line, or report the failure."""
     print(f"Downloading {label}...")
     try:
@@ -650,7 +650,7 @@ def fetch(url: str, dest: Path, label: str) -> bool:  # §INSTALL_SYSTEMD
     return True
 
 
-def sha256_file(path: Path) -> str:  # §INSTALL_SYSTEMD
+def sha256_file(path: Path) -> str:  # §INSTALL_SYSTEMD_ENGINES
     digest = hashlib.sha256()
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
@@ -658,7 +658,7 @@ def sha256_file(path: Path) -> str:  # §INSTALL_SYSTEMD
     return digest.hexdigest()
 
 
-def replace_symlink(link: Path, target: str) -> None:  # §INSTALL_SYSTEMD
+def replace_symlink(link: Path, target: str) -> None:  # §INSTALL_SYSTEMD_ENGINES
     """ln -snf target link"""
     if link.is_symlink() or link.exists():
         link.unlink()
@@ -669,7 +669,7 @@ def _no_exec(path: Path) -> None:
     os.chmod(path, stat.S_IMODE(path.stat().st_mode) & ~0o111)
 
 
-def expected_sha256(checksums_path: Path, archive_name: str) -> str:  # §INSTALL_SYSTEMD
+def expected_sha256(checksums_path: Path, archive_name: str) -> str:  # §INSTALL_SYSTEMD_ENGINES
     lines = checksums_path.read_text(errors="replace").splitlines()
     for line in lines:
         if f"  {archive_name}" in line:
@@ -680,7 +680,7 @@ def expected_sha256(checksums_path: Path, archive_name: str) -> str:  # §INSTAL
     return ""
 
 
-def verify_archive(archive: Path, archive_name: str, payload, policy: str,  # §INSTALL_SYSTEMD
+def verify_archive(archive: Path, archive_name: str, payload, policy: str,  # §INSTALL_SYSTEMD_ENGINES
                    install_dir: Path) -> bool:
     """Check the archive against ``checksums.txt`` when one is published.
 
@@ -728,7 +728,7 @@ def verify_archive(archive: Path, archive_name: str, payload, policy: str,  # §
 
 
 @dataclass
-class Engine:  # §INSTALL_SYSTEMD
+class Engine:  # §INSTALL_SYSTEMD_ENGINES
     """One target installed as a versioned entry plus a stable name.
 
     ``kind`` is the archive shape: ``single`` promotes one executable file,
@@ -896,7 +896,7 @@ KNOWN_BACKENDS = ("vulkan", "rocm", "hip", "cuda", "cpu")
 ARCH_RESOLVERS = {"cpp": get_llama_cpp_arch, "sd": get_sd_arch}
 
 
-def engine_arch(engine: Engine, override: str = "") -> str:  # §INSTALL_SYSTEMD
+def engine_arch(engine: Engine, override: str = "") -> str:  # §INSTALL_SYSTEMD_ENGINES
     return ARCH_RESOLVERS[engine.arch](override)
 
 
@@ -924,7 +924,7 @@ TARGET_ALIASES: dict[str, tuple[str, ...]] = {
 #: make that one-letter shorthand ambiguous.
 ALL_ALIASES = ("all",)
 
-class TargetError(ValueError):  # §INSTALL_SYSTEMD
+class TargetError(ValueError):  # §INSTALL_SYSTEMD_ENGINES
     """A target selector matched nothing, or matched too much."""
 
 
@@ -936,7 +936,7 @@ def _alias_index() -> dict[str, str]:
     return index
 
 
-def resolve_target(token: str, index: dict[str, str]) -> tuple[str, ...] | None:  # §INSTALL_SYSTEMD
+def resolve_target(token: str, index: dict[str, str]) -> tuple[str, ...] | None:  # §INSTALL_SYSTEMD_ENGINES
     """Target names a selector token, or None if it is not a selector.
 
     Exact alias first (the only tier ``all`` answers to), then globs, then a
@@ -962,7 +962,7 @@ def resolve_target(token: str, index: dict[str, str]) -> tuple[str, ...] | None:
     return None
 
 
-def resolve_targets(tokens: list[str]) -> tuple[str, ...]:  # §INSTALL_SYSTEMD
+def resolve_targets(tokens: list[str]) -> tuple[str, ...]:  # §INSTALL_SYSTEMD_ENGINES
     """Turn positional target selectors into a deduplicated target list."""
     index = _alias_index()
     chosen: list[str] = []
@@ -976,7 +976,7 @@ def resolve_targets(tokens: list[str]) -> tuple[str, ...]:  # §INSTALL_SYSTEMD
     return tuple(t for t in ALL_TARGETS if t in chosen)
 
 
-def version_sort_key(name: str) -> tuple[tuple[int, ...], str]:  # §INSTALL_SYSTEMD
+def version_sort_key(name: str) -> tuple[tuple[int, ...], str]:  # §INSTALL_SYSTEMD_ENGINES
     """Order versioned names by their numbers, not their letters.
 
     ``master-999`` must not outrank ``master-1000``, and ``v0.10.0`` must
@@ -986,7 +986,7 @@ def version_sort_key(name: str) -> tuple[tuple[int, ...], str]:  # §INSTALL_SYS
     return digits, name
 
 
-def versioned_entries(engine: Engine, install_dir: Path) -> list[Path]:  # §INSTALL_SYSTEMD
+def versioned_entries(engine: Engine, install_dir: Path) -> list[Path]:  # §INSTALL_SYSTEMD_ENGINES
     """This engine's versioned entries, newest first."""
     if not engine.versioned or not install_dir.is_dir():
         return []
@@ -1000,7 +1000,7 @@ def versioned_entries(engine: Engine, install_dir: Path) -> list[Path]:  # §INS
     return entries
 
 
-def find_extracted(root: Path, names: tuple[str, ...]) -> Path | None:  # §INSTALL_SYSTEMD
+def find_extracted(root: Path, names: tuple[str, ...]) -> Path | None:  # §INSTALL_SYSTEMD_ENGINES
     """Locate the server binary in an extracted tree."""
     for name in names:
         candidate = root / name
@@ -1011,7 +1011,7 @@ def find_extracted(root: Path, names: tuple[str, ...]) -> Path | None:  # §INST
     return matches[0] if matches else None
 
 
-def bundle_root(root: Path) -> Path:  # §INSTALL_SYSTEMD
+def bundle_root(root: Path) -> Path:  # §INSTALL_SYSTEMD_ENGINES
     """The directory to install whole for a bundle.
 
     Release tarballs wrap their contents in a single directory named after
@@ -1037,7 +1037,7 @@ def _engine_is_intact(engine: Engine, path: Path) -> bool:
     return find_extracted(path, engine.names) is not None
 
 
-def current_engine_tag(engine: Engine, install_dir: Path) -> str:  # §INSTALL_SYSTEMD
+def current_engine_tag(engine: Engine, install_dir: Path) -> str:  # §INSTALL_SYSTEMD_ENGINES
     for entry in versioned_entries(engine, install_dir):
         if _engine_is_intact(engine, entry):
             return engine.tag_from_name(entry.name)
@@ -1062,7 +1062,7 @@ def _normalize_tag(engine: Engine, requested: str) -> str:
     return tag
 
 
-def split_cpp_version(version: str) -> tuple[str, str]:  # §INSTALL_SYSTEMD
+def split_cpp_version(version: str) -> tuple[str, str]:  # §INSTALL_SYSTEMD_ENGINES
     """``(backend, tag)`` from llama.cpp's legacy version token.
 
     llama.cpp predates the shared backend vocabulary and takes it as part of
@@ -1084,7 +1084,7 @@ def split_cpp_version(version: str) -> tuple[str, str]:  # §INSTALL_SYSTEMD
     return backend, "" if tag == "latest" else tag
 
 
-def resolve_engine_tag(engine: Engine, arch: str, requested: str = "",  # §INSTALL_SYSTEMD
+def resolve_engine_tag(engine: Engine, arch: str, requested: str = "",  # §INSTALL_SYSTEMD_ENGINES
                        backend: str = "") -> str:
     """Newest tag matching ``tag_re`` that carries our asset.
 
@@ -1106,7 +1106,7 @@ def resolve_engine_tag(engine: Engine, arch: str, requested: str = "",  # §INST
 
 
 @dataclass
-class Plan:  # §INSTALL_SYSTEMD
+class Plan:  # §INSTALL_SYSTEMD_ENGINES
     """One target's resolved decision: current state, candidate, destination."""
 
     engine: Engine
@@ -1147,7 +1147,7 @@ def _not_found_error(engine: Engine, tag: str) -> str:
     return f"Error: {engine.label} version {tag} not found"
 
 
-def plan_engine(engine: Engine, install_dir: Path, arch: str = "",  # §INSTALL_SYSTEMD
+def plan_engine(engine: Engine, install_dir: Path, arch: str = "",  # §INSTALL_SYSTEMD_ENGINES
                 requested_tag: str = "", user: str = "",
                 backend: str = "", policy: str = "") -> Plan:
     """Resolve one engine to a :class:`Plan` without downloading anything."""
@@ -1253,7 +1253,7 @@ def _warn_if_flagged(engine: Engine, tag: str, payload) -> None:
                "installing as requested")
 
 
-def apply_plan(plan: Plan) -> bool:  # §INSTALL_SYSTEMD
+def apply_plan(plan: Plan) -> bool:  # §INSTALL_SYSTEMD_ENGINES
     if plan.error:
         eprint(plan.error)
         return False
@@ -1266,7 +1266,7 @@ def apply_plan(plan: Plan) -> bool:  # §INSTALL_SYSTEMD
     return installed is not None
 
 
-def install_archive(engine: Engine, url: str, tag: str, install_dir: Path,  # §INSTALL_SYSTEMD
+def install_archive(engine: Engine, url: str, tag: str, install_dir: Path,  # §INSTALL_SYSTEMD_ENGINES
                     payload, *, policy: str = "") -> Path | None:
     """Download, verify, extract and promote one archive."""
     try:
@@ -1320,7 +1320,7 @@ def install_archive(engine: Engine, url: str, tag: str, install_dir: Path,  # §
     return versioned
 
 
-def swap_symlink(target: Path, link_target: str, backup: Path) -> tuple[bool, bool]:  # §INSTALL_SYSTEMD
+def swap_symlink(target: Path, link_target: str, backup: Path) -> tuple[bool, bool]:  # §INSTALL_SYSTEMD_ENGINES
     if target.is_symlink():
         if os.readlink(target) == link_target:
             return True, False
@@ -1357,12 +1357,12 @@ def _binary_version_line(binary: Path, user: str = "") -> str:
     return lines[0] if lines else ""
 
 
-def installed_llama_swap_version(binary: Path, user: str = "") -> int:  # §INSTALL_SYSTEMD
+def installed_llama_swap_version(binary: Path, user: str = "") -> int:  # §INSTALL_SYSTEMD_ENGINES
     match = re.search(r"v([0-9]+)", _binary_version_line(binary, user))
     return int(match.group(1)) if match else 0
 
 
-def link_target_for(engine: Engine, entry: Path) -> str:  # §INSTALL_SYSTEMD
+def link_target_for(engine: Engine, entry: Path) -> str:  # §INSTALL_SYSTEMD_ENGINES
     """Where the stable name should point for one installed versioned entry."""
     if engine.kind == "single":
         return entry.name
@@ -1372,14 +1372,14 @@ def link_target_for(engine: Engine, entry: Path) -> str:  # §INSTALL_SYSTEMD
     return f"{engine.link_prefix}{entry.name}/{binary.relative_to(entry)}"
 
 
-def entry_binary(engine: Engine, entry: Path) -> Path | None:  # §INSTALL_SYSTEMD
+def entry_binary(engine: Engine, entry: Path) -> Path | None:  # §INSTALL_SYSTEMD_ENGINES
     """The executable inside one installed entry."""
     if engine.kind == "single":
         return entry
     return find_extracted(entry, engine.names)
 
 
-def executable_by(path: Path | None, user: str = "") -> tuple[bool, str]:  # §INSTALL_SYSTEMD
+def executable_by(path: Path | None, user: str = "") -> tuple[bool, str]:  # §INSTALL_SYSTEMD_ENGINES
     """``(ok, why_not)``: can *user* run this? Ownership is not the question."""
     who = user or "this user"
     if path is None or not path.is_file():
@@ -1403,7 +1403,7 @@ def executable_by(path: Path | None, user: str = "") -> tuple[bool, str]:  # §I
     return False, f"not executable by {user}"
 
 
-def ensure_links(engine: Engine, install_dir: Path,  # §INSTALL_SYSTEMD
+def ensure_links(engine: Engine, install_dir: Path,  # §INSTALL_SYSTEMD_ENGINES
                  preferred: str = "", user: str = "") -> tuple[bool, bool]:
     """Point the stable name at an intact entry, from what is on disk.
 
@@ -1461,7 +1461,7 @@ def _ensure_stable_primary(install_dir: Path, primary: str,
 
 
 
-def normalize_link_target(target: str) -> str:  # §INSTALL_SYSTEMD
+def normalize_link_target(target: str) -> str:  # §INSTALL_SYSTEMD_ENGINES
     """The versioned entry a symlink target starts in, without ``./``."""
     text = target
     while text.startswith("./"):
@@ -1469,7 +1469,7 @@ def normalize_link_target(target: str) -> str:  # §INSTALL_SYSTEMD
     return text.split("/", 1)[0]
 
 
-def cleanup_engine_versions(engine: Engine, install_dir: Path,  # §INSTALL_SYSTEMD
+def cleanup_engine_versions(engine: Engine, install_dir: Path,  # §INSTALL_SYSTEMD_ENGINES
                             keep: int, referenced: set[str]) -> None:
     """Drop superseded versioned entries, newest ``keep`` kept.
 
@@ -1518,7 +1518,7 @@ def _remove_leftovers(engine: Engine, install_dir: Path,
         backup.unlink(missing_ok=True)
 
 
-def prune_engine(engine: Engine, install_dir: Path, keep: int,  # §INSTALL_SYSTEMD
+def prune_engine(engine: Engine, install_dir: Path, keep: int,  # §INSTALL_SYSTEMD_ENGINES
                  keep_backup: bool = False) -> None:
     """Keep the newest entries, then drop this tool's abandoned leftovers."""
     if not _can_prune(install_dir):
@@ -1531,7 +1531,7 @@ def prune_engine(engine: Engine, install_dir: Path, keep: int,  # §INSTALL_SYST
 
 
 
-def report_plan(plans: list[Plan]) -> None:  # §INSTALL_SYSTEMD
+def report_plan(plans: list[Plan]) -> None:  # §INSTALL_SYSTEMD_ENGINES
     print("\nPlan:")
     for plan in plans:
         if plan.error:
@@ -1545,7 +1545,7 @@ def report_plan(plans: list[Plan]) -> None:  # §INSTALL_SYSTEMD
                   f"{size}  {plan.directory}")
 
 
-def report_summary(plans: list[Plan], results: list[bool]) -> None:  # §INSTALL_SYSTEMD
+def report_summary(plans: list[Plan], results: list[bool]) -> None:  # §INSTALL_SYSTEMD_ENGINES
     failed = [ok for ok in results if not ok]
     print("\nDone:" if not failed else "\nDone (with failures):")
     for plan, ok in zip(plans, results):
@@ -1560,7 +1560,7 @@ def report_summary(plans: list[Plan], results: list[bool]) -> None:  # §INSTALL
 
 
 
-def positive_int(value: str) -> int:  # §INSTALL_SYSTEMD
+def positive_int(value: str) -> int:  # §INSTALL_SYSTEMD_ENGINES
     try:
         number = int(value)
     except (TypeError, ValueError):
@@ -1570,7 +1570,7 @@ def positive_int(value: str) -> int:  # §INSTALL_SYSTEMD
     return number
 
 
-def resolve_keeps(args: argparse.Namespace) -> int:  # §INSTALL_SYSTEMD
+def resolve_keeps(args: argparse.Namespace) -> int:  # §INSTALL_SYSTEMD_ENGINES
     """Engine-version keep count: flag, then env, then the default."""
     if args.keep_engine_versions is not None:
         return args.keep_engine_versions
@@ -1578,21 +1578,21 @@ def resolve_keeps(args: argparse.Namespace) -> int:  # §INSTALL_SYSTEMD
     return int(env) if env.isdigit() else DEFAULT_KEEP_ENGINE_VERSIONS
 
 
-def keep_swap_default() -> int:  # §INSTALL_SYSTEMD
+def keep_swap_default() -> int:  # §INSTALL_SYSTEMD_ENGINES
     raw = os.environ.get("KEEP_SWAP_VERSIONS", "")
     if raw.isdigit() and int(raw) >= 1:
         return int(raw)
     return DEFAULT_KEEP_SWAP_VERSIONS
 
 
-def keep_cpp_default() -> int:  # §INSTALL_SYSTEMD
+def keep_cpp_default() -> int:  # §INSTALL_SYSTEMD_ENGINES
     raw = os.environ.get("KEEP_CPP_VERSIONS", "")
     if raw.isdigit() and int(raw) >= 1:
         return int(raw)
     return KEEP_VERSIONS
 
 
-def resolve_positionals(  # §INSTALL_SYSTEMD
+def resolve_positionals(  # §INSTALL_SYSTEMD_LINE
     args: list[str], swap_version: str, cpp_only: bool, swap_only: bool
 ) -> tuple[list[str], str, str, str, list[str]]:
     """Split positionals into (target tokens, backend, version, swap tag, notes).
@@ -1629,7 +1629,7 @@ def resolve_positionals(  # §INSTALL_SYSTEMD
     return rest, backend, version, swap_version, notes
 
 
-def build_parser() -> argparse.ArgumentParser:  # §INSTALL_SYSTEMD
+def build_parser() -> argparse.ArgumentParser:  # §INSTALL_SYSTEMD_LINE
     alias_lines = []
     for group, names in TARGET_ALIASES.items():
         alias_lines.append(f"  {group:<9} {' '.join(names)}")
@@ -1808,7 +1808,7 @@ def _select_targets(args: argparse.Namespace, targets: tuple[str, ...]
     return ALL_TARGETS
 
 
-def main(argv: list[str] | None = None) -> int:  # §INSTALL_SYSTEMD
+def main(argv: list[str] | None = None) -> int:  # §INSTALL_SYSTEMD_LINE
     args = build_parser().parse_args(argv)
 
     if args.swap_only and args.cpp_only:
@@ -1911,7 +1911,7 @@ def main(argv: list[str] | None = None) -> int:  # §INSTALL_SYSTEMD
     return status
 
 
-def apply_one(plan: Plan, keep: int, user: str = "") -> bool:  # §INSTALL_SYSTEMD
+def apply_one(plan: Plan, keep: int, user: str = "") -> bool:  # §INSTALL_SYSTEMD_LINE
     """Apply one plan: install if needed, then always converge the links.
 
     Links and pruning are derived from the tree rather than from whether this

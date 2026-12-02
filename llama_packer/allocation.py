@@ -34,18 +34,18 @@ class PoolSchema:  # §ALLOCATION_ALLOCATION_POOLS
 
 
 @dataclass(frozen=True)
-class Leaf:  # §ALLOCATION_ALLOCATION_CONTRACT
+class Leaf:  # §ALLOCATION_ALLOCATION_MEMBERS
     name: str
 
 
 @dataclass(frozen=True)
-class And:  # §ALLOCATION_ALLOCATION_CONTRACT
+class And:  # §ALLOCATION_ALLOCATION_MEMBERS
     left: "Expr"
     right: "Expr"
 
 
 @dataclass(frozen=True)
-class Or:  # §ALLOCATION_ALLOCATION_CONTRACT
+class Or:  # §ALLOCATION_ALLOCATION_MEMBERS
     left: "Expr"
     right: "Expr"
 
@@ -58,7 +58,7 @@ class _Parser:
         self.tokens = _TOKEN.findall(text)
         self.pos = 0
 
-    def parse(self) -> Expr:
+    def parse(self) -> Expr:  # §ALLOCATION_ALLOCATION_MEMBERS
         expr = self._or()
         if self.pos != len(self.tokens):
             raise ValueError(f"unexpected token {self.tokens[self.pos]!r}")
@@ -100,11 +100,11 @@ class _Parser:
         return Leaf(token)
 
 
-def parse(text: str) -> Expr:  # §ALLOCATION_ALLOCATION_CONTRACT
+def parse(text: str) -> Expr:  # §ALLOCATION_ALLOCATION_MEMBERS
     return _Parser(text).parse()
 
 
-def leaves(expr: Expr) -> tuple[str, ...]:  # §ALLOCATION_ALLOCATION_CONTRACT
+def leaves(expr: Expr) -> tuple[str, ...]:  # §ALLOCATION_ALLOCATION_MEMBERS
     if isinstance(expr, Leaf):
         return (expr.name,)
     return leaves(expr.left) + leaves(expr.right)

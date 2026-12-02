@@ -677,7 +677,7 @@ def _build_entry(
 
 
 @dataclass(frozen=True)
-class MatrixKnobs:  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
+class MatrixKnobs:  # §SPEC_SPECIFICATION_ALLOCATION_KEYS
     """Tunables of the matrix solve, from the ``matrix:`` config section.
 
     ``tools_min_ctx`` is the tools advertisement threshold.
@@ -1138,7 +1138,7 @@ def resolve_batch_ubatch(  # §LLAMA_SERVER_BACKEND_SHAPE
         profile, profiles.llama_server_cfg if profiles else {})
 
 
-def measurement_args(  # §SPEC_SPECIFICATION_FORMAT
+def measurement_args(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     profiles: Profiles, model: Model, global_args: str = "",
     profile: dict | None = None,
 ) -> str:
@@ -1170,7 +1170,7 @@ def _inline_set_refs(raw: dict[str, str]) -> dict[str, str]:
     return {name: resolve(name, (name,)) for name in raw}
 
 
-class Planner:  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
     """Turn models + VRAM budget into per-model serving :class:`Variant`s.
 
     Owns every context decision: the mmproj keep/drop pre-pass, the shared
@@ -2134,7 +2134,7 @@ def _static_params(model: Model, fit_bin: str, cache_type: str,
     return (fp.model_mib, fp.kv_per_token_mib, fp.slot_mib, fp.compute_mib)
 
 
-def served_ctx(model: Model, tasks: TaskCatalogue | None = None,  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+def served_ctx(model: Model, tasks: TaskCatalogue | None = None,  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
                ctx_override: int | None = None) -> int:
     """The context a fixed-overhead serving is served at — the use-case size.
 
@@ -2417,7 +2417,7 @@ def _verify_no_overallocation(config: EmittedConfig, plan: dict,
         for stem, ids in config.entry_ids_by_stem.items()}
 
 
-def build_config(  # §SPEC_SPECIFICATION_OVERVIEW
+def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
     models: list[Model],
     profiles_cfg: dict | Profiles,
     template_vars: dict,

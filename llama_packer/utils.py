@@ -338,7 +338,7 @@ def _detect_drive_speed(model_paths: list[Path]) -> int:
 TOOLS_SUBDIR = "tools"
 
 
-def binary_search_dirs(base_dir: Path) -> list[Path]:  # §SPEC_SPECIFICATION_SELECTION
+def binary_search_dirs(base_dir: Path) -> list[Path]:  # §SPEC_SPECIFICATION_RESOLUTION
     """Where an engine binary may be found under *base_dir*, most specific first.
 
     ``tools/`` first: a deployment that keeps its binaries there is the shape
@@ -349,7 +349,7 @@ def binary_search_dirs(base_dir: Path) -> list[Path]:  # §SPEC_SPECIFICATION_SE
     return dirs
 
 
-def get_available_versions(base_dir: Path) -> list[int]:  # §SPEC_SPECIFICATION_SELECTION
+def get_available_versions(base_dir: Path) -> list[int]:  # §SPEC_SPECIFICATION_RESOLUTION
     """List available llama-b#### version numbers under base_dir or its tools/."""
     return sorted(
         {
@@ -361,7 +361,7 @@ def get_available_versions(base_dir: Path) -> list[int]:  # §SPEC_SPECIFICATION
     )
 
 
-def find_bin_dir(version: str, base_dir: Path) -> str:  # §SPEC_SPECIFICATION_SELECTION
+def find_bin_dir(version: str, base_dir: Path) -> str:  # §SPEC_SPECIFICATION_RESOLUTION
     """Resolve llama-server binary directory.
 
     Returns a path **relative to** *base_dir* (e.g. ``llama-b11714``, or
@@ -512,7 +512,7 @@ def parse_device(value: object) -> tuple[str | int | None, str | None]:  # §SPE
     return None, "neither 'cpu' nor a GPU index"
 
 
-def companion_kind(stem: str) -> str | None:  # §SPEC_SPECIFICATION_MANAGEMENT_ACCOUNTING
+def companion_kind(stem: str) -> str | None:  # §GGUFMODELANALYSIS_REFERENCE_RULES
     """Return 'mmproj' or 'mtp' if ``stem`` names a companion, else None."""
     s = stem.lower()
     if "mmproj" in s:
@@ -582,7 +582,7 @@ def gguf_header_probe(path: str | os.PathLike) -> tuple[str | None, bool]:  # §
 _GGUF_MTP_CACHE: dict[tuple[str, int], bool | None] = {}
 
 
-def gguf_has_mtp_layers(path: str | os.PathLike) -> bool | None:  # §SPEC_SPECIFICATION_METADATA_AUTHORED
+def gguf_has_mtp_layers(path: str | os.PathLike) -> bool | None:  # §SPEC_SPECIFICATION_DECODING_LOGIC
     """Whether a GGUF carries MTP layers, from header tensor names alone.
 
     ``nextn`` is the tensor-name marker every GGUF MTP conversion uses

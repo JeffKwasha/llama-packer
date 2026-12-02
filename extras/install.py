@@ -264,7 +264,7 @@ def prepare_dir(r: Runner, dir_: Path, group: str) -> None:  # §INSTALL_SYSTEMD
     print(f"  {dir_}  root:{group}  2775 (setgid, group-writable)")
 
 
-def tools_dir(dir_: Path) -> Path:  # §INSTALL_SYSTEMD
+def tools_dir(dir_: Path) -> Path:  # §INSTALL_SYSTEMD_ENGINES
     """Where a deployment keeps its engine binaries: ``<run dir>/tools``."""
     return dir_ / "tools"
 
@@ -281,7 +281,7 @@ def llama_swap_binary(dir_: Path) -> Path:  # §INSTALL_SYSTEMD
     return tools_dir(dir_) / "llama-swap"
 
 
-def newest_build(dir_: Path) -> Path | None:  # §INSTALL_SYSTEMD
+def newest_build(dir_: Path) -> Path | None:  # §INSTALL_SYSTEMD_ENGINES
     """Newest installed ``llama-bNNNN`` with a llama-server: ``tools/`` or flat.
 
     Delegates to :func:`newest_installed_build` for each layout in turn. The
@@ -295,7 +295,7 @@ def newest_build(dir_: Path) -> Path | None:  # §INSTALL_SYSTEMD
     return None
 
 
-def install_binaries(r: Runner, dir_: Path, mode: str,  # §INSTALL_SYSTEMD
+def install_binaries(r: Runner, dir_: Path, mode: str,  # §INSTALL_SYSTEMD_ENGINES
                      user: str = "") -> None:
     """Put ``llama-swap`` and a llama.cpp build under *dir_*.
 
@@ -344,7 +344,7 @@ def packer_script(python: str) -> Path:  # §INSTALL_SYSTEMD
     return Path(res.stdout.strip()) / "llama-packer"
 
 
-def install_packer(r: Runner, dir_: Path, source: str = "",  # §INSTALL_SYSTEMD
+def install_packer(r: Runner, dir_: Path, source: str = "",  # §INSTALL_SYSTEMD_LLAMA_PACKER
                    python: str = "") -> None:
     """Install llama-packer as a package and link its console script.
 
@@ -392,7 +392,7 @@ def install_updater(r: Runner, dir_: Path) -> None:  # §INSTALL_SYSTEMD
     print(f"  {target}")
 
 
-def require_binaries(r: Runner, dir_: Path) -> None:  # §INSTALL_SYSTEMD
+def require_binaries(r: Runner, dir_: Path) -> None:  # §INSTALL_SYSTEMD_ENGINES
     """Fail early when the config would have nothing to point at.
 
     Checked here so the error names the missing piece, instead of surfacing
@@ -446,7 +446,7 @@ def check_writable(r: Runner, path: Path, user: str, what: str) -> None:  # §IN
                        "during a re-pack will not persist", what, path, user)
 
 
-def ensure_profiles(r: Runner, dir_: Path, user: str, group: str,  # §INSTALL_SYSTEMD
+def ensure_profiles(r: Runner, dir_: Path, user: str, group: str,  # §INSTALL_SYSTEMD_YOURS
                     requested: Path | None) -> Path:
     """The run directory's ``profiles.yaml``, created from a default if absent.
 
@@ -474,7 +474,7 @@ def ensure_profiles(r: Runner, dir_: Path, user: str, group: str,  # §INSTALL_S
     return target
 
 
-def install_agent_guide(r: Runner, dir_: Path, user: str, group: str) -> None:  # §INSTALL_SYSTEMD
+def install_agent_guide(r: Runner, dir_: Path, user: str, group: str) -> None:  # §INSTALL_SYSTEMD_DIRECTORY
     """Place the profiles guide where an agent started in *dir_* finds it.
 
     OpenCode reads ``<cwd>/.opencode/skills`` and walks up to the project

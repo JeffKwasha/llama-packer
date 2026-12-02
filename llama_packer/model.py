@@ -2016,7 +2016,7 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
 # Model.register_file_class() instead of touching disk.
 
 
-class GGUFModel(Model):  # §SPEC_SPECIFICATION_DETECTION
+class GGUFModel(Model):  # §SPEC_SPECIFICATION_METADATA_AUTHORED
     """Model backed by a GGUF file: arch/context/kind from one header walk."""
 
     def _load_header(self) -> tuple[str | None, bool, int | None]:
@@ -2049,7 +2049,7 @@ class GGUFModel(Model):  # §SPEC_SPECIFICATION_DETECTION
         return "unknown"
 
 
-class SafetensorsModel(Model):  # §SPEC_SPECIFICATION_DETECTION
+class SafetensorsModel(Model):  # §SPEC_SPECIFICATION_METADATA_AUTHORED
     """Model backed by a safetensors file: kind + VRAM numbers, parsed once."""
 
     def _load_header(self) -> dict:

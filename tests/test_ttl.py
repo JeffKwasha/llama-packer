@@ -26,7 +26,6 @@ def test_sidecar_wins_over_task_and_role():  # §SPEC_SPECIFICATION_ALLOCATION_T
 
 
 def test_task_wins_over_role_even_when_larger():  # §SPEC_SPECIFICATION_ALLOCATION_TTL
-    # not the smallest.
     assert resolve_entry_ttl(_m(), _task(ttl=7200), role_ttl=600) == 7200
 
 

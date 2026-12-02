@@ -32,7 +32,7 @@ def _gguf(path: Path, arch="qwen3", ctx=131072) -> Path:
     return write_gguf(path, arch=arch, context_length=ctx)
 
 
-def test_from_file_identity_and_subclass(tmp_path):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
+def test_from_file_identity_and_subclass(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     g = _gguf(tmp_path / "a.gguf")
     s = tmp_path / "b.safetensors"
     s.write_bytes(struct.pack("<Q", 2) + b"{}")
@@ -46,7 +46,7 @@ def test_from_file_identity_and_subclass(tmp_path):  # §ARCHITECTURE_ARCHITECTU
     assert Model.from_file(tmp_path / "missing.gguf") is None
 
 
-def test_zero_io_backend_via_register_file_class(tmp_path):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
+def test_zero_io_backend_via_register_file_class(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     g = _gguf(tmp_path / "z.gguf")
 
     class FakeGGUF(GGUFModel):
@@ -70,7 +70,7 @@ def test_zero_io_backend_via_register_file_class(tmp_path):  # §ARCHITECTURE_AR
     assert m.kind == "text"
 
 
-def test_getitem_exact_and_pattern(tmp_path):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
+def test_getitem_exact_and_pattern(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     g1 = _gguf(tmp_path / "qwen3-8b-q4.gguf")
     g2 = _gguf(tmp_path / "qwen3-32b-q4.gguf")
     Model.from_file(g1)
@@ -83,7 +83,7 @@ def test_getitem_exact_and_pattern(tmp_path):  # §ARCHITECTURE_ARCHITECTURE_OWN
     assert Model[""] == []  # type: ignore[misc]
 
 
-def test_getitem_dedups_sidecar_and_canonical(tmp_path):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
+def test_getitem_dedups_sidecar_and_canonical(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     g = _gguf(tmp_path / "dup.gguf")
     md = tmp_path / "dup.md"
     md.write_text("---\nmodel: dup.gguf\n---\n")

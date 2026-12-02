@@ -487,7 +487,7 @@ def test_multi_category_takes_the_heaviest():  # §SPEC_SPECIFICATION_MANAGEMENT
     assert resolve_min_ctx(view, category_floor=133120) == 133120
 
 
-def test_cpu_served_chat_prices_slots_in_its_host_allocation(make_model):  # §SPEC_SPECIFICATION_ALLOCATION
+def test_cpu_served_chat_prices_slots_in_its_host_allocation(make_model):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     # context and parallel inside its role's allocation in its pool.
     from llama_packer.profiles import Profiles as _P
     model = make_model("cpu-chat", role="chat", device="cpu",
