@@ -36,3 +36,4 @@ Tests with unclear/borderline/no appropriate `§ID`. No invented names.
 - tests/test_writer.py::test_cache_type_and_parallel_not_in_metadata -> §SPEC_SPECIFICATION_METADATA (exclusion not explicit)
 - tests/test_update.py::(many updater CLI/arch/asset/prune specifics) -> §INSTALL_SYSTEMD_ENGINES / §INSTALL_SYSTEMD_LINE (canonical `docs/install.md` covers pipeline but not every test-specific assertion; no invented)
 - tests/test_install.py::(systemd install specifics) -> §INSTALL_SYSTEMD (canonical `docs/install.md` `## systemd` broad; test-specific assertions not explicitly named)
+- tests/test_fit_params.py::test_vram_mib_affine_prediction -> §SPEC_SPECIFICATION_MANAGEMENT_FORMULA (affine law canonical `SPEC ### llama-fit-params`, formula node chosen)

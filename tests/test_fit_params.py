@@ -20,7 +20,7 @@ def make_block(**overrides) -> dict:
     return base
 
 
-def test_from_dict_roundtrip():
+def test_from_dict_roundtrip():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     fp = FitParams.from_dict(make_block(), "q8_0")
     assert fp is not None
     assert fp.model_mib == 10000
@@ -30,30 +30,30 @@ def test_from_dict_roundtrip():
     assert fp.source == "llama-server"
 
 
-def test_from_dict_missing_key_returns_none():
+def test_from_dict_missing_key_returns_none():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     assert FitParams.from_dict({"model_mib": 1, "kv_per_token_mib": 1.0},
                                "q8_0") is None
 
 
-def test_from_dict_non_numeric_returns_none():
+def test_from_dict_non_numeric_returns_none():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     assert FitParams.from_dict(make_block(model_mib="x"), "q8_0") is None
 
 
-def test_from_dict_nonpositive_returns_none():
+def test_from_dict_nonpositive_returns_none():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     assert FitParams.from_dict(make_block(model_mib=0), "q8_0") is None
     assert FitParams.from_dict(make_block(kv_per_token_mib=0.0), "q8_0") is None
     assert FitParams.from_dict(make_block(slot_mib=-1.0), "q8_0") is None
 
 
-def test_from_dict_stale_cache_type_returns_none():
+def test_from_dict_stale_cache_type_returns_none():  # §SPEC_SPECIFICATION_CACHETYPE
     assert FitParams.from_dict(make_block(cache_type="q4_0"), "q8_0") is None
 
 
-def test_from_dict_non_dict_returns_none():
+def test_from_dict_non_dict_returns_none():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     assert FitParams.from_dict("nope", "q8_0") is None
 
 
-def test_to_dict_roundtrip():
+def test_to_dict_roundtrip():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     fp = FitParams(10000, 0.5, 150.0, 1000, "vllm-estimate", "q8_0")
     d = fp.to_dict()
     assert d["source"] == "vllm-estimate"
@@ -62,7 +62,7 @@ def test_to_dict_roundtrip():
     assert fp2 == fp
 
 
-def test_from_dict_shape_mismatch_returns_none():
+def test_from_dict_shape_mismatch_returns_none():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # The compute term depends on batch/attention flags: a block measured
     # under a different flag shape must not be reused.
     assert FitParams.from_dict(make_block(shape="-ub 2048"), "q8_0",
@@ -71,14 +71,14 @@ def test_from_dict_shape_mismatch_returns_none():
                                shape="--flash-attn on") is None
 
 
-def test_from_dict_shape_match_roundtrips():
+def test_from_dict_shape_match_roundtrips():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     fp = FitParams.from_dict(make_block(shape="--flash-attn on -b 4096"),
                              "q8_0", shape="--flash-attn on -b 4096")
     assert fp is not None
     assert fp.shape == "--flash-attn on -b 4096"
 
 
-def test_from_dict_missing_shape_key_returns_none():
+def test_from_dict_missing_shape_key_returns_none():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # Pre-shape blocks: the flags they measured under are unknown, so no
     # current shape can vouch for their compute term. Always re-measure.
     block = make_block()
@@ -86,7 +86,7 @@ def test_from_dict_missing_shape_key_returns_none():
     assert FitParams.from_dict(block, "q8_0", shape="") is None
 
 
-def test_from_dict_shape_not_enforced_for_flag_free_sources():
+def test_from_dict_shape_not_enforced_for_flag_free_sources():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # vllm/safetensors estimates are flag-independent: any stored shape is
     # accepted (presence still required).
     fp = FitParams.from_dict(make_block(source="vllm-estimate",
@@ -95,14 +95,14 @@ def test_from_dict_shape_not_enforced_for_flag_free_sources():
     assert fp is not None
 
 
-def test_to_dict_records_shape():
+def test_to_dict_records_shape():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     fp = FitParams(10000, 0.5, 0.0, 1000, "fit-estimate", "q8_0",
                    shape="--flash-attn on")
     assert FitParams.from_dict(fp.to_dict(), "q8_0",
                                shape="--flash-attn on") == fp
 
 
-def test_vram_mib_affine_prediction():
+def test_vram_mib_affine_prediction():  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     fp = FitParams(18114, 0.0332, 150.0, 505, "llama-server", "q8_0")
     # The law: model + compute + c*pool + p*D, pool = per-slot * slots.
     assert fp.vram_mib(ctx_per_slot=32768, parallel=8) == int(
@@ -112,29 +112,29 @@ def test_vram_mib_affine_prediction():
 
 
 
-def test_invariant_from_dict_ignores_shape():
+def test_invariant_from_dict_ignores_shape():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     block = make_block(shape="--flash-attn on -ub 512", source="fit-estimate")
     assert FitParams.invariant_from_dict(block, "q8_0") == (
         10000, 0.5, 0.0, "fit-estimate")
 
 
-def test_invariant_from_dict_rejects_bad_cache_type():
+def test_invariant_from_dict_rejects_bad_cache_type():  # §SPEC_SPECIFICATION_CACHETYPE
     assert FitParams.invariant_from_dict(
         make_block(cache_type="q4_0"), "q8_0") is None
 
 
-def test_invariant_from_dict_rejects_missing_term():
+def test_invariant_from_dict_rejects_missing_term():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     block = make_block()
     del block["slot_mib"]
     assert FitParams.invariant_from_dict(block, "q8_0") is None
 
 
-def test_invariant_from_dict_rejects_unmeasured_source():
+def test_invariant_from_dict_rejects_unmeasured_source():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     assert FitParams.invariant_from_dict(
         make_block(source="guess"), "q8_0") is None
 
 
-def test_from_dict_still_rejects_shape_mismatch():
+def test_from_dict_still_rejects_shape_mismatch():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # The full block is shape-bound for compute; only the invariant terms
     # survive a shape change (see the C7 reuse path below).
     assert FitParams.from_dict(make_block(shape="-ub 2048"), "q8_0",
@@ -142,7 +142,7 @@ def test_from_dict_still_rejects_shape_mismatch():
 
 
 
-def test_weight_mib_prefers_tensor_bytes(make_model):
+def test_weight_mib_prefers_tensor_bytes(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model = make_model("w", context_length=32768)
     write_gguf(model.gguf_path, tensor_names=["w.weight"],
                tensor_shape=(2048, 1024))
@@ -151,7 +151,7 @@ def test_weight_mib_prefers_tensor_bytes(make_model):
 
 
 
-def test_fit_params_static_reuses_invariant_on_shape_change(
+def test_fit_params_static_reuses_invariant_on_shape_change(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
         make_model, monkeypatch):
     model = make_model(
         "c7", context_length=32768,
@@ -175,7 +175,7 @@ def test_fit_params_static_reuses_invariant_on_shape_change(
     assert got.shape == new_shape
 
 
-def test_fit_params_static_shape_change_without_invariant(
+def test_fit_params_static_shape_change_without_invariant(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
         make_model, monkeypatch):
     model = make_model(
         "c7b", context_length=32768,
