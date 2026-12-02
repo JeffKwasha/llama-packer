@@ -50,7 +50,7 @@ def test_role_ttl_reaches_a_helper_without_a_task_demand():  # §SPEC_SPECIFICAT
                              role_ttl=0) == 0
 
 
-def test_invalid_sidecar_value_warns_and_falls_through(caplog):
+def test_invalid_sidecar_value_warns_and_falls_through(caplog):  # §SPEC_SPECIFICATION_ALLOCATION_TTL
     with caplog.at_level(logging.WARNING):
         got = resolve_entry_ttl(
             _m(sidecar_keys=frozenset({"ttl"}), frontmatter={"ttl": "soon"}),

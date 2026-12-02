@@ -75,7 +75,7 @@ def test_merge_bad_base_expression_names_the_origin(caplog):  # §DEVELOPMENT_CO
     assert all(r.startswith("sidecar:") for r in warned), warned
 
 
-def test_merge_does_not_alias_inputs():
+def test_merge_does_not_alias_inputs():  # §SPEC_SPECIFICATION_RULES_RULE
     below = {"d": {"x": 1}, "l": ["a"]}
     above = {"d": {"y": 2}, "l": ["b"], "s": "v"}
     out = utils.merge_layer(below, above)

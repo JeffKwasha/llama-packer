@@ -85,7 +85,7 @@ def test_active_bar_restores_handlers_even_on_stop_error(monkeypatch):
     assert after == before
 
 
-def test_estimator_forces_offline_and_restores(monkeypatch):
+def test_estimator_forces_offline_and_restores(monkeypatch):  # §VLLM_BACKEND_ESTIMATION
     from llama_packer import vllm_estimate
 
     seen = {}
@@ -119,7 +119,7 @@ def test_estimator_forces_offline_and_restores(monkeypatch):
     assert "HF_HUB_OFFLINE" not in os.environ
 
 
-def test_estimate_vllm_kv_scales_with_cache_type(monkeypatch):
+def test_estimate_vllm_kv_scales_with_cache_type(monkeypatch):  # §VLLM_BACKEND_ESTIMATION
     # The estimator prices KV at the native (auto) dtype ~2 B/elem; the
     # cache_type decision (q8_0 -> --kv-cache-dtype fp8) must rescale it.
     from llama_packer import vllm_estimate
@@ -149,7 +149,7 @@ def test_estimate_vllm_kv_scales_with_cache_type(monkeypatch):
     assert ctx_factor == (1.0 * 1024 * 1.0625 / 2.0) / 4096
 
 
-def test_fit_params_logs_before_run(make_model, fit_params_block, monkeypatch, caplog):
+def test_fit_params_logs_before_run(make_model, fit_params_block, monkeypatch, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     import subprocess
 
     m = make_model("pl")
@@ -166,7 +166,7 @@ def test_fit_params_logs_before_run(make_model, fit_params_block, monkeypatch, c
     assert any("measuring VRAM" in r.message for r in caplog.records)
 
 
-def test_fit_params_cache_hit_is_silent(make_model, fit_params_block,
+def test_fit_params_cache_hit_is_silent(make_model, fit_params_block,  # §SPEC_SPECIFICATION_PERSISTENCE
                                         monkeypatch, caplog):
     import subprocess
 
