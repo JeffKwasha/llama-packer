@@ -57,3 +57,4 @@ Tests with unclear/borderline/no appropriate `§ID`. No invented names.
 - tests/test_roles.py::* -> §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES (not explicitly named per test)
 - tests/test_utils_parsers.py::* -> §SPEC_SPECIFICATION_MANAGEMENT / §SPEC_SPECIFICATION_HFHOME / §SPEC_SPECIFICATION_METADATA / §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS (not explicitly named per test)
 - tests/test_utils_paths.py::* -> §SPEC_SPECIFICATION_SELECTION / §INSTALL_SYSTEMD_INSTALLS / §SPEC_SPECIFICATION_MANAGEMENT (not explicitly named per test)
+- tests/test_dirconfig.py::* -> §SPEC_SPECIFICATION_RULES_MODELS_YAML / §SPEC_SPECIFICATION_FORMAT (not explicitly named per test)

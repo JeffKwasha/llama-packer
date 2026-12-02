@@ -40,7 +40,7 @@ def _discover(root, profiles_cfg=None):
 
 
 
-def test_defaults_inherit_inner_beats_outer_beats_sidecar(tmp_path):
+def test_defaults_inherit_inner_beats_outer_beats_sidecar(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     # directory's defaults are inherited inner > outer, and the sidecar's
     # own key wins over both.
     root = tmp_path / "models"
@@ -62,7 +62,7 @@ def test_defaults_inherit_inner_beats_outer_beats_sidecar(tmp_path):
     assert by_stem["plain"].frontmatter["context_length"] == 8192
 
 
-def test_forbidden_default_keys_rejected(tmp_path):
+def test_forbidden_default_keys_rejected(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     d = tmp_path / "sub"
     d.mkdir()
     (d / "models.yaml").write_text("defaults:\n  name: evil\n")
@@ -80,7 +80,7 @@ def _pair_in(tmp_path, rel: str):
     return md
 
 
-def test_scoped_rule_applies_only_within_subtree(tmp_path):
+def test_scoped_rule_applies_only_within_subtree(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     root = tmp_path / "models"
     qwen = root / "chat" / "qwen3"
     qwen.mkdir(parents=True)
@@ -96,7 +96,7 @@ def test_scoped_rule_applies_only_within_subtree(tmp_path):
     del inside
 
 
-def test_inner_scope_and_global_precedence(tmp_path):
+def test_inner_scope_and_global_precedence(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     root = tmp_path / "models"
     qwen = root / "chat" / "qwen3"
     qwen.mkdir(parents=True)
@@ -114,7 +114,7 @@ def test_inner_scope_and_global_precedence(tmp_path):
     assert m.frontmatter["cli_args"] == "--seed 7"
 
 
-def test_outer_scope_between_global_and_inner(tmp_path):
+def test_outer_scope_between_global_and_inner(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     root = tmp_path / "models"
     outer = root / "chat"
     inner = root / "chat" / "qwen3"
@@ -132,7 +132,7 @@ def test_outer_scope_between_global_and_inner(tmp_path):
     assert by_stem["b"].frontmatter["chat_template"] == "outer.jinja"
 
 
-def test_malformed_scoped_rule_names_models_yaml(tmp_path):
+def test_malformed_scoped_rule_names_models_yaml(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     d = tmp_path / "chat"
     d.mkdir()
     (d / "models.yaml").write_text(
@@ -141,7 +141,7 @@ def test_malformed_scoped_rule_names_models_yaml(tmp_path):
         _discover(tmp_path)
 
 
-def test_defaults_and_rules_both_support_mmproj_false(tmp_path):
+def test_defaults_and_rules_both_support_mmproj_false(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     # The same key works at both precedence levels via the same engine:
     # directory defaults and pattern rules both disable the vision companion.
     root = tmp_path / "models"
@@ -161,7 +161,7 @@ def test_defaults_and_rules_both_support_mmproj_false(tmp_path):
 
 
 
-def test_emit_config_duplicate_id_raises(make_model):
+def test_emit_config_duplicate_id_raises(make_model):  # §SPEC_SPECIFICATION_FORMAT
     # sidecars that slug to the same id are a duplicate, and the run
     # stops.
     from llama_packer.writer import emit_config
