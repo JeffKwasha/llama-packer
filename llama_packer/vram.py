@@ -583,7 +583,7 @@ def _exit_text(rc: int | None) -> str:
 # ── VramBudget: per-model VRAM calculator ────────────────────────────────
 
 
-class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_SPECIFICATION_MANAGEMENT_ACCOUNTING §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     """VRAM budget calculator for a single model.
 
     Holds a reference to the ``Model`` for gguf_path, design context, and

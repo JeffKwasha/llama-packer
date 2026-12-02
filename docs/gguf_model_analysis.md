@@ -142,6 +142,13 @@ Architecture (DeepSeek2):
 2. **MTP**: Filename contains "mtp" or frontmatter `speculative` field points to file with "mtp" in name
 3. **Model identity**: Main model is the largest GGUF in directory (excluding mmproj/mtp)
 
+## tensors: Tensor footprint
+
+`llama_packer/ggufmeta.py` reads the GGUF header without touching tensor data.
+`gguf_tensor_bytes` reports the byte span of the tensors' data section — the
+weight buffer the loader maps, not the sum of element counts. It returns `0`
+for a header with no tensors and `None` when the file is not a readable GGUF.
+
 ## Files: Files
 
 - `llama_swap_config.py` - Uses this analysis for context calculation

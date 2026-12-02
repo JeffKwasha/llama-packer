@@ -552,7 +552,7 @@ _ST_TEXT_MARKERS = (
 _GGUF_PROBE_CACHE: dict[tuple[str, int], tuple[str | None, bool]] = {}
 
 
-def gguf_header_probe(path: str | os.PathLike) -> tuple[str | None, bool]:  # §SPEC_SPECIFICATION_METADATA_AUTHORED
+def gguf_header_probe(path: str | os.PathLike) -> tuple[str | None, bool]:  # §SPEC_SPECIFICATION_METADATA_CONTEXT
     """Read ``(general.architecture, has_context_length)`` from a GGUF header.
 
     Uses the public ``gguf`` module; returns ``(None, False)`` for non-GGUF

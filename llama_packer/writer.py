@@ -86,7 +86,7 @@ def _fmt_mib(mib: float) -> str:
     return f"{int(round(mib))}MB"
 
 
-def format_mem_tag(  # §SPEC_SPECIFICATION_FORMAT
+def format_mem_tag(  # §SPEC_SPECIFICATION_FORMAT_TAGS
     vram_mib: float | None,
     ram_mib: float,
     *,
@@ -757,7 +757,7 @@ def _parse_ctx_size(v: object) -> int | None:
     return n if n > 0 else None
 
 
-def shed_levels(sacrifice: tuple[str, ...] | None,  # §SPEC_SPECIFICATION_TIERS
+def shed_levels(sacrifice: tuple[str, ...] | None,  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
                 default_order: tuple[str, ...] = DEFAULT_SACRIFICE_ORDER,
                 required: frozenset[str] = frozenset(),
                 kept: frozenset[str] = frozenset(),
@@ -822,7 +822,7 @@ def fallback_task(model: Model,  # §SPEC_SPECIFICATION_TIERS
 
 
 @dataclass(frozen=True)
-class Rung:  # §SPEC_SPECIFICATION_TIERS
+class Rung:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """One rung of the capability/context ladder: a set of shed capabilities.
 
     ``shed`` is the set of capabilities deliberately given up at this rung

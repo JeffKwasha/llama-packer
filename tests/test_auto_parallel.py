@@ -116,19 +116,19 @@ def test_floor_garbage_min_context_ignored(caplog):  # §SPEC_SPECIFICATION_MANA
 
 
 
-def test_knobs_auto_parallel_defaults_on():  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
+def test_knobs_auto_parallel_defaults_on():  # §SPEC_SPECIFICATION_ALLOCATION_KEYS
     k = MatrixKnobs.from_cfg({})
     assert k.auto_parallel is True
     assert k.auto_parallel_max == 8
     assert k.parallel_power == 0.75
 
 
-def test_knobs_auto_parallel_disable():  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
+def test_knobs_auto_parallel_disable():  # §SPEC_SPECIFICATION_ALLOCATION_KEYS
     assert MatrixKnobs.from_cfg({"auto_parallel": False}).auto_parallel is False
     assert MatrixKnobs.from_cfg({"auto_parallel": "off"}).auto_parallel is False
 
 
-def test_knobs_auto_parallel_parsing():  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
+def test_knobs_auto_parallel_parsing():  # §SPEC_SPECIFICATION_ALLOCATION_KEYS
     assert MatrixKnobs.from_cfg({"auto_parallel": True}).auto_parallel is True
     assert MatrixKnobs.from_cfg({"auto_parallel": "yes"}).auto_parallel is True
     assert MatrixKnobs.from_cfg({"auto_parallel": "off"}).auto_parallel is False
@@ -136,7 +136,7 @@ def test_knobs_auto_parallel_parsing():  # §SPEC_SPECIFICATION_ALLOCATION_CONTR
     assert MatrixKnobs.from_cfg({"parallel_power": 1.0}).parallel_power == 1.0
 
 
-def test_knobs_auto_parallel_garbage_warns_and_defaults(caplog):  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
+def test_knobs_auto_parallel_garbage_warns_and_defaults(caplog):  # §SPEC_SPECIFICATION_ALLOCATION_KEYS
     k = MatrixKnobs.from_cfg({"auto_parallel": "maybe",
                               "auto_parallel_max": 0,
                               "parallel_power": -1.0})
@@ -335,7 +335,7 @@ def test_plan_non_chat_backend_untouched(make_model):  # §SPEC_SPECIFICATION_AL
     assert variants[0].parallel == 1
 
 
-def test_emit_parallel_in_cmd_and_metadata(make_model):  # §SPEC_SPECIFICATION_METADATA_AUTHORED
+def test_emit_parallel_in_cmd_and_metadata(make_model):  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
     m = make_model("ap", backend="llama-server", role="chat",
                    min_context=8192)
     del m.frontmatter["context_length"]
@@ -404,7 +404,7 @@ def _planner_with_pools(model, pools):
                    matrix_cfg={"auto_parallel": True})
 
 
-def test_default_pool_spare_reduces_the_emitted_pool(make_model):  # §PROFILES_AUTHORING_PROFILES_YAML
+def test_default_pool_spare_reduces_the_emitted_pool(make_model):  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
     from llama_packer.writer import Planner
 
     m = make_model("ap", backend="llama-server", role="chat",

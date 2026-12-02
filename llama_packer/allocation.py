@@ -110,7 +110,7 @@ def leaves(expr: Expr) -> tuple[str, ...]:  # §ALLOCATION_ALLOCATION_MEMBERS
     return leaves(expr.left) + leaves(expr.right)
 
 
-def floor_of(expr: Expr, floors: dict[str, int]) -> int:  # §ALLOCATION_ALLOCATION_AUCTION
+def floor_of(expr: Expr, floors: dict[str, int]) -> int:  # §ALLOCATION_ALLOCATION_FLOOR
     if isinstance(expr, Leaf):
         try:
             return floors[expr.name]

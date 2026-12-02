@@ -61,6 +61,16 @@ the `Profiles` value object (`llama_packer/profiles.py`). See
 invariants, and testing seams. Also here: **`write_yaml()`** — YAML output
 with literal block scalars.
 
+### tags: Entry description memory tag
+
+An emitted entry may end its `description` with a memory tag: `[VRAM <n> RAM <m>]`,
+`[RAM <m>]` for host-only servings, and with `+ <s>` after VRAM and `SSD <d>`
+after RAM when reserved spill/SSD memory is part of the plan. The numbers are
+the decided totals — verbatim, never re-solved or capped — formatted with one
+decimal above 1 GiB and integer MiB below it. Re-tagging replaces the old tag
+rather than appending. An entry with no numbers and no over-budget note keeps
+its authored description untouched.
+
 ## profiles.yaml: profiles.yaml
 
 The input config, resolved from `--profiles` (default `./profiles.yaml`, falling back to the bundled `llama_packer/profiles.yaml`). Top-level keys, all optional except `profiles:`:
@@ -231,6 +241,10 @@ representative per GGUF arch family at p ∈ {1,2,4,8}, derives `(c, D)`, and
 reports the max residual against the law (FAIL above 0.5%) — the fast
 sanity check when a new architecture family appears. The underlying helpers
 (`llama_packer.memory_probe`) are importable by other tools.
+
+A measurement logs `measuring VRAM` at INFO before the subprocess starts. A
+`derived:` block that already answers the request is reused silently: no
+subprocess runs and no measurement is logged.
 
 A passing probe also files a per-arch serve correction (serve truth minus the
 fit-params estimate) in the machine-local `serve-corrections.yaml`, keyed
@@ -1747,6 +1761,13 @@ human-readable names). An orphan discovered there gets its stub beside the
 human-named snapshot entry that points at the blob; if none resolves, discovery
 creates its own symlink named after the repo in the category directory and puts
 the stub next to it.
+
+**File identity.** One `Model` exists per weight file: `Model.from_file` is the
+memoised identity factory, choosing `GGUFModel`/`SafetensorsModel` by extension
+(else the base class), `Model.register_file_class` swaps that choice for a
+format, and `Model[...]` looks up registered instances by exact stem or glob.
+A sidecar-bound instance shadows the canonical file-only instance, so the same
+weights never appear twice.
 
 ## resolution: Host binary resolution
 

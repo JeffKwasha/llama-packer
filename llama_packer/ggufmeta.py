@@ -41,7 +41,7 @@ def _gguf_available() -> bool:
 _READER_CACHE: dict[tuple[str, int], "GGUFReader | None"] = {}
 
 
-def gguf_reader(path: Path | str) -> GGUFReader | None:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+def gguf_reader(path: Path | str) -> GGUFReader | None:  # §GGUFMODELANALYSIS_REFERENCE_TENSORS
     """Open *path* as a GGUF, or None when it is not a readable GGUF.
 
     ``GGUFReader`` raises a handful of error types for a truncated or
@@ -65,7 +65,7 @@ def gguf_reader(path: Path | str) -> GGUFReader | None:  # §SPEC_SPECIFICATION_
     return _READER_CACHE[key]
 
 
-def read_metadata(path: Path | str) -> dict:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+def read_metadata(path: Path | str) -> dict:  # §GGUFMODELANALYSIS_REFERENCE_TENSORS
     """Return every metadata KV pair as plain Python values.
 
     The synthetic ``GGUF.version`` / ``GGUF.tensor_count`` fields the reader
@@ -80,7 +80,7 @@ def read_metadata(path: Path | str) -> dict:  # §SPEC_SPECIFICATION_MANAGEMENT_
             if not key.startswith("GGUF.")}
 
 
-def tensor_names(path: Path | str) -> list[str]:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+def tensor_names(path: Path | str) -> list[str]:  # §GGUFMODELANALYSIS_REFERENCE_TENSORS
     """Every tensor name in the file, in header order (metadata only)."""
     reader = gguf_reader(path)
     if reader is None:
@@ -88,7 +88,7 @@ def tensor_names(path: Path | str) -> list[str]:  # §SPEC_SPECIFICATION_MANAGEM
     return [tensor.name for tensor in reader.tensors]
 
 
-def gguf_tensor_bytes(path: Path | str) -> int | None:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+def gguf_tensor_bytes(path: Path | str) -> int | None:  # §GGUFMODELANALYSIS_REFERENCE_TENSORS
     """On-disk byte footprint of the file's tensors, or None.
 
     ``GGUFReader.data_offset`` is the start of the tensor data section, so
