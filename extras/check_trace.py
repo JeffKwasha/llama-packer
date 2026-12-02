@@ -5,7 +5,6 @@
 """
 import ast
 import re
-import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -15,25 +14,11 @@ EXTRAS = ROOT / "extras"
 if str(EXTRAS) not in sys.path:
     sys.path.insert(0, str(EXTRAS))
 
-from check_taxonomy_headings import canonical, derive  # noqa: E402
+from check_taxonomy_headings import Heading, registry  # noqa: E402
 
 ID_RE = re.compile(r"^[A-Z][A-Z0-9_]*(?:_[A-Z0-9_]+)+$")
 CITE_RE = re.compile(r"§\s*\b([A-Z][A-Z0-9_]+_[A-Z0-9_]+)\b")
 VALIDATES_RE = re.compile(r"\bValidates\s*:", re.IGNORECASE)
-
-
-def tracked_docs() -> list[str]:
-    files = subprocess.run(
-        ["git", "-C", str(ROOT), "ls-files", "*.md"],
-        capture_output=True, text=True, check=True).stdout.split()
-    return [f for f in files if canonical(f)]
-
-
-def doc_nodes() -> list[tuple[str, str, int]]:
-    """(id, doc, line) for every canonical heading."""
-    return [(ident, doc, line)
-            for path in tracked_docs()
-            for ident, doc, line, _lvl, _title in derive(path)]
 
 
 def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:
@@ -57,18 +42,18 @@ def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:
     return defined, cited, problems
 
 
-def validate(entries: list[tuple[str, str, int]],
+def validate(entries: tuple[Heading, ...],
              cited: dict[str, set[str]], problems: list[str]) -> list[str]:
     errors: list[str] = list(problems)
-    for ident, _doc, _line in entries:
-        if not ID_RE.match(ident):
-            errors.append(f"{ident}: malformed taxonomy ID")
-    for ident, n in sorted(Counter(i for i, _d, _l in entries).items()):
+    for h in entries:
+        if not ID_RE.match(h.id):
+            errors.append(f"{h.id}: malformed taxonomy ID")
+    for ident, n in sorted(Counter(h.id for h in entries).items()):
         if n > 1:
-            where = ", ".join(f"{d}:{line}"
-                              for i, d, line in entries if i == ident)
+            where = ", ".join(f"{h.doc}:{h.line}"
+                              for h in entries if h.id == ident)
             errors.append(f"{ident}: duplicate taxonomy ID x{n}: {where}")
-    known = {ident for ident, _d, _l in entries}
+    known = {h.id for h in entries}
     for test, found in cited.items():
         for ident in found:
             if ident not in known:
@@ -77,10 +62,10 @@ def validate(entries: list[tuple[str, str, int]],
 
 
 def main() -> int:
-    entries = doc_nodes()
+    entries = registry()
     defined, cited, problems = scan_tests()
     errors = validate(entries, cited, problems)
-    print(f"{len(set(i for i, _d, _l in entries))} requirements, "
+    print(f"{len(set(h.id for h in entries))} requirements, "
           f"{len(defined)} tests defined")
     if errors:
         print("\nTAXONOMY ERRORS:")

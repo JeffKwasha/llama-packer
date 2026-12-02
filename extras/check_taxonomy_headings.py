@@ -13,7 +13,9 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -79,28 +81,41 @@ def derive(path: str) -> list[tuple[str, str, int, int, str]]:  # §TAXONOMY_SYN
     return out
 
 
-def main() -> int:  # §TAXONOMY_SYNTAX_GATE
+class Heading(NamedTuple):
+    id: str
+    doc: str
+    line: int
+    level: int
+    title: str
+
+
+def tracked_docs() -> list[str]:  # §TAXONOMY_SYNTAX_GATE
     files = subprocess.run(["git", "-C", str(ROOT), "ls-files", "*.md"],
                            capture_output=True, text=True, check=True).stdout.split()
+    return [f for f in files if canonical(f)]
+
+
+@lru_cache(maxsize=1)
+def registry() -> tuple[Heading, ...]:  # §TAXONOMY_SYNTAX_GATE
+    """Every canonical heading, parsed once and cached for the process."""
+    return tuple(Heading(*h) for f in tracked_docs() for h in derive(f))
+
+
+def main() -> int:  # §TAXONOMY_SYNTAX_GATE
+    headings = registry()
     errors: list[str] = []
-    allids: list[tuple[str, str, int, int, str]] = []
-    for f in files:
-        if not canonical(f):
-            continue
-        hs = derive(f)
-        for ident, path, ln, lvl, title in hs:
-            word = title.split(":", 1)[0].strip()
-            if not re.match(r"^\S+$", word):
-                errors.append(f"{path}:{ln}: heading word not one-word: {title!r}")
-            if " " in word:
-                errors.append(f"{path}:{ln}: word contains space: {word!r}")
-        allids += hs
-    counts = Counter(x[0] for x in allids)
+    for h in headings:
+        word = h.title.split(":", 1)[0].strip()
+        if not re.match(r"^\S+$", word):
+            errors.append(f"{h.doc}:{h.line}: heading word not one-word: {h.title!r}")
+        if " " in word:
+            errors.append(f"{h.doc}:{h.line}: word contains space: {word!r}")
+    counts = Counter(h.id for h in headings)
     for ident, n in sorted(counts.items()):
         if n > 1:
-            where = ", ".join(f"{p}:{ln}" for i, p, ln, _, _ in allids if i == ident)
+            where = ", ".join(f"{h.doc}:{h.line}" for h in headings if h.id == ident)
             errors.append(f"taxonomy collision {ident} x{n}: {where}")
-    print(f"headings {len(allids)}, derived IDs {len(counts)}, errors {len(errors)}")
+    print(f"headings {len(headings)}, derived IDs {len(counts)}, errors {len(errors)}")
     for e in errors:
         print("  " + e, file=sys.stderr)
     return 1 if errors else 0
