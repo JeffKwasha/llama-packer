@@ -81,7 +81,7 @@ def _first_int(model: "Model", default: int, *candidates) -> int:
     return default
 
 
-class AudioCppBackend(BaseBackend):
+class AudioCppBackend(BaseBackend):  # §AUDIO_CPP_BACKEND
     """The audio.cpp engine (TTS/ASR/music); host process."""
 
     name = "audio-cpp"

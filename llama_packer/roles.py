@@ -25,7 +25,7 @@ RETIRED_KEYS = frozenset({"min", "preferred", "cap", "weight", "exclusive",
 
 
 @dataclass(frozen=True)
-class Share:
+class Share:  # §ROLES_TASKS_ROUTING_ROUTING_ROLE
     """A role's request in a set's auction."""
 
     #: ``weight``, ``percent``, ``fill``, ``min``, or ``zero``.
@@ -46,7 +46,7 @@ class Share:
 
 
 @dataclass(frozen=True)
-class Role:
+class Role:  # §ROLES_TASKS_ROUTING_ROUTING_ROLE
     """One operator-defined purpose."""
 
     name: str
@@ -165,7 +165,7 @@ def _parse_one(name: object, spec: object,
                 ttl=ttl), problems
 
 
-def parse_roles(cfg: dict | None) -> tuple[dict[str, Role], list[str]]:
+def parse_roles(cfg: dict | None) -> tuple[dict[str, Role], list[str]]:  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_CONTRACT
     """Parse ``profiles.yaml roles:``; never raises."""
     raw = (cfg or {}).get("roles")
     if raw is None:
@@ -203,7 +203,7 @@ ROLES: dict[str, Role] = {}
 BY_NAME: dict[str, Role] = ROLES
 
 
-def configure(cfg: dict | None) -> None:
+def configure(cfg: dict | None) -> None:  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_CONTRACT
     """Replace the active role table from ``profiles.yaml roles:``."""
     global ROLES, BY_NAME
     roles, problems = parse_roles(cfg)
@@ -213,11 +213,11 @@ def configure(cfg: dict | None) -> None:
     BY_NAME = ROLES
 
 
-def names() -> tuple[str, ...]:
+def names() -> tuple[str, ...]:  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_CONTRACT
     return tuple(ROLES)
 
 
-def get(name: object) -> Role | None:
+def get(name: object) -> Role | None:  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_CONTRACT
     return ROLES.get(name) if isinstance(name, str) else None
 
 
@@ -226,7 +226,7 @@ def _key(rel_parts) -> str:
     return "/".join(parts) or "."
 
 
-def owner(rel_parts) -> str | None:
+def owner(rel_parts) -> str | None:  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_CONTRACT
     """Role owning the models-root-relative directory *rel_parts*."""
     key = _key(rel_parts)
     best: tuple[int, str] | None = None
@@ -239,7 +239,7 @@ def owner(rel_parts) -> str | None:
     return best[1] if best else None
 
 
-def covers(rel_parts) -> bool:
+def covers(rel_parts) -> bool:  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_CONTRACT
     """True when some role owns this directory or one below it."""
     key = _key(rel_parts)
     for role in ROLES.values():

@@ -30,7 +30,7 @@ _ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 
 
 @dataclass(frozen=True)
-class Task:
+class Task:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """One kind of work: an id, its endpoint, and its demand."""
 
     id: str
@@ -59,7 +59,7 @@ class Task:
 
 
 @dataclass(frozen=True)
-class TaskCatalogue:
+class TaskCatalogue:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """The tasks declared in ``profiles.yaml tasks:``."""
 
     by_id: Mapping[str, Task] = field(default_factory=dict)
@@ -203,7 +203,7 @@ def _parse(name: object, spec: object) -> Task | None:
     return replace(task, **changes)
 
 
-def validate_task_ids(raw: object, catalogue: TaskCatalogue) -> list[str]:
+def validate_task_ids(raw: object, catalogue: TaskCatalogue) -> list[str]:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """Shape and vocabulary errors in a sidecar's ``tasks:`` value.
 
     Returns human messages (empty when sound).  Absence is not an error: a
@@ -226,7 +226,7 @@ def validate_task_ids(raw: object, catalogue: TaskCatalogue) -> list[str]:
     return problems
 
 
-def resolve_tasks(tags: object, catalogue: TaskCatalogue,
+def resolve_tasks(tags: object, catalogue: TaskCatalogue,  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
                   log_=None, stem: str | None = None) -> tuple[Task, ...]:
     """Resolve a sidecar's ``tasks:`` ids against the catalogue.
 

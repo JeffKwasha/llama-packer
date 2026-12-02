@@ -86,7 +86,7 @@ def _fmt_mib(mib: float) -> str:
     return f"{int(round(mib))}MB"
 
 
-def format_mem_tag(
+def format_mem_tag(  # §SPEC_SPECIFICATION_FORMAT
     vram_mib: float | None,
     ram_mib: float,
     *,
@@ -299,7 +299,7 @@ def _build_mode_params(model: Model, profiles_group: list[tuple[str, dict]],
     return set_params
 
 
-def resolve_entry_ttl(model: Model, demand: "Task | None",
+def resolve_entry_ttl(model: Model, demand: "Task | None",  # §SPEC_SPECIFICATION_ALLOCATION_TTL
                       task_ttl: int | None = None,
                       role_ttl: int | None = None) -> int | None:
     """The idle-unload lifetime for one entry, in seconds.
@@ -677,7 +677,7 @@ def _build_entry(
 
 
 @dataclass(frozen=True)
-class MatrixKnobs:
+class MatrixKnobs:  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
     """Tunables of the matrix solve, from the ``matrix:`` config section.
 
     ``tools_min_ctx`` is the tools advertisement threshold.
@@ -757,7 +757,7 @@ def _parse_ctx_size(v: object) -> int | None:
     return n if n > 0 else None
 
 
-def shed_levels(sacrifice: tuple[str, ...] | None,
+def shed_levels(sacrifice: tuple[str, ...] | None,  # §SPEC_SPECIFICATION_TIERS
                 default_order: tuple[str, ...] = DEFAULT_SACRIFICE_ORDER,
                 required: frozenset[str] = frozenset(),
                 kept: frozenset[str] = frozenset(),
@@ -801,7 +801,7 @@ def shed_levels(sacrifice: tuple[str, ...] | None,
 #: gated by the minimum, and the first qualifying rung wins rather than the
 #: one buying the most context (a category wants context; this wants
 #: capability).
-def fallback_task(model: Model,
+def fallback_task(model: Model,  # §SPEC_SPECIFICATION_TIERS
                   empty_min: int = _MIN_CTX_SIZE) -> Task:
     """The bare ``<stem>`` entry: no endpoint, the cheapest declared task.
 
@@ -822,7 +822,7 @@ def fallback_task(model: Model,
 
 
 @dataclass(frozen=True)
-class Rung:
+class Rung:  # §SPEC_SPECIFICATION_TIERS
     """One rung of the capability/context ladder: a set of shed capabilities.
 
     ``shed`` is the set of capabilities deliberately given up at this rung
@@ -879,7 +879,7 @@ def _split_top(expr: str, op: str) -> list[str]:
     return [s for s in (_strip_parens(p) for p in parts) if s]
 
 
-def ctx_label(ctx: int) -> str:
+def ctx_label(ctx: int) -> str:  # §SPEC_SPECIFICATION_FORMAT
     """Compact served-context label, at most 4 characters.
 
     Used in the display name (always) and as the entry-id tail for an
@@ -910,7 +910,7 @@ FLAG_LETTERS: tuple[tuple[str, str], ...] = (
 )
 
 
-def flags_label(capabilities: Iterable[str] | None) -> str:
+def flags_label(capabilities: Iterable[str] | None) -> str:  # §SPEC_SPECIFICATION_FORMAT
     """The id flag segment for a *served* capability set.
 
     Each letter is present iff the serving actually carries it, so a rung
@@ -923,7 +923,7 @@ def flags_label(capabilities: Iterable[str] | None) -> str:
     return "".join(letter for cap, letter in FLAG_LETTERS if cap in caps_l)
 
 
-def served_flags(model: "Model", include_mmproj: bool,
+def served_flags(model: "Model", include_mmproj: bool,  # §SPEC_SPECIFICATION_FORMAT
                  tools_demoted: bool) -> str:
     """The flag segment for *model* as actually served by this variant.
 
@@ -961,7 +961,7 @@ def _parse_bool_knob(key: str, v: object) -> bool:
     return False
 
 
-def parallel_value(ctx: int, floor: int, slots: int, power: float) -> float:
+def parallel_value(ctx: int, floor: int, slots: int, power: float) -> float:  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
     """Rank a (context, slots) candidate: ``(ctx/floor)^0.5 × slots^power``.
 
     Context is the ratio over the model's floor, square-rooted so each
@@ -972,7 +972,7 @@ def parallel_value(ctx: int, floor: int, slots: int, power: float) -> float:
     return (ctx / floor) ** 0.5 * slots ** power
 
 
-def resolve_min_ctx(view, *, pin_ctx: int | None = None,
+def resolve_min_ctx(view, *, pin_ctx: int | None = None,  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
                     tools_min_ctx: int = 131072,
                     fallback_min_ctx: int = _MIN_AGENTIC_CTX,
                     fallback_explicit: bool = False,
@@ -1030,7 +1030,7 @@ def resolve_min_ctx(view, *, pin_ctx: int | None = None,
     return max(int(view.design_context // 2), _MIN_CTX_SIZE)
 
 
-class PoolLedger:
+class PoolLedger:  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
     """One shared VRAM ledger: every pool's declared size and spare.
 
     Single-pool math today (the detected total), keyed by pool id so
@@ -1077,7 +1077,7 @@ class PoolLedger:
 
 
 @dataclass(frozen=True)
-class Variant:
+class Variant:  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     """One planned llama-swap entry: resolved serving params + contexts.
 
     A variant with ``include_mmproj=False`` is the vision-less serving a
@@ -1125,7 +1125,7 @@ class Variant:
     vram_note: str | None = None
 
 
-def resolve_batch_ubatch(
+def resolve_batch_ubatch(  # §LLAMA_SERVER_BACKEND_SHAPE
     profiles: Profiles, model: Model, profile: dict | None = None,
 ) -> tuple[int | None, int | None]:
     """Resolved ``(batch, ubatch)`` for *model* — sidecar keys > profile
@@ -1138,7 +1138,7 @@ def resolve_batch_ubatch(
         profile, profiles.llama_server_cfg if profiles else {})
 
 
-def measurement_args(
+def measurement_args(  # §SPEC_SPECIFICATION_FORMAT
     profiles: Profiles, model: Model, global_args: str = "",
     profile: dict | None = None,
 ) -> str:
@@ -1170,7 +1170,7 @@ def _inline_set_refs(raw: dict[str, str]) -> dict[str, str]:
     return {name: resolve(name, (name,)) for name in raw}
 
 
-class Planner:
+class Planner:  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     """Turn models + VRAM budget into per-model serving :class:`Variant`s.
 
     Owns every context decision: the mmproj keep/drop pre-pass, the shared
@@ -2134,7 +2134,7 @@ def _static_params(model: Model, fit_bin: str, cache_type: str,
     return (fp.model_mib, fp.kv_per_token_mib, fp.slot_mib, fp.compute_mib)
 
 
-def served_ctx(model: Model, tasks: TaskCatalogue | None = None,
+def served_ctx(model: Model, tasks: TaskCatalogue | None = None,  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
                ctx_override: int | None = None) -> int:
     """The context a fixed-overhead serving is served at — the use-case size.
 
@@ -2214,7 +2214,7 @@ def _capacity_fields(model: Model, variant: "Variant", pools: dict[str, int],
     return fields
 
 
-def emit_config(models: list[Model], plan: dict,
+def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
                 profiles: Profiles, template_vars: dict, *,
                 capacity_pools: dict[str, int] | None = None,
                 matrix_sets: dict[str, str] | None = None,
@@ -2324,7 +2324,7 @@ def emit_config(models: list[Model], plan: dict,
     return config
 
 
-class EmittedConfig(dict):
+class EmittedConfig(dict):  # §SPEC_SPECIFICATION_FORMAT
     """Emitted llama-swap config plus the stem → emitted entry-ids mapping.
 
     A plain ``dict`` everywhere YAML/serialization is concerned (convert with
@@ -2417,7 +2417,7 @@ def _verify_no_overallocation(config: EmittedConfig, plan: dict,
         for stem, ids in config.entry_ids_by_stem.items()}
 
 
-def build_config(
+def build_config(  # §SPEC_SPECIFICATION_OVERVIEW
     models: list[Model],
     profiles_cfg: dict | Profiles,
     template_vars: dict,
@@ -2514,13 +2514,13 @@ def _literal_str_representer(dumper, data):
 _LiteralDumper.add_representer(str, _literal_str_representer)
 
 
-def dump_yaml(payload: dict) -> str:
+def dump_yaml(payload: dict) -> str:  # §SPEC_SPECIFICATION_FORMAT
     """Serialize *payload* to a YAML string, preserving embedded newlines."""
     return yaml.dump(payload, default_flow_style=False, sort_keys=False,
                      allow_unicode=True, Dumper=_LiteralDumper)
 
 
-def write_yaml(config: dict, path: Path | str) -> None:
+def write_yaml(config: dict, path: Path | str) -> None:  # §SPEC_SPECIFICATION_FORMAT
     """Write config to YAML file."""
     payload = config.plain() if isinstance(config, EmittedConfig) else config
     with open(path, "w") as f:

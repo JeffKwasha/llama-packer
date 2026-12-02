@@ -41,7 +41,7 @@ def _gguf_available() -> bool:
 _READER_CACHE: dict[tuple[str, int], "GGUFReader | None"] = {}
 
 
-def gguf_reader(path: Path | str) -> GGUFReader | None:
+def gguf_reader(path: Path | str) -> GGUFReader | None:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Open *path* as a GGUF, or None when it is not a readable GGUF.
 
     ``GGUFReader`` raises a handful of error types for a truncated or
@@ -65,7 +65,7 @@ def gguf_reader(path: Path | str) -> GGUFReader | None:
     return _READER_CACHE[key]
 
 
-def read_metadata(path: Path | str) -> dict:
+def read_metadata(path: Path | str) -> dict:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Return every metadata KV pair as plain Python values.
 
     The synthetic ``GGUF.version`` / ``GGUF.tensor_count`` fields the reader
@@ -80,7 +80,7 @@ def read_metadata(path: Path | str) -> dict:
             if not key.startswith("GGUF.")}
 
 
-def tensor_names(path: Path | str) -> list[str]:
+def tensor_names(path: Path | str) -> list[str]:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Every tensor name in the file, in header order (metadata only)."""
     reader = gguf_reader(path)
     if reader is None:
@@ -88,7 +88,7 @@ def tensor_names(path: Path | str) -> list[str]:
     return [tensor.name for tensor in reader.tensors]
 
 
-def gguf_tensor_bytes(path: Path | str) -> int | None:
+def gguf_tensor_bytes(path: Path | str) -> int | None:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """On-disk byte footprint of the file's tensors, or None.
 
     ``GGUFReader.data_offset`` is the start of the tensor data section, so
@@ -113,7 +113,7 @@ def gguf_tensor_bytes(path: Path | str) -> int | None:
 
 
 @dataclass(frozen=True)
-class VisionGeometry:
+class VisionGeometry:  # §VISION_CONTEXT_LLAMA_CPP
     """How many pixels one image token covers, when that is well defined."""
 
     patch_size: int
@@ -138,7 +138,7 @@ class VisionGeometry:
 
 
 @lru_cache(maxsize=256)
-def vision_geometry(path_str: str) -> VisionGeometry | None:
+def vision_geometry(path_str: str) -> VisionGeometry | None:  # §VISION_CONTEXT_LLAMA_CPP
     """Read the vision geometry from an mmproj GGUF, or None if unavailable."""
     try:
         md = read_metadata(path_str)

@@ -63,7 +63,7 @@ TRANSPORTS: dict[str, Transport] = {
 }
 
 
-class BoundBackend(BaseBackend):
+class BoundBackend(BaseBackend):  # §SPEC_SPECIFICATION_BACKEND
     """An engine paired with a transport — one launchable backend.
 
     Delegates the engine's support matrix, validation and command building,
@@ -134,7 +134,7 @@ FIXED_OVERHEAD_BACKENDS = SD_BACKENDS | WHISPER_BACKENDS | AUDIO_CPP_BACKENDS
 DEFAULT_BACKEND = "llama-server"
 
 
-def get_backend(name: str) -> BoundBackend:
+def get_backend(name: str) -> BoundBackend:  # §SPEC_SPECIFICATION_BACKEND
     """Return the bound backend for *name* (raises KeyError if unknown)."""
     try:
         return BACKENDS[name]
@@ -144,7 +144,7 @@ def get_backend(name: str) -> BoundBackend:
         ) from None
 
 
-def infer_backend(model: "Model", avail: dict | None = None,
+def infer_backend(model: "Model", avail: dict | None = None,  # §SPEC_SPECIFICATION_BACKEND
                   allowed: list[str] | None = None) -> str | None:
     """Infer a backend name from the model's file format and configuration.
 
@@ -183,7 +183,7 @@ def infer_backend(model: "Model", avail: dict | None = None,
     return None
 
 
-def resolve_engines(model: "Model", names: tuple[str, ...],
+def resolve_engines(model: "Model", names: tuple[str, ...],  # §SPEC_SPECIFICATION_BACKEND
                     avail: dict | None = None,
                     allowed: list[str] | None = None
                     ) -> tuple[str | None, dict[str, str]]:
@@ -229,7 +229,7 @@ def resolve_engines(model: "Model", names: tuple[str, ...],
     return None, reasons
 
 
-def validate_backend_names(names) -> str | None:
+def validate_backend_names(names) -> str | None:  # §SPEC_SPECIFICATION_BACKEND
     """Validate a profiles.yaml ``backends:`` list; error message or None."""
     for name in names:
         if name not in BACKENDS:

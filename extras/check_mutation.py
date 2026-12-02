@@ -203,7 +203,7 @@ SKIP_NAMES = {".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache",
 SKIP_GLOBS = ("llama-swap*", "llama-b*", "*.sqlite", "*.sqlite-*")
 
 
-def scratch_copy(dest: Path) -> None:
+def scratch_copy(dest: Path) -> None:  # §DEVELOPMENT_CODEBASE_TESTS
     """Copy the tree with reflinks, so the working tree is never written.
 
     ``cp --reflink=always`` makes this metadata-only on BTRFS; on a filesystem
@@ -222,7 +222,7 @@ def scratch_copy(dest: Path) -> None:
         subprocess.run(base, check=True)
 
 
-def test_index(root: Path) -> dict[str, list[str]]:
+def test_index(root: Path) -> dict[str, list[str]]:  # §DEVELOPMENT_CODEBASE_TESTS
     """``test name -> files defining it``, read once for the whole run."""
     index: dict[str, list[str]] = {}
     for path in sorted((root / "tests").rglob("test_*.py")):
@@ -236,7 +236,7 @@ def test_index(root: Path) -> dict[str, list[str]]:
     return index
 
 
-def outcomes(output: str) -> dict[str, set[str]]:
+def outcomes(output: str) -> dict[str, set[str]]:  # §DEVELOPMENT_CODEBASE_TESTS
     """Per-test PASSED/FAILED/ERROR from a pytest run."""
     seen: dict[str, set[str]] = {}
     for line in output.splitlines():
@@ -254,7 +254,7 @@ def outcomes(output: str) -> dict[str, set[str]]:
 WORK = ROOT.parent / ".mutation-check.tmp"
 
 
-def sibling_tests(root: Path) -> dict[str, set[str]]:
+def sibling_tests(root: Path) -> dict[str, set[str]]:  # §DEVELOPMENT_CODEBASE_TESTS
     """test name -> other tests citing a shared taxonomy id."""
     from check_trace import scan_tests
     _, cited, _ = scan_tests()
@@ -272,7 +272,7 @@ def sibling_tests(root: Path) -> dict[str, set[str]]:
     return sibling
 
 
-def main() -> int:
+def main() -> int:  # §DEVELOPMENT_CODEBASE_TESTS
     index = test_index(ROOT)
     sibling = sibling_tests(ROOT)
     shutil.rmtree(WORK, ignore_errors=True)

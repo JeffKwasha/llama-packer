@@ -19,7 +19,7 @@ from llama_packer.consts import _KV_CACHE_BYTES
 logger = logging.getLogger(__name__)
 
 
-def estimate_vllm(
+def estimate_vllm(  # §VLLM_BACKEND_ESTIMATION
     hf_repo: str,
     design_ctx: int,
     tensor_parallel_size: int = 1,

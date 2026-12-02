@@ -24,7 +24,7 @@ _warned_static_arch: set[str] = set()
 _warned_cli_batch: set[str] = set()
 
 
-class LlamaServerBackend(BaseBackend):
+class LlamaServerBackend(BaseBackend):  # §LLAMA_SERVER_BACKEND
     name = "llama-server"
     formats = frozenset({".gguf"})
     endpoints = ENGINE_ENDPOINTS["llama-server"]

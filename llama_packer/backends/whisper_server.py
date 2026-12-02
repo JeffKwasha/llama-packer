@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class WhisperServerBackend(BaseBackend):
+class WhisperServerBackend(BaseBackend):  # §WHISPER_SERVER_BACKEND
     name = "whisper-server"
     formats = frozenset({".bin"})
     endpoints = ENGINE_ENDPOINTS["whisper-server"]

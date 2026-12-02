@@ -55,7 +55,7 @@ FRAMEWORK_CONSUMED = frozenset({"backend", "hf_repo"})
 METADATA_ONLY = frozenset({"chat_template_kwargs"})
 
 
-class BaseBackend(ABC):
+class BaseBackend(ABC):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     """A serving engine that renders a Model into a llama-swap ``cmd``."""
 
     name: str

@@ -49,7 +49,7 @@ from llama_packer.backends.audio_cpp import (AUDIO_CPP_DEFAULT_BIN,
 logger = logging.getLogger(__name__)
 
 
-def setup_logging(verbosity: int = 0, floor: int | None = None) -> None:
+def setup_logging(verbosity: int = 0, floor: int | None = None) -> None:  # §SPEC_SPECIFICATION_LEVELS
     # Each -v drops LOGLEVEL by 10 from the WARNING default (-v: INFO,
     # -vv: DEBUG, -vvv: 0/NOTSET); never negative.
     level = max(0, logging.WARNING - 10 * max(0, verbosity))
@@ -65,13 +65,13 @@ def setup_logging(verbosity: int = 0, floor: int | None = None) -> None:
     )
 
 
-def fatal(msg: str, *args) -> "NoReturn":
+def fatal(msg: str, *args) -> "NoReturn":  # §SPEC_SPECIFICATION_LEVELS
     """Log a CRITICAL complaint, then abort — for unrecoverable config errors."""
     logger.critical(msg, *args)
     sys.exit(1)
 
 
-def backend_args(cfg: dict | None, section: str) -> str:
+def backend_args(cfg: dict | None, section: str) -> str:  # §SPEC_SPECIFICATION_ARGS
     """Validate and return a backend section's free-form ``args`` string.
 
     Performance/tuning flags shared by every command that backend renders
@@ -98,7 +98,7 @@ def backend_args(cfg: dict | None, section: str) -> str:
     return raw
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:  # §SPEC_SPECIFICATION
     parser = argparse.ArgumentParser(
         description="Generate llama-swap config.yaml from model metadata and profiles.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -205,7 +205,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv[1:] if argv else None)
 
 
-def write_agents_md(models_dir: Path) -> None:  # noqa: D401 - see body
+def write_agents_md(models_dir: Path) -> None:  # noqa: D401 - see body  # §SPEC_SPECIFICATION_PERSISTENCE
     """Write the bundled AGENTS.md guide into ``models_dir`` if missing.
 
     The canonical guide ships inside the package
@@ -265,7 +265,7 @@ def _detect_matrix(profiles_cfg: dict) -> dict | None:
     return profiles_cfg.get("matrix")
 
 
-def validate_matrix_sets(profiles_cfg: dict) -> str | None:
+def validate_matrix_sets(profiles_cfg: dict) -> str | None:  # §SPEC_SPECIFICATION_ALLOCATION_SETS
     """Why ``matrix.sets`` is unusable, or None when it is sound."""
     declared = (profiles_cfg.get("matrix") or {}).get("sets")
     if declared is None:
@@ -419,7 +419,7 @@ def _stable_link(path: Path) -> tuple[str, str] | None:
     return str(path), str(target.parent)
 
 
-def resolve_llama_bin(cli: str | None, profile_bin: str | None,
+def resolve_llama_bin(cli: str | None, profile_bin: str | None,  # §SPEC_SPECIFICATION_OVERVIEW
                       version: str, base: Path) -> tuple[str, str]:
     """Binary and real build dir; docs/backends/llama-server.md §Binary."""
     chosen = cli or profile_bin
@@ -443,7 +443,7 @@ def resolve_llama_bin(cli: str | None, profile_bin: str | None,
     return str(binary), bin_dir
 
 
-def resolve_host_binary(
+def resolve_host_binary(  # §SPEC_SPECIFICATION_SELECTION
     cli: str | None,
     section: str | None,
     env_var: str,
@@ -501,7 +501,7 @@ def resolve_host_binary(
     return fallback or None
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIEW
     """Emit config.yaml for llama-swap.
 
     ``--dry-run`` is contractually read-only: it prints the config and

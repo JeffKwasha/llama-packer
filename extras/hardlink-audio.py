@@ -45,7 +45,7 @@ AUDIO_ROLES = frozenset({"s2t", "t2s"})
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-def load_profiles(path: Path) -> dict:
+def load_profiles(path: Path) -> dict:  # §AUDIO_CPP_BACKEND
     if not path.is_file():
         return {}
     with open(path, encoding="utf-8") as fh:
@@ -53,7 +53,7 @@ def load_profiles(path: Path) -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def audio_cpp_models(models_dirs, hf_home):
+def audio_cpp_models(models_dirs, hf_home):  # §AUDIO_CPP_BACKEND
     """Yield Models whose weight is an audio.cpp file (hf_repo + audio role)."""
     for m in discover(models_dirs, generate_stubs=False, hf_home=hf_home):
         if m.role in AUDIO_ROLES and m.hf_repo:
@@ -62,7 +62,7 @@ def audio_cpp_models(models_dirs, hf_home):
             logger.debug("skipping %s", m.stem)
 
 
-def convert(snap_path: Path, dry_run: bool) -> str:
+def convert(snap_path: Path, dry_run: bool) -> str:  # §AUDIO_CPP_BACKEND
     """Make *snap_path* a real file if it is a symlink into its repo blobs/.
 
     Returns an action label: already-linked | converted | skipped:<why>.
@@ -88,7 +88,7 @@ def convert(snap_path: Path, dry_run: bool) -> str:
     return "converted"
 
 
-def main() -> int:
+def main() -> int:  # §AUDIO_CPP_BACKEND
     parser = argparse.ArgumentParser(
         description="Ensure audio.cpp model weights are hard links, not symlinks.")
     parser.add_argument("--dry-run", action="store_true",

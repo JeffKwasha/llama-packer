@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class SdServerBackend(BaseBackend):
+class SdServerBackend(BaseBackend):  # §SD_SERVER_BACKEND
     name = "sd-server"
     formats = frozenset({".gguf", ".safetensors", "hf_repo"})
     endpoints = ENGINE_ENDPOINTS["sd-server"]

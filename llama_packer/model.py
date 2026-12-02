@@ -72,12 +72,12 @@ MEASURED_KEY = "derived"
 _PERSISTED: list[str] = []
 
 
-def persisted_sidecars() -> list[str]:
+def persisted_sidecars() -> list[str]:  # §SPEC_SPECIFICATION_SIDECARS
     """Stems whose measurement cache was written during this run."""
     return list(_PERSISTED)
 
 
-def persisted_sidecars_reset() -> None:
+def persisted_sidecars_reset() -> None:  # §SPEC_SPECIFICATION_SIDECARS
     """Clear the run counter (called once at the top of each pack)."""
     _PERSISTED.clear()
 
@@ -89,7 +89,7 @@ _SIDECA_PARSE_WARNED: set[str] = set()
 _LEGACY_MEASURED_KEYS = ("fit-params", "measured")
 
 
-class WeightFinder:
+class WeightFinder:  # §SPEC_SPECIFICATION_SIDECARS
     """Resolves file references against local dirs + the HF hub cache.
 
     The small dir-level helper behind :meth:`Model.from_ref` and the
@@ -301,7 +301,7 @@ class WeightFinder:
 _DEFAULT_FINDER: WeightFinder | None = None
 
 
-def default_finder() -> WeightFinder:
+def default_finder() -> WeightFinder:  # §SPEC_SPECIFICATION_SIDECARS
     """Global WeightFinder (overridable per-call via ``finder=``)."""
     global _DEFAULT_FINDER
     if _DEFAULT_FINDER is None:
@@ -309,7 +309,7 @@ def default_finder() -> WeightFinder:
     return _DEFAULT_FINDER
 
 
-class Model:
+class Model:  # §SPEC_SPECIFICATION_SIDECARS
     """Represents a main model with optional mmproj and MTP companions.
 
     File identity lives here: every weight file has one canonical
@@ -2016,7 +2016,7 @@ class Model:
 # Model.register_file_class() instead of touching disk.
 
 
-class GGUFModel(Model):
+class GGUFModel(Model):  # §SPEC_SPECIFICATION_DETECTION
     """Model backed by a GGUF file: arch/context/kind from one header walk."""
 
     def _load_header(self) -> tuple[str | None, bool, int | None]:
@@ -2049,7 +2049,7 @@ class GGUFModel(Model):
         return "unknown"
 
 
-class SafetensorsModel(Model):
+class SafetensorsModel(Model):  # §SPEC_SPECIFICATION_DETECTION
     """Model backed by a safetensors file: kind + VRAM numbers, parsed once."""
 
     def _load_header(self) -> dict:

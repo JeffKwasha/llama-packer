@@ -44,7 +44,7 @@ CITATION = re.compile(
 )
 
 
-def allowed(text: str) -> bool:
+def allowed(text: str) -> bool:  # §DEVELOPMENT_CODEBASE_COMMENTS
     """Tool directive, taxonomy citation, or `comment-lint: allow`."""
     if re.search(r"\bValidates\s*:", text, re.IGNORECASE):
         return False
@@ -56,7 +56,7 @@ def allowed(text: str) -> bool:
     )
 
 
-def count_comments(path: Path) -> list[tuple[int, str]]:
+def count_comments(path: Path) -> list[tuple[int, str]]:  # §DEVELOPMENT_CODEBASE_COMMENTS
     """Non-allowlisted comment tokens in a Python file: (line, text)."""
     try:
         src = path.read_text(encoding="utf-8")
@@ -72,7 +72,7 @@ def count_comments(path: Path) -> list[tuple[int, str]]:
     return hits
 
 
-def tracked_py_files() -> list[Path]:
+def tracked_py_files() -> list[Path]:  # §DEVELOPMENT_CODEBASE_COMMENTS
     out = subprocess.run(
         ["git", "-C", str(ROOT), "ls-files", "*.py"],
         capture_output=True, text=True, check=True,
@@ -80,7 +80,7 @@ def tracked_py_files() -> list[Path]:
     return [ROOT / f for f in out]
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str]) -> int:  # §DEVELOPMENT_CODEBASE_COMMENTS
     update = "--update-baseline" in argv
     argv = [a for a in argv if a != "--update-baseline"]
     if argv:

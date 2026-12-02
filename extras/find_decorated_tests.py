@@ -37,7 +37,7 @@ FAILED_PREFIX = "FAILED "
 ERROR_PREFIX = "ERROR "
 
 
-def target_files() -> list[Path]:
+def target_files() -> list[Path]:  # §DEVELOPMENT_CODEBASE_TESTS
     files = sorted((ROOT / "llama_packer").rglob("*.py"))
     files += [ROOT / "extras" / name for name in EXTRAS]
     return [f for f in files if f.exists()]
@@ -54,7 +54,7 @@ MUTANTS = {
 }
 
 
-def mutant_value(node) -> str:
+def mutant_value(node) -> str:  # §DEVELOPMENT_CODEBASE_TESTS
     """A wrong value of the same shape as what the function returns.
 
     Same type keeps the mutation from exploding downstream (a string where
@@ -74,7 +74,7 @@ def mutant_value(node) -> str:
     return MUTANTS[str]
 
 
-def functions(path: Path) -> list[dict]:
+def functions(path: Path) -> list[dict]:  # §DEVELOPMENT_CODEBASE_TESTS
     """Every function in *path* that can be mutated to change its result."""
     tree = ast.parse(path.read_text())
     out: list[dict] = []
@@ -114,7 +114,7 @@ def functions(path: Path) -> list[dict]:
     return out
 
 
-def covered_functions(executed: dict[str, set[int]], index: dict[str, list[dict]]) -> dict[str, list[str]]:
+def covered_functions(executed: dict[str, set[int]], index: dict[str, list[dict]]) -> dict[str, list[str]]:  # §DEVELOPMENT_CODEBASE_TESTS
     """Map target file -> the function names whose lines were executed."""
     out: dict[str, list[str]] = {}
     for rel, lines in executed.items():
@@ -124,7 +124,7 @@ def covered_functions(executed: dict[str, set[int]], index: dict[str, list[dict]
     return out
 
 
-def run_coverage(test_file: Path, tmp: Path) -> tuple[dict[str, set[int]], dict[str, float]]:
+def run_coverage(test_file: Path, tmp: Path) -> tuple[dict[str, set[int]], dict[str, float]]:  # §DEVELOPMENT_CODEBASE_TESTS
     data = tmp / ".coverage"
     report = tmp / "cov.json"
     env = dict(os.environ, COVERAGE_FILE=str(data))
@@ -163,7 +163,7 @@ def _bump_mtime(path: Path) -> None:
     os.utime(path, (stamp, stamp))
 
 
-def mutate(path: Path, fn: dict) -> str:
+def mutate(path: Path, fn: dict) -> str:  # §DEVELOPMENT_CODEBASE_TESTS
     original = path.read_text()
     lines = original.splitlines(keepends=True)
     kind = fn.get("kind", "value")
@@ -186,7 +186,7 @@ def mutate(path: Path, fn: dict) -> str:
     return original
 
 
-def run_tests(files: list[Path]) -> tuple[set[str], int]:
+def run_tests(files: list[Path]) -> tuple[set[str], int]:  # §DEVELOPMENT_CODEBASE_TESTS
     proc = subprocess.run(
         [sys.executable, "-m", "pytest", *[str(f) for f in files], "-q",
          "--no-header", "--tb=no", "-rfE", "--continue-on-collection-errors",
@@ -216,7 +216,7 @@ def run_tests(files: list[Path]) -> tuple[set[str], int]:
     return failed, errored_files, proc.returncode
 
 
-def main() -> int:
+def main() -> int:  # §DEVELOPMENT_CODEBASE_TESTS
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "extras" / "decorated-tests.json"))
     ap.add_argument("--limit", type=int, default=0, help="stop after N mutants")

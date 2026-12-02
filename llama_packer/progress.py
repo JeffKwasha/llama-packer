@@ -61,7 +61,7 @@ class _ConsoleLogHandler(logging.Handler):
             self.handleError(record)
 
 
-class PackerProgress:
+class PackerProgress:  # §ARCHITECTURE_ARCHITECTURE_HOMES
     """Monotonic models-completed/total bar with a current-action label.
 
     The bar is only shown once the denominator is known — call :meth:`start`

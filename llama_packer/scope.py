@@ -45,7 +45,7 @@ INTRINSIC_KEYS = frozenset({
 })
 
 
-class ScopeStack:
+class ScopeStack:  # §SPEC_SPECIFICATION_RULES
     """A depth-first stack of configuration scopes.
 
     Push one scope per level of the walk: the global ``overrides`` from

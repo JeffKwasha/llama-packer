@@ -82,12 +82,12 @@ _TENANT_PATTERNS = {
 }
 
 
-def default_log_path() -> Path:
+def default_log_path() -> Path:  # §PROFILES_AUTHORING_PROFILES_YAML_GET
     """``~/.cache/llama-packer/vram_baseline.csv`` (honors the cache env)."""
     return gpu_state.cache_dir() / "vram_baseline.csv"
 
 
-def visible_mem() -> tuple[int, int, int, int] | None:
+def visible_mem() -> tuple[int, int, int, int] | None:  # §PROFILES_AUTHORING_PROFILES_YAML_GET
     """(total, used, free, gtt) MiB for the visible GPU, or ``None``.
 
     amd-smi is preferred (it reports GTT too); nvidia-smi is the fallback
@@ -140,7 +140,7 @@ def _process_lines() -> list[str]:
         return []
 
 
-def tenants(lines: list[str] | None = None) -> dict[str, int]:
+def tenants(lines: list[str] | None = None) -> dict[str, int]:  # §PROFILES_AUTHORING_PROFILES_YAML_GET
     """Counts of the known VRAM tenants in the process table."""
     lines = _process_lines() if lines is None else lines
     counts = {name: 0 for name in _TENANT_PATTERNS}
@@ -152,7 +152,7 @@ def tenants(lines: list[str] | None = None) -> dict[str, int]:
     return counts
 
 
-def sample() -> dict:
+def sample() -> dict:  # §PROFILES_AUTHORING_PROFILES_YAML_GET
     """One row: ISO-8601 timestamp + visible memory + tenant fingerprint."""
     mem = visible_mem()
     row: dict[str, object] = {
@@ -168,7 +168,7 @@ def sample() -> dict:
     return row
 
 
-def append_row(path: Path, row: dict) -> None:
+def append_row(path: Path, row: dict) -> None:  # §PROFILES_AUTHORING_PROFILES_YAML_GET
     """Append *row*, writing the header once (create parent on demand)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     new = not path.exists()
@@ -180,7 +180,7 @@ def append_row(path: Path, row: dict) -> None:
         f.flush()
 
 
-class Accumulator:
+class Accumulator:  # §PROFILES_AUTHORING_PROFILES_YAML_GET
     """Run-length compress samples and defer disk writes while idle.
 
     A sample within *threshold* MiB of the pending row bumps that row's
@@ -254,7 +254,7 @@ def _weight(row: dict) -> int:
         return 1
 
 
-def report(path: Path) -> str:
+def report(path: Path) -> str:  # §PROFILES_AUTHORING_PROFILES_YAML_GET
     """Human summary: floor/percentiles plus per-tenant used_mib medians.
 
     Each row stands for ``count`` samples (run-length), so the statistics are
@@ -298,7 +298,7 @@ def report(path: Path) -> str:
     return "\n".join(out) + "\n"
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:  # §PROFILES_AUTHORING_PROFILES_YAML_GET
     parser = argparse.ArgumentParser(
         prog="python -m llama_packer.vram_log",
         description="Log visible VRAM + tenant fingerprint over days.")

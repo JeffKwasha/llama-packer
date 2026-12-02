@@ -34,7 +34,7 @@ PROFILES_KEYS: frozenset[str] = frozenset({
 RETIRED_TOP_KEYS = frozenset({"routing", "device_roles"})
 
 
-def validate_profiles_keys(cfg: dict, log=logger) -> None:
+def validate_profiles_keys(cfg: dict, log=logger) -> None:  # §PROFILES_AUTHORING_PROFILES_YAML
     """Warn on a top-level profiles key no component reads."""
     if not isinstance(cfg, dict):
         return
@@ -105,7 +105,7 @@ def _check_mapping(problems: list[str], label: str, value, *,
     return value
 
 
-def check_profiles(cfg: dict) -> list[str]:
+def check_profiles(cfg: dict) -> list[str]:  # §PROFILES_AUTHORING_PROFILES_YAML
     """Return every profiles.yaml problem this validator can name.
 
     Collects instead of stopping at the first, so a single run explains the
@@ -266,12 +266,12 @@ def check_profiles(cfg: dict) -> list[str]:
     return problems
 
 
-def parse_spare_mb(spare_str: str | None, vram_total: int) -> int:
+def parse_spare_mb(spare_str: str | None, vram_total: int) -> int:  # §PROFILES_AUTHORING_PROFILES_YAML
     """Parse a spare string ("4G", "512m", bare MB); empty/None -> 0."""
     return utils.parse_mem_mb(str(spare_str), vram_total) if spare_str else 0
 
 
-class Profiles:
+class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
     """Typed view over the profiles.yaml mapping."""
 
     def __init__(self, cfg: dict | None):

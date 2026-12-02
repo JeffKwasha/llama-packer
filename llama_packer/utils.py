@@ -76,7 +76,7 @@ def _pair_flags(tokens: list[str]) -> dict[str, str]:
     return flags
 
 
-def render_command(head: list[str], builtin_flags: list[str], global_args: str = "",
+def render_command(head: list[str], builtin_flags: list[str], global_args: str = "",  # §SPEC_SPECIFICATION_ARGS
                    role_flags: str = "", cli_args: str = "") -> str:
     """Compose ``<head> <flags>`` from precedence-ordered sources.
 
@@ -122,7 +122,7 @@ REQUEST_SAMPLING_KEYS = {
 }
 
 
-def request_sampling_key(key: str) -> str:
+def request_sampling_key(key: str) -> str:  # §SPEC_SPECIFICATION_MODES
     """Map a sidecar/profile sampling key to the request-body JSON key."""
     return REQUEST_SAMPLING_KEYS.get(key, key)
 
@@ -132,7 +132,7 @@ _RE_V_SUFFIX = re.compile(r"[-_][vV]\d.*")
 _MEM_RE = re.compile(r"^([\d.]+)\s*([kKmMgG]?)$")
 
 
-def parse_mem_mb(value: str, vram_mb_for_hint: int = 0) -> int:
+def parse_mem_mb(value: str, vram_mb_for_hint: int = 0) -> int:  # §SPEC_SPECIFICATION_ALLOCATION
     """Parse a memory string to MiB.
 
     Suffixed values (``2G``, ``512m``, ``64k``) resolve directly.
@@ -158,7 +158,7 @@ def parse_mem_mb(value: str, vram_mb_for_hint: int = 0) -> int:
     return int(num)
 
 
-def parse_ctx_size(v: object) -> int | None:
+def parse_ctx_size(v: object) -> int | None:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """Parse a context minimum: a positive int, or a ``128k``/``1M`` string."""
     if isinstance(v, str):
         s = v.strip().lower().rstrip("k").rstrip("m")
@@ -177,14 +177,14 @@ def parse_ctx_size(v: object) -> int | None:
     return n if n > 0 else None
 
 
-def slugify(text: str) -> str:
+def slugify(text: str) -> str:  # §SPEC_SPECIFICATION_FORMAT
     text = text.lower().strip()
     text = re.sub(r"[^\w\s-]", "", text)
     text = re.sub(r"[-\s]+", "-", text)
     return text.strip("-")
 
 
-def parse_context_length(s: str) -> int:
+def parse_context_length(s: str) -> int:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """Parse context length with k/m suffixes."""
     s = str(s).strip().lower()
     if s.endswith("k"):
@@ -203,12 +203,12 @@ def _gguf_family(stem: str) -> str:
 
 
 @functools.lru_cache(maxsize=128)
-def get_model_size_mb(model_path: str) -> int:
+def get_model_size_mb(model_path: str) -> int:  # §SPEC_SPECIFICATION_SIDECARS
     """Get model file size in MB."""
     return Path(model_path).stat().st_size // (1024 ** 2)
 
 
-def read_gguf_context_length(path: str | os.PathLike) -> int | None:
+def read_gguf_context_length(path: str | os.PathLike) -> int | None:  # §SPEC_SPECIFICATION_METADATA_CONTEXT
     """Read `<architecture>.context_length` from a GGUF header.
 
     Uses the public ``gguf`` module (via :mod:`llama_packer.ggufmeta`).
@@ -228,7 +228,7 @@ def read_gguf_context_length(path: str | os.PathLike) -> int | None:
     return None
 
 
-def estimate_safetensors(
+def estimate_safetensors(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model_path: str | os.PathLike,
     cache_type: str = "q8_0",
 ) -> tuple[int, float]:
@@ -338,7 +338,7 @@ def _detect_drive_speed(model_paths: list[Path]) -> int:
 TOOLS_SUBDIR = "tools"
 
 
-def binary_search_dirs(base_dir: Path) -> list[Path]:
+def binary_search_dirs(base_dir: Path) -> list[Path]:  # §SPEC_SPECIFICATION_SELECTION
     """Where an engine binary may be found under *base_dir*, most specific first.
 
     ``tools/`` first: a deployment that keeps its binaries there is the shape
@@ -349,7 +349,7 @@ def binary_search_dirs(base_dir: Path) -> list[Path]:
     return dirs
 
 
-def get_available_versions(base_dir: Path) -> list[int]:
+def get_available_versions(base_dir: Path) -> list[int]:  # §SPEC_SPECIFICATION_SELECTION
     """List available llama-b#### version numbers under base_dir or its tools/."""
     return sorted(
         {
@@ -361,7 +361,7 @@ def get_available_versions(base_dir: Path) -> list[int]:
     )
 
 
-def find_bin_dir(version: str, base_dir: Path) -> str:
+def find_bin_dir(version: str, base_dir: Path) -> str:  # §SPEC_SPECIFICATION_SELECTION
     """Resolve llama-server binary directory.
 
     Returns a path **relative to** *base_dir* (e.g. ``llama-b11714``, or
@@ -404,7 +404,7 @@ def find_bin_dir(version: str, base_dir: Path) -> str:
     raise SystemExit(f"error: version {version} not found\n  available: {avail}")
 
 
-def parse_frontmatter(md_path: Path) -> dict:
+def parse_frontmatter(md_path: Path) -> dict:  # §SPEC_SPECIFICATION_SIDECARS
     """Parse YAML frontmatter from .md file."""
     try:
         content = md_path.read_text(encoding="utf-8")
@@ -424,7 +424,7 @@ def parse_frontmatter(md_path: Path) -> dict:
     return fm
 
 
-def write_stub_md(md_path: Path) -> None:
+def write_stub_md(md_path: Path) -> None:  # §SPEC_SPECIFICATION_SIDECARS
     """Write an *empty* sidecar for an orphan model file.
 
     Stubs carry no data: identity falls back to the file stem, context to the
@@ -463,7 +463,7 @@ def _is_mtp_companion(stem: str) -> bool:
 MODEL_IGNORE_NAME = ".modelignore"
 
 
-def load_model_ignore(root: Path) -> list[str]:
+def load_model_ignore(root: Path) -> list[str]:  # §SPEC_SPECIFICATION_SIDECARS
     """Parse ``<root>/.modelignore`` into a pattern list (empty when absent)."""
     path = Path(root) / MODEL_IGNORE_NAME
     if not path.is_file():
@@ -486,7 +486,7 @@ def _is_ignored(rel_parts: tuple[str, ...], rel_path: str,
             return True
     return False
 
-def parse_device(value: object) -> tuple[str | int | None, str | None]:
+def parse_device(value: object) -> tuple[str | int | None, str | None]:  # §SPEC_SPECIFICATION_ALLOCATION_DEVICE
     """Canonical ``device:`` value: ``"cpu"``, a GPU index, or None.
 
     The one parser for every place a device is declared (sidecar, task,
@@ -512,7 +512,7 @@ def parse_device(value: object) -> tuple[str | int | None, str | None]:
     return None, "neither 'cpu' nor a GPU index"
 
 
-def companion_kind(stem: str) -> str | None:
+def companion_kind(stem: str) -> str | None:  # §SPEC_SPECIFICATION_MANAGEMENT_ACCOUNTING
     """Return 'mmproj' or 'mtp' if ``stem`` names a companion, else None."""
     s = stem.lower()
     if "mmproj" in s:
@@ -552,7 +552,7 @@ _ST_TEXT_MARKERS = (
 _GGUF_PROBE_CACHE: dict[tuple[str, int], tuple[str | None, bool]] = {}
 
 
-def gguf_header_probe(path: str | os.PathLike) -> tuple[str | None, bool]:
+def gguf_header_probe(path: str | os.PathLike) -> tuple[str | None, bool]:  # §SPEC_SPECIFICATION_METADATA_AUTHORED
     """Read ``(general.architecture, has_context_length)`` from a GGUF header.
 
     Uses the public ``gguf`` module; returns ``(None, False)`` for non-GGUF
@@ -582,7 +582,7 @@ def gguf_header_probe(path: str | os.PathLike) -> tuple[str | None, bool]:
 _GGUF_MTP_CACHE: dict[tuple[str, int], bool | None] = {}
 
 
-def gguf_has_mtp_layers(path: str | os.PathLike) -> bool | None:
+def gguf_has_mtp_layers(path: str | os.PathLike) -> bool | None:  # §SPEC_SPECIFICATION_METADATA_AUTHORED
     """Whether a GGUF carries MTP layers, from header tensor names alone.
 
     ``nextn`` is the tensor-name marker every GGUF MTP conversion uses
@@ -606,7 +606,7 @@ def gguf_has_mtp_layers(path: str | os.PathLike) -> bool | None:
     return result
 
 
-def sniff_safetensors(path: str | os.PathLike, limit: int = 64) -> str:
+def sniff_safetensors(path: str | os.PathLike, limit: int = 64) -> str:  # §SPEC_SPECIFICATION_METADATA_AUTHORED
     """Classify a safetensors file by its header tensor names.
 
     Returns ``"image"`` when diffusion DiT/UNet/VAE block names appear,
@@ -633,7 +633,7 @@ def sniff_safetensors(path: str | os.PathLike, limit: int = 64) -> str:
     return "unknown"
 
 
-def classify_file(path: str | os.PathLike) -> str:
+def classify_file(path: str | os.PathLike) -> str:  # §SPEC_SPECIFICATION_METADATA_AUTHORED
     """Header-only kind of a weight file: ``"text"``, ``"image"``, or ``"unknown"``."""
     p = str(path)
     if p.lower().endswith(".gguf"):
@@ -649,7 +649,7 @@ def classify_file(path: str | os.PathLike) -> str:
     return "unknown"
 
 
-def hf_readme_kind(repo_id: str, hf_home=None) -> str | None:
+def hf_readme_kind(repo_id: str, hf_home=None) -> str | None:  # §SPEC_SPECIFICATION_METADATA_AUTHORED
     """Kind implied by the locally cached HF model card's ``pipeline_tag``.
 
     Reads ``pipeline_tag`` (and falls back to ``tags``) from the snapshot
@@ -709,7 +709,7 @@ _DIR_CONFIG_FORBIDDEN_DEFAULTS = ("name", "model", "ignore")
 _dir_config_cache: dict[Path, dict | None] = {}
 
 
-def load_dir_config(d: Path) -> dict | None:
+def load_dir_config(d: Path) -> dict | None:  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
     """Parse ``models.yaml`` in *d* (cached).  Returns None when absent/empty."""
     d = Path(d)
     if d in _dir_config_cache:
@@ -761,7 +761,7 @@ def _merge_list(base: list, overlay: list) -> list:
     return result
 
 
-def merge_layer(below: dict | None, above: dict | None, *,
+def merge_layer(below: dict | None, above: dict | None, *,  # §SPEC_SPECIFICATION_RULES_RULE
                 origin: str = "") -> dict:
     """The single merge rule for every config layer.
 
@@ -807,7 +807,7 @@ def merge_layer(below: dict | None, above: dict | None, *,
     return result
 
 
-def resolve_params(overrides: dict, defaults: dict) -> dict:
+def resolve_params(overrides: dict, defaults: dict) -> dict:  # §SPEC_SPECIFICATION_RULES_RULE
     """Resolve profile params over defaults (one :func:`merge_layer`)."""
     return merge_layer(defaults, overrides, origin="profile")
 
@@ -820,7 +820,7 @@ def _dev(p: str | os.PathLike) -> int | None:
         return None
 
 
-def smart_resolve(path: str | os.PathLike) -> Path:
+def smart_resolve(path: str | os.PathLike) -> Path:  # §SPEC_SPECIFICATION_SIDECARS
     """Resolve *path* to an absolute form, but only follow a symlink when doing
     so would cross a filesystem mount boundary.
 
@@ -863,7 +863,7 @@ def smart_resolve(path: str | os.PathLike) -> Path:
     return Path(result)
 
 
-def make_fast_storage_predicate(
+def make_fast_storage_predicate(  # §SPEC_SPECIFICATION_SIDECARS
     fast_roots: str | list[str] | tuple[str, ...] | None,
     exists: Callable[[str], bool] = os.path.exists,
 ) -> Callable[[str], bool]:
@@ -905,7 +905,7 @@ def make_fast_storage_predicate(
     return is_fast
 
 
-def mount_root(path: str | os.PathLike) -> str:
+def mount_root(path: str | os.PathLike) -> str:  # §SPEC_SPECIFICATION_SIDECARS
     """Return the root directory of the filesystem that contains *path*.
 
     Walks up from *path* until the device (st_dev) changes, i.e. the mount
@@ -932,7 +932,7 @@ def mount_root(path: str | os.PathLike) -> str:
     return cur
 
 
-def hf_cache_root(override: str | os.PathLike | None = None) -> Path | None:
+def hf_cache_root(override: str | os.PathLike | None = None) -> Path | None:  # §SPEC_SPECIFICATION_HFHOME
     """Return the HF_HOME root — the dir *containing* ``hub/`` — or None.
 
     ``--hf-home`` / profiles.yaml ``hf_home:`` / ``$HF_HOME`` all name this
@@ -953,7 +953,7 @@ def hf_cache_root(override: str | os.PathLike | None = None) -> Path | None:
     return default if default.is_dir() else None
 
 
-def hf_hub_cache(override: str | os.PathLike | None = None) -> Path | None:
+def hf_hub_cache(override: str | os.PathLike | None = None) -> Path | None:  # §SPEC_SPECIFICATION_HFHOME
     """Return the HF *hub* cache dir (the one holding ``models--org--repo/``).
 
     The hub is always ``<HF_HOME-root>/hub``.  An explicit *override*
@@ -974,7 +974,7 @@ def hf_hub_cache(override: str | os.PathLike | None = None) -> Path | None:
     return default if default.is_dir() else None
 
 
-def snapshot_weight_paths(snap: Path) -> list[str]:
+def snapshot_weight_paths(snap: Path) -> list[str]:  # §SPEC_SPECIFICATION_RULES
     """Snapshot-relative weight paths at any depth, sorted.
 
     The single recursive snapshot listing in the codebase: one ``rglob``
@@ -1001,7 +1001,7 @@ def _top_level(rels: list[str]) -> list[str]:
     return [r for r in rels if "/" not in r]
 
 
-def match_snapshot_paths(snap: Path, rels: list[str], filename: str,
+def match_snapshot_paths(snap: Path, rels: list[str], filename: str,  # §SPEC_SPECIFICATION_RULES
                          top_only: bool = False) -> list[str]:
     """Candidate snapshot-relative paths for *filename* (sorted).
 
@@ -1033,7 +1033,7 @@ def match_snapshot_paths(snap: Path, rels: list[str], filename: str,
                    or fnmatch.fnmatchcase(r, filename)})
 
 
-def single_snapshot_hit(snap: Path, hits: list[str], repo_id: str,
+def single_snapshot_hit(snap: Path, hits: list[str], repo_id: str,  # §SPEC_SPECIFICATION_RULES
                         filename: str) -> Path | None:
     """The single winner from :func:`match_snapshot_paths`, or None.
 
@@ -1049,7 +1049,7 @@ def single_snapshot_hit(snap: Path, hits: list[str], repo_id: str,
     return None
 
 
-def describe_ref(ref, repo_default: str | None = None) -> str:
+def describe_ref(ref, repo_default: str | None = None) -> str:  # §SPEC_SPECIFICATION_RULES
     """Human-readable form of a file ref for log/error messages.
 
     Hub refs render as ``repo:file (hf download repo)`` so the fix is in
@@ -1065,7 +1065,7 @@ def describe_ref(ref, repo_default: str | None = None) -> str:
     return str(ref)
 
 
-def snapshot_all_paths(snap: Path) -> list[str]:
+def snapshot_all_paths(snap: Path) -> list[str]:  # §SPEC_SPECIFICATION_RULES
     """Snapshot-relative file paths at any depth, sorted.
 
     Unlike :func:`snapshot_weight_paths` (weights only), this lists *every*
@@ -1109,7 +1109,7 @@ PICK_FILE_SCOPES = frozenset({"top"})
 _KNOWN_PICK_TOKENS = PICK_SNAPSHOT_MODES | PICK_FILE_SCOPES
 
 
-def parse_pick(pick) -> tuple[str, bool]:
+def parse_pick(pick) -> tuple[str, bool]:  # §SPEC_SPECIFICATION_RULES
     """Parse a file-ref ``pick`` value into ``(snapshot_mode, top_only)``.
 
     Accepts None (→ ``("main", False)``), a token string (``"newest,top"``),
@@ -1139,7 +1139,7 @@ def parse_pick(pick) -> tuple[str, bool]:
     return mode, top_only
 
 
-def parse_hub_ref(ref: str) -> tuple[str, str] | None:
+def parse_hub_ref(ref: str) -> tuple[str, str] | None:  # §SPEC_SPECIFICATION_RULES
     """Split a ``hub:<org>/<repo>:<file>`` string into ``(repo, file)``.
 
     Returns None when *ref* is not a well-formed ``hub:`` ref (warning on
@@ -1155,7 +1155,7 @@ def parse_hub_ref(ref: str) -> tuple[str, str] | None:
     return repo, name
 
 
-def hf_snapshot_dir(repo_id: str, hf_home: str | os.PathLike | None = None,
+def hf_snapshot_dir(repo_id: str, hf_home: str | os.PathLike | None = None,  # §SPEC_SPECIFICATION_RULES
                     *, mode: str | None = None) -> Path | None:
     """Locate the local HF hub snapshot directory for ``repo_id``.
 
@@ -1193,7 +1193,7 @@ def hf_snapshot_dir(repo_id: str, hf_home: str | os.PathLike | None = None,
     return snap
 
 
-def compute_env_prefixes(paths: Sequence[str | os.PathLike], project_hint: str | os.PathLike | None = None,
+def compute_env_prefixes(paths: Sequence[str | os.PathLike], project_hint: str | os.PathLike | None = None,  # §SPEC_SPECIFICATION_CONFIG_ENV
                          hf_home: str | os.PathLike | None = None):
     """Compute ``${VAR}`` macro names for the longest common path of each
     group among *paths*.
@@ -1264,7 +1264,7 @@ def compute_env_prefixes(paths: Sequence[str | os.PathLike], project_hint: str |
     return prefix_to_var, var_to_value
 
 
-def make_subst(prefix_to_var: dict[str, str]):
+def make_subst(prefix_to_var: dict[str, str]):  # §SPEC_SPECIFICATION_CONFIG_ENV
     """Return ``sub(path)`` that replaces the longest matching prefix with
     ``${VAR}`` (llama-swap config `macros:` syntax). The resolved values are
     written into the config's ``macros:`` block, so reloads pick them up
@@ -1293,13 +1293,13 @@ def make_subst(prefix_to_var: dict[str, str]):
 DRY_RUN = False
 
 
-def set_dry_run(value: bool) -> None:
+def set_dry_run(value: bool) -> None:  # §SPEC_SPECIFICATION_PERSISTENCE
     """Set the process-wide read-only flag (once per run, at startup)."""
     global DRY_RUN
     DRY_RUN = value
 
 
-def note_fs_op(action: str, path, detail: str = "") -> None:
+def note_fs_op(action: str, path, detail: str = "") -> None:  # §SPEC_SPECIFICATION_PERSISTENCE
     """Record a filesystem operation withheld by ``--dry-run``.
 
     Called instead of performing the write, so the call site reads as "this

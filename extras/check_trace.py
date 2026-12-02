@@ -25,7 +25,7 @@ VALIDATES_RE = re.compile(r"\bValidates\s*:", re.IGNORECASE)
 
 
 @dataclass
-class Node:
+class Node:  # §TAXONOMY_SYNTAX_GATE
     id: str
     doc: str = ""
     line: int = 0
@@ -38,18 +38,18 @@ class Node:
     tests: list[str] = field(default_factory=list)
 
 
-def norm(s: str) -> str:
+def norm(s: str) -> str:  # §TAXONOMY_SYNTAX_GATE
     return slug(s)
 
 
-def tracked_docs() -> list[str]:
+def tracked_docs() -> list[str]:  # §TAXONOMY_SYNTAX_GATE
     files = subprocess.run(
         ["git", "-C", str(ROOT), "ls-files", "*.md"],
         capture_output=True, text=True, check=True).stdout.split()
     return [f for f in files if canonical(f) ]
 
 
-def doc_nodes() -> list[Node]:
+def doc_nodes() -> list[Node]:  # §TAXONOMY_SYNTAX_GATE
     nodes: list[Node] = []
     for path in tracked_docs():
         for ident, doc, line, lvl, title in derive(path):
@@ -61,7 +61,7 @@ def doc_nodes() -> list[Node]:
     return nodes
 
 
-def node_in_doc(doc: str, section: str, nodes: list[Node]) -> bool:
+def node_in_doc(doc: str, section: str, nodes: list[Node]) -> bool:  # §TAXONOMY_SYNTAX_GATE
     sec = section.strip()
     secn = norm(sec)
     text = (ROOT / doc).read_text(errors="replace") if (ROOT / doc).is_file() else ""
@@ -75,7 +75,7 @@ def node_in_doc(doc: str, section: str, nodes: list[Node]) -> bool:
     return bool(sec) and sec in text
 
 
-def owner_ok(owner: str, nodes: list[Node]) -> bool:
+def owner_ok(owner: str, nodes: list[Node]) -> bool:  # §TAXONOMY_SYNTAX_GATE
     path_s, _, section = owner.partition(" §")
     doc = path_s.strip()
     if not (ROOT / doc).is_file():
@@ -85,7 +85,7 @@ def owner_ok(owner: str, nodes: list[Node]) -> bool:
     return node_in_doc(doc, section.strip(), nodes)
 
 
-def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:
+def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:  # §TAXONOMY_SYNTAX_GATE
     """Defined tests, `§ID`s on each test's name line, `Validates` remnants."""
     defined: set[str] = set()
     cited: dict[str, set[str]] = {}
@@ -106,7 +106,7 @@ def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:
     return defined, cited, problems
 
 
-def validate(known: dict[str, Node], cited: dict[str, set[str]],
+def validate(known: dict[str, Node], cited: dict[str, set[str]],  # §TAXONOMY_SYNTAX_GATE
              problems: list[str], nodes: list[Node], write: bool) -> list[str]:
     errors: list[str] = list(problems)
     for ident, node in known.items():
@@ -121,7 +121,7 @@ def validate(known: dict[str, Node], cited: dict[str, set[str]],
     return errors
 
 
-def main() -> int:
+def main() -> int:  # §TAXONOMY_SYNTAX_GATE
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", action="store_true",
                         help="(no-op; docs are the source of truth)")

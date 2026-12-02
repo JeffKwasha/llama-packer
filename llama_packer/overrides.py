@@ -59,7 +59,7 @@ def _field_value(model, field: str) -> str | None:
     return str(val)
 
 
-def rule_matches(when, model) -> bool:
+def rule_matches(when, model) -> bool:  # §SPEC_SPECIFICATION_RULES
     """True if *when* matches *model* (``True`` matches everything)."""
     if when is True:
         return True
@@ -76,7 +76,7 @@ def rule_matches(when, model) -> bool:
     return True
 
 
-def compile_rule_list(raw_rules, origin: str) -> list[tuple]:
+def compile_rule_list(raw_rules, origin: str) -> list[tuple]:  # §SPEC_SPECIFICATION_RULES
     """Validate and compile override *raw_rules*; stop the run on malformed ones."""
     compiled: list[tuple] = []
     for i, rule in enumerate(raw_rules):
@@ -112,7 +112,7 @@ def compile_rule_list(raw_rules, origin: str) -> list[tuple]:
     return compiled
 
 
-def resolve_setting_paths(model) -> list[str]:
+def resolve_setting_paths(model) -> list[str]:  # §SPEC_SPECIFICATION_RULES
     """Resolve chat_template / loras refs to absolute files.
 
     Each ref is any file ref: a string (absolute path, or relative to the

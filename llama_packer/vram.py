@@ -97,7 +97,7 @@ def _is_device_buffer(dev: str) -> bool:
                 or "Mapped" in dev)
 
 
-def parse_device_buffers(log_text: str) -> dict[str, float]:
+def parse_device_buffers(log_text: str) -> dict[str, float]:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Sum device-memory buffer lines of a llama-server ``-lv 5`` log.
 
     Returns MiB per component: ``weights`` (max across load passes — the
@@ -113,7 +113,7 @@ def parse_device_buffers(log_text: str) -> dict[str, float]:
     return device
 
 
-def parse_host_buffers(log_text: str) -> dict[str, float]:
+def parse_host_buffers(log_text: str) -> dict[str, float]:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Sum host-visible buffer lines of a final serve pass.
 
     Phase-1 of the host budget (docs/plans/cpu-residency-budget.md):
@@ -128,7 +128,7 @@ def parse_host_buffers(log_text: str) -> dict[str, float]:
     return _buffer_walk(log_text, final_pass=True)[1]
 
 
-def parse_spill_mib(log_text: str) -> float:
+def parse_spill_mib(log_text: str) -> float:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """MiB of measurement buffers that landed outside device memory.
 
     The per-run validity check for *capacity* spills: host-visible
@@ -226,7 +226,7 @@ _FIT_RS_RE = re.compile(
     r"llama_memory_recurrent:\s+size =\s*([\d.]+) MiB \( *(\d+) cells")
 
 
-def parse_fit_log(log_text: str) -> dict[str, float] | None:
+def parse_fit_log(log_text: str) -> dict[str, float] | None:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Parse a llama-fit-params ``--fit-print on --fit off -lv 5`` run.
 
     Returns ``{model, context, compute, kv, rs, rs_cells}`` (MiB; the
@@ -275,7 +275,7 @@ NON_SHAPE_FLAGS = frozenset({
 })
 
 
-def shape_key(llama_args: str) -> str:
+def shape_key(llama_args: str) -> str:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """The VRAM-relevant part of a flag string: the `derived: shape` key.
 
     Only the flags listed in :data:`NON_SHAPE_FLAGS` are dropped, together
@@ -377,7 +377,7 @@ _NGL_SHAPE_RE = re.compile(r"--n-gpu-layers|-ngl\b")
 
 
 @dataclass
-class FitParams:
+class FitParams:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Affine VRAM constants for a model at one cache precision.
 
     Constant for a given (model, cache_type) pair — parallel-independent by
@@ -583,7 +583,7 @@ def _exit_text(rc: int | None) -> str:
 # ── VramBudget: per-model VRAM calculator ────────────────────────────────
 
 
-class VramBudget:
+class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """VRAM budget calculator for a single model.
 
     Holds a reference to the ``Model`` for gguf_path, design context, and

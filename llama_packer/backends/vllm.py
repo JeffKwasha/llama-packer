@@ -212,7 +212,7 @@ def _container_args(tvars: dict, runtime: str) -> str:
     return " ".join(filter(None, (device, "--shm-size=16g")))
 
 
-class VllmBackend(BaseBackend):
+class VllmBackend(BaseBackend):  # §VLLM_BACKEND
     """The vLLM engine (serve command); launcher supplied by the transport."""
 
     name = "vllm"

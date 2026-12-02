@@ -32,7 +32,7 @@ from check_sidecar_budget import evaluate  # noqa: E402
 
 
 @dataclass
-class Strategy:
+class Strategy:  # §SPEC_SPECIFICATION_SIDECARS
     name: str
     what: str
     require: list[str] = field(default_factory=list)
@@ -78,7 +78,7 @@ STRATEGIES = [
 ]
 
 
-def apply_strategy(base: dict, strategy: Strategy) -> dict:
+def apply_strategy(base: dict, strategy: Strategy) -> dict:  # §SPEC_SPECIFICATION_SIDECARS
     cfg = yaml.safe_load(yaml.safe_dump(base))
     if strategy.host_roles is not None:
         for name, spec in (cfg.get("roles") or {}).items():
@@ -94,7 +94,7 @@ def apply_strategy(base: dict, strategy: Strategy) -> dict:
     return cfg
 
 
-def run_packer(profile_path: Path, workdir: Path,
+def run_packer(profile_path: Path, workdir: Path,  # §SPEC_SPECIFICATION_SIDECARS
                repo: Path) -> tuple[str, str, int]:
     out = workdir / "config.yaml"
     log = workdir / "packer.log"
@@ -108,7 +108,7 @@ def run_packer(profile_path: Path, workdir: Path,
     return str(out), str(log), proc.returncode
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str]) -> int:  # §SPEC_SPECIFICATION_SIDECARS
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)

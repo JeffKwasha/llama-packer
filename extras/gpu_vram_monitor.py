@@ -18,7 +18,7 @@ SAMPLE_INTERVAL = 15
 HISTORY_SECONDS = 300
 
 
-def read_sysfs(path):
+def read_sysfs(path):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     try:
         return int(Path(path).read_text().strip())
     except (OSError, ValueError):
@@ -60,7 +60,7 @@ def _mib(value):
     return round(number, 1)
 
 
-def sample_gpu_processes_fdinfo(proc_root="/proc"):
+def sample_gpu_processes_fdinfo(proc_root="/proc"):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     """Per-process VRAM from DRM fdinfo, no root and no debugfs.
 
     Every fd on a DRM or KFD node carries `drm-client-id` plus resident VRAM
@@ -115,7 +115,7 @@ def sample_gpu_processes_fdinfo(proc_root="/proc"):
     return procs
 
 
-def sample_gpu_processes_with_source():
+def sample_gpu_processes_with_source():  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     """``(processes, source)`` so callers can judge attribution coverage."""
     procs = sample_gpu_processes_fdinfo()
     if procs:
@@ -201,7 +201,7 @@ def _sample_gpu_processes_fallback():
     return procs
 
 
-def take_sample():
+def take_sample():  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     total = read_sysfs(VRAM_USED)
     total_max = read_sysfs(VRAM_TOTAL)
     procs, source = sample_gpu_processes_with_source()
@@ -224,7 +224,7 @@ def take_sample():
     }
 
 
-class Monitor:
+class Monitor:  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     def __init__(self, interval, history_seconds):
         self.interval = interval
         self.history_seconds = history_seconds
@@ -263,7 +263,7 @@ class Monitor:
         return out
 
 
-class Handler(BaseHTTPRequestHandler):
+class Handler(BaseHTTPRequestHandler):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     monitor = None
 
     def do_GET(self):
@@ -293,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def main():
+def main():  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--port", type=int, default=18099)
     ap.add_argument("--interval", type=int, default=15)
