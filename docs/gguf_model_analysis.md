@@ -1,6 +1,6 @@
-# GGUF Model Analysis Reference
+# Reference: GGUF Model Analysis Reference
 
-## How to Read GGUF Metadata
+## Metadata: How to Read GGUF Metadata
 
 GGUF files store model architecture in key-value metadata at the start of the file. The format:
 
@@ -12,7 +12,7 @@ n_kv: uint64
 KV pairs: [key_string, val_type, val_data] × n_kv
 ```
 
-### Value Types
+### Types: Value Types
 | Type | ID | Size |
 |------|-----|------|
 | UINT8 | 0 | 1 byte |
@@ -26,7 +26,7 @@ KV pairs: [key_string, val_type, val_data] × n_kv
 | STRING | 8 | length-prefixed |
 | ARRAY | 9 | type + length + elements |
 
-### Key Architecture Fields
+### Fields: Key Architecture Fields
 
 | Key Pattern | Description | Example |
 |-------------|-------------|---------|
@@ -40,7 +40,7 @@ KV pairs: [key_string, val_type, val_data] × n_kv
 | `{arch}.expert_used_count` | Active experts per token | 4 |
 | `general.architecture` | Model architecture name | gemma4 |
 
-## KV Cache Memory Formula
+## Formula: KV Cache Memory Formula
 
 ```
 KV_bytes_per_token = 2 × Σ(head_count_kv[i]) × head_dim × bytes_per_element
@@ -51,7 +51,7 @@ Where:
   bytes_per_element = {f32: 4, f16/bf16: 2, q8_0: 1, q4_0: 0.5}
 ```
 
-### For models with per-layer KV head counts (like gemma-4)
+### gemma-4: For models with per-layer KV head counts (like gemma-4)
 
 ```python
 head_dim = embedding_length / head_count
@@ -59,14 +59,14 @@ total_kv_heads = sum(head_count_kv_array)  # sum across all layers
 kv_bytes_per_token = 2 * total_kv_heads * head_dim * bytes_per_element
 ```
 
-### For models with uniform KV heads
+### heads: For models with uniform KV heads
 
 ```python
 head_dim = embedding_length / head_count
 kv_bytes_per_token = 2 * block_count * head_count_kv * head_dim * bytes_per_element
 ```
 
-## VRAM Budget Calculation
+## Calculation: VRAM Budget Calculation
 
 ```
 Available_VRAM = Total_VRAM - Model_Weights - mmproj - MTP - System_Reserve
@@ -74,9 +74,9 @@ Max_Context = Available_VRAM / kv_bytes_per_token
 Max_Context = min(Max_Context, model_context_length)
 ```
 
-## Real-World Examples (Measured)
+## Measured: Real-World Examples (Measured)
 
-### gemma-4-12B-it-qat-UD-Q4_K_XL (32 GB VRAM)
+### 32: gemma-4-12B-it-qat-UD-Q4_K_XL (32 GB VRAM)
 
 | Component | Size |
 |-----------|------|
@@ -94,7 +94,7 @@ Architecture:
 - head_dim: 240
 - context_length: 262144
 
-### Qwen3.6-27B-Q6_K (32 GB VRAM)
+### GB: Qwen3.6-27B-Q6_K (32 GB VRAM)
 
 | Component | Size |
 |-----------|------|
@@ -110,7 +110,7 @@ Architecture:
 - head_dim: 213
 - context_length: 262144
 
-### GLM-4.7-Flash-UD-Q5_K_XL (32 GB VRAM)
+### VRAM: GLM-4.7-Flash-UD-Q5_K_XL (32 GB VRAM)
 
 | Component | Size |
 |-----------|------|
@@ -125,7 +125,7 @@ Architecture (DeepSeek2):
 - expert_used_count: 4
 - context_length: 202752
 
-## Size Heuristics
+## Heuristics: Size Heuristics
 
 | Model Type | Typical GB per B params |
 |------------|------------------------|
@@ -136,13 +136,13 @@ Architecture (DeepSeek2):
 | MTP companion | 0.2-0.5 GB |
 | mmproj (F16/BF16) | 0.1-1.2 GB |
 
-## Companion Detection Rules
+## Rules: Companion Detection Rules
 
 1. **mmproj**: Filename contains "mmproj" and matches model family
 2. **MTP**: Filename contains "mtp" or frontmatter `speculative` field points to file with "mtp" in name
 3. **Model identity**: Main model is the largest GGUF in directory (excluding mmproj/mtp)
 
-## Files
+## Files: Files
 
 - `llama_swap_config.py` - Uses this analysis for context calculation
 - `SPEC.md` - Configuration specification

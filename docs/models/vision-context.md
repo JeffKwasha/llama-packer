@@ -1,4 +1,4 @@
-# How vision interacts with context in llama.cpp
+# llama.cpp: How vision interacts with context in llama.cpp
 
 This document explains the actual mechanism by which image tokens enter the
 LLM context, what they cost in VRAM, and how llama-packer's budget maths
@@ -6,9 +6,9 @@ accounts for them. It is model-specific because the answer depends on whether
 the model uses a separate projector file (mmproj) or has vision baked into its
 main weights.
 
-## The two vision architectures
+## architectures: The two vision architectures
 
-### 1. Separate projector (mmproj) — LLaVA, Qwen2-VL, Gemma 3
+### 3: 1. Separate projector (mmproj) — LLaVA, Qwen2-VL, Gemma 3
 
 The vision encoder is a **separate GGUF file** (the `.mmproj`). At serve time
 llama.cpp loads both the main LLM and the projector. The data flow is:
@@ -28,7 +28,7 @@ which adds the projector's affine constants (model_mib, kv_per_token_mib,
 slot_mib, compute_mib) to the main model's. When `include_mmproj=False`, the
 projector is not folded in — that VRAM is freed for context.
 
-### 2. Native multimodal — Qwen3-VL, Gemma 3 (some variants)
+### variants: 2. Native multimodal — Qwen3-VL, Gemma 3 (some variants)
 
 Vision is **baked into the main model weights**. There is no separate mmproj
 file. The vision encoder runs as part of the model's own forward pass. Image
@@ -43,7 +43,7 @@ because there is no projector to drop. Both rungs afford identical context, the
 tie-break keeps the less-shed level, and vision is kept. This is correct: you
 cannot shed what is baked into the weights.
 
-## Image tokens in the context
+## context: Image tokens in the context
 
 Regardless of architecture, once the projector (separate or native) has run,
 its output embeddings are injected into the LLM's token sequence. From that
@@ -61,7 +61,7 @@ roughly `(1024/14)² ≈ 5329` tokens. A 4K image (3840×2160) produces roughly
 This is why AnyRes / dynamic-resolution tiling exists: it slices high-res
 images into smaller patches to keep the token count manageable.
 
-## The resolution budget: `min_image_megapixels`
+## min_image_megapixels: The resolution budget: `min_image_megapixels`
 
 Because image tokens count against context, a model that serves vision must
 have enough per-slot context to fit an image **and answer about it**. The
@@ -74,7 +74,7 @@ on the resolution of the image actually sent. `min_image_megapixels: 2` means
 "this model must be able to handle a 2-megapixel image"; the number of tokens
 that is depends on the projector.
 
-### Converting megapixels to tokens
+### tokens: Converting megapixels to tokens
 
 The projector geometry is read from the mmproj GGUF header
 (`llama_packer/ggufmeta.py` — a few kilobytes, no tensors, no dependency).
@@ -99,7 +99,7 @@ That last row is the point of the knob: the model's *default* cap is a 16.8 MP
 image, which nobody sends. `min_image_megapixels: 2` cuts the image budget
 roughly eightfold and hands the difference back to context.
 
-### The output reserve
+### reserve: The output reserve
 
 The floor is the image budget **plus** room to answer:
 
@@ -112,7 +112,7 @@ model sees the picture and has nothing left to describe it with. The default
 is `_DEFAULT_IMAGE_OUTPUT_RESERVE` (1024); a sidecar `image_output_reserve`
 overrides it for OCR/transcription, which need far more.
 
-### Warnings
+### Warnings: Warnings
 
 `Model.image_budget_warnings()` reports, once per model, the declarations that
 cannot take effect:
@@ -133,7 +133,7 @@ resolution, so a megapixel budget means nothing to them.
 llama-server will spend on one image. It is both the clamp target above and,
 when no megapixel budget is declared, the fallback image budget.
 
-### Vision requirement
+### requirement: Vision requirement
 
 A positive `min_image_megapixels` means vision must actually be served at that
 size, so the planner adds `vision` to that model's `keep` set: the projector
@@ -141,7 +141,7 @@ stops being shed-able whatever the category's `sacrifice` order says.
 `min_image_megapixels: 0` removes that protection — vision may be shed — which
 is why it warns.
 
-## The floor in code
+## code: The floor in code
 
 ```python
 def _image_floor_tokens(self, include_mmproj: bool) -> int:
@@ -163,7 +163,7 @@ declared image budget is itself the indicator that the model processes images.
 The pixel-proportional conversion, however, needs a projector header, so a
 native-vision model can only use the `image_max_tokens` fallback.
 
-## VRAM budget formula
+## formula: VRAM budget formula
 
 The full per-slot context solve in `solve_context`:
 
@@ -191,7 +191,7 @@ When `include_mmproj=False`, the projector's contributions to `model_mib`,
 `compute_mib`, and `kv_per_token` are all zero — that is the entire mechanism
 by which shedding vision buys context.
 
-## Non-causal attention and ubatch
+## ubatch: Non-causal attention and ubatch
 
 Image tokens use **non-causal attention**: all tokens within a single image
 attend to each other bidirectionally (the `scope_non_causal` RAII helper in
@@ -202,7 +202,7 @@ needed, but it is a further reason the context floor matters: a model whose
 context is squeezed below its image budget cannot process a full image in one
 ubatch.
 
-## Summary
+## Summary: Summary
 
 | Architecture | mmproj file? | `include_mmproj` axis | Megapixel knob |
 |---|---|---|---|

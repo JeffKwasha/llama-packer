@@ -1,10 +1,10 @@
-# Memory allocation and eviction
+# eviction: Memory allocation and eviction
 
 How llama-packer turns hardware into pools, spends them on context and
 slots, and how llama-swap decides what to unload. Nothing is assumed loaded:
 a set is a permission, and its numbers make the permitted combination fit.
 
-## Pools
+## Pools: Pools
 
 ```
 available(pool) = physical(pool) − (measured reserve + spare)
@@ -25,7 +25,7 @@ available(pool) = physical(pool) − (measured reserve + spare)
 
 The emitted pool is `available`. Allocations are meant to fill it.
 
-## The solve: context vs slots
+## slots: The solve: context vs slots
 
 For each entry the packer finds the best `(ctx, slots)` pair inside its
 role's allocation in its pool:
@@ -107,7 +107,7 @@ A model then solves inside its role's allocation. One role runs one serving
 at a time: in capacity mode every role is a pool of value 1 and every entry
 charges 1; in matrix mode a role label expands to one of its entries.
 
-## Live VRAM attribution
+## attribution: Live VRAM attribution
 
 `extras/gpu_vram_monitor.py` samples the global VRAM counter and, per GPU fd,
 the kernel's DRM fdinfo (`drm-resident-vram`, `drm-resident-gtt`, deduped by
@@ -135,7 +135,7 @@ An unmeasured entry is charged a minimum estimate — file size plus
 conservative KV/slot assumptions — and flagged unestimated. It may OOM; the
 fix is a real measurement or operator `derived:` terms.
 
-## Eviction
+## Eviction: Eviction
 
 When a request needs a pool that is full, llama-swap unloads the loaded
 serving with the lowest eviction cost until the request fits:
@@ -158,7 +158,7 @@ Two constraints act before cost:
 2. A set must fit every pool. No eviction order admits a combination whose
    capacities exceed a pool.
 
-## TTL
+## TTL: TTL
 
 `spare` and `ttl` are the same policy in two dimensions: space and time. Both
 exist because the machine has tenants we cannot account for, so both resolve
@@ -170,9 +170,9 @@ for the other.
 - A role's `ttl` overrides it; a task's or sidecar's `ttl` overrides the role.
 - `ttl: 0` disables idle unload. TTL never reserves memory.
 
-## Worked examples
+## examples: Worked examples
 
-### 24 GiB card: two roles in a set
+### set: 24 GiB card: two roles in a set
 
 ```yaml
 pools:
@@ -192,7 +192,7 @@ The set floor comes out first; the remaining 21G minus both floors is split
 60:40. Requesting a `bar` model while `foo` is loaded keeps both when their
 capacities fit; a second `foo` evicts the first.
 
-### 48 GiB card: one role per set
+### per: 48 GiB card: one role per set
 
 ```yaml
 roles:
@@ -208,19 +208,19 @@ matrix:
 A single-leaf set is how a role is confined to running alone. `foo` may use
 the whole auction pool of its set; `bar` does the same in its own.
 
-### A role that must not be evicted
+### evicted: A role that must not be evicted
 
 Give its task or sidecar `ttl: 0`. That disables idle unload; capacity
 pressure can still evict it.
 
-### Two GPUs
+### GPUs: Two GPUs
 
 A sidecar `device: 1` pins the serving to the second GPU. The cost tuple
 carries one field per pool the host exposes; today the emitted pool set is
 the aggregate `default`, so size the aggregate honestly. Per-card emission
 and unified memory are future work.
 
-## Verify
+## Verify: Verify
 
 ```sh
 llama-packer --check --profiles profiles.yaml

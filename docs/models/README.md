@@ -1,4 +1,4 @@
-# Model-specific documentation
+# documentation: Model-specific documentation
 
 These documents describe behaviour that depends on the specific model or
 projector being served, rather than on llama-packer's own design.

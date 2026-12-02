@@ -1,10 +1,10 @@
-# Working on this codebase
+# codebase: Working on this codebase
 
 Rules that keep the design and the code telling the same story. They are
 practice, not history: a rule that stops being true should be deleted, not
 softened.
 
-## Design before code
+## code: Design before code
 
 - **Transcribe stable decisions into `docs/` before any code moves.** When a
   conversation settles a design, write the decision and its open questions
@@ -20,7 +20,7 @@ softened.
   A capability that has no field is either a llama-swap feature to add or a
   design element to drop; "it will work at runtime" is not a mapping.
 
-## Claims
+## Claims: Claims
 
 - **Verify a "dead config" claim against the code before repeating it.** A
   claim about a knob, a key, or a function is cheap to check and expensive to
@@ -29,7 +29,7 @@ softened.
 - **Cite the taxonomy, never a line number.** Section names, symbols and
   requirement ids survive refactors; `file.py:123` and PR numbers do not.
 
-## Comments
+## Comments: Comments
 
 No code comments. Carry information in code shape, a one-line docstring, a
 taxonomy citation, or `docs/`. A non-obvious invariant/quirk lives in a
@@ -42,7 +42,7 @@ are required, not banned. `extras/check_no_comments.py` enforces a ratchet
 `# pragma`, …) and shebangs are allowlisted. Repeatable sweep:
 `.agents/skills/delete-comment/SKILL.md`.
 
-## Tests
+## Tests: Tests
 
 - **A mutation anchor must be unique to the rule it names.** The mutation
   checker replaces one match per file. If a test still passes under the
@@ -56,7 +56,7 @@ are required, not banned. `extras/check_no_comments.py` enforces a ratchet
   `extras/find_decorated_tests.py` finds those by mutation; delete or rewrite
   them rather than keeping them green.
 
-## Tooling
+## Tooling: Tooling
 
 - **A checker must not trust a PATH tool for its own core logic.** `grep`,
   `find` and `sed` are replaced on some hosts by wrappers with different
@@ -64,7 +64,7 @@ are required, not banned. `extras/check_no_comments.py` enforces a ratchet
   exit zero. Parse with the standard library. Remaining subprocess calls should
   run the thing under test (`pytest`, an engine binary), not inspect files.
 
-## Landing
+## Landing: Landing
 
 - **Portion commits with gates.** One portion per commit, each green before
   the next: the suite, `check_trace`, `check_mutation`, and for a config

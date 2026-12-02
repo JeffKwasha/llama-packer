@@ -12,7 +12,7 @@ Image (and video) generation via stable-diffusion.cpp's `sd-server`.
   owns `img/` (`image: {dir: img}`), and a role that does not own it leaves
   the tree unserved.
 
-## Build / install
+## install: Build / install
 
 llama-packer does not build stable-diffusion.cpp, but `extras/update.py sd`
 downloads the official prebuilt server:
@@ -32,24 +32,24 @@ files, which the updater installs alongside it.
 Both Linux builds exist for x86_64: `vulkan` (the default here, portable and
 small) and `rocm` (larger, but native on AMD).
 
-## Command shape
+## shape: Command shape
 
 ```
 <sd_bin> --listen-port ${PORT} --listen-ip 0.0.0.0 --diffusion-model <ref>
   [--diffusion-fa ...]        # sd.args; per-model cli_args wins per flag
 ```
 
-## profiles.yaml
+## profiles.yaml: profiles.yaml
 
 - `sd: {bin, args}` — `args` are fleet-wide flags (e.g. `--diffusion-fa`).
 
-## VRAM
+## VRAM: VRAM
 
 Fixed overhead — weights + a small runtime buffer (`_SD_COMPUTE_MB`) — and
 **excluded from the shared chat matrix**: a 40 GB diffusion model must not
 collapse the chat budget. The sidecar `vram_mb:` pin overrides the estimate.
 
-## See also
+## also: See also
 
 - [`SPEC.md` → Image Backend (sd-server)](../../SPEC.md#image-backend-sd-server)
 - [docs/plans/comfyui-sd.md](../plans/comfyui-sd.md)

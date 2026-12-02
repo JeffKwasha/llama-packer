@@ -1,4 +1,4 @@
-# Installing llama-swap under systemd
+# systemd: Installing llama-swap under systemd
 
 `extras/install.py` creates the service account, installs the binaries,
 regenerates `config.yaml`, writes a hardened systemd unit, and starts it.
@@ -13,7 +13,7 @@ sudo ./extras/install.py --user <service-user> --group <service-group> \
 Idempotent: it refreshes the binaries, the config and the unit;
 it never recreates the user and never drops an existing config.
 
-## What it does
+## does: What it does
 
 | Step | Detail |
 |---|---|
@@ -39,7 +39,7 @@ Useful flags: `--dir` (run directory), `--listen` (default
 `--no-agent-guide`, `--dry-run`, `--no-start`,
 `--memory-high/--memory-max/--swap-max`.
 
-## `profiles.yaml` is yours
+## yours: `profiles.yaml` is yours
 
 The installer creates `<dir>/profiles.yaml` from the bundled
 `llama_packer/profiles.yaml` when the run directory has none, owned by the
@@ -87,7 +87,7 @@ llama-swap -config config.yaml -validate
 also places it at `<dir>/.opencode/skills/profiles-authoring/SKILL.md`, so
 an agent started in `<dir>` can load it; `--no-agent-guide` skips that.
 
-## After a llama-packer update, re-check the profiles syntax
+## syntax: After a llama-packer update, re-check the profiles syntax
 
 `extras/update.py` updates **binaries**, not `profiles.yaml`. A new
 llama-packer can retire a key (for example `dirs:` or `device_roles:`) and
@@ -104,7 +104,7 @@ Read the warnings, migrate the named keys using `docs/profiles-authoring.md`,
 then re-pack for real and `-validate`. Do not assume an old profiles file is
 still valid just because the binaries updated cleanly.
 
-## Pass `--hf-home` if your models come from an HF cache
+## cache: Pass `--hf-home` if your models come from an HF cache
 
 llama-packer resolves the HF cache root itself:
 
@@ -130,7 +130,7 @@ or preserve the environment with `sudo -E`. The installer reads back the
 and `MODELS_DIR`, warning if `HF_HOME` is not a directory. That is deliberate:
 a wrong value has no error, it just makes entries stop resolving.
 
-## No per-engine configuration is needed
+## needed: No per-engine configuration is needed
 
 llama-packer resolves **every** host binary — `llama-server` and
 `audiocpp_server`, `whisper-server`, `sd-server` alike — by the same chain,
@@ -153,7 +153,7 @@ which never looks at the cwd. One chain closes the gap in the direction
 llama.cpp already worked, rather than giving each deployment its own
 `*_BIN_DIR`. See SPEC.md "Host binary resolution".
 
-## Two orderings that are load-bearing
+## load-bearing: Two orderings that are load-bearing
 
 **Binaries before config.** `find_bin_dir` resolves the llama binary
 relative to the working directory, and the emitted `LLAMA_DIR` macro is
@@ -170,7 +170,7 @@ which may differ from whatever produced the config being replaced — every
 context, id and capacity allocation can shift. Pass the same `--spare` the current
 config was built with to reproduce it.
 
-## The updater installs the engines
+## engines: The updater installs the engines
 
 `extras/update.py` owns downloading, sha256 verification, installation and
 pruning for the five engines. It does not install llama-packer: that is a
@@ -246,7 +246,7 @@ If you want this automated, the safe shape is a timer that updates **and**
 re-packs together, and refuses the swap when `llama-swap -validate` rejects
 the result; that is a separate piece of work from this installer.
 
-## The updater command line
+## line: The updater command line
 
 `extras/update.py` takes its targets as positionals and its switches as
 flags. The rules below are the ones the tool's tests hold up.
@@ -310,7 +310,7 @@ flags. The rules below are the ones the tool's tests hold up.
   would leave a dangling link, and the previous release is what makes a
   rollback possible.
 
-## Where an update installs
+## installs: Where an update installs
 
 The location comes from where the command was run, never from where the
 script lives. Run `tools/update` from the install directory and it updates
@@ -359,7 +359,7 @@ on purpose: the deployment must keep working when the checkout moves or is
 not on that host. A run of `tools/update` uses only the directory it was run
 from, never the path it was installed from.
 
-## Installing llama-packer
+## llama-packer: Installing llama-packer
 
 The installer does this for you, and it is also a one-line manual step:
 
@@ -404,7 +404,7 @@ directory's `tools/`. There is no config file: llama-packer reads
 `profiles.yaml` for the same paths, and an engine somebody installed with
 their own package manager stays under that tool's management.
 
-## Engines an update cannot reach
+## reach: Engines an update cannot reach
 
 A bare `extras/update.py` fetches llama.cpp, llama-swap, audio.cpp,
 whisper.cpp and stable-diffusion.cpp, so the run directory holds every engine
@@ -432,7 +432,7 @@ path is not shared with the host, so a TTS entry cannot be debugged by
 looking at that directory from a shell. `profiles.yaml audio_cpp.tmpdir`
 overrides it if you need a shared location.
 
-## Why the service user has no home
+## home: Why the service user has no home
 
 The unit sets `ProtectHome=true` and
 `InaccessiblePaths=/root /home /boot /efi /srv /var/lib /var/spool`. A user
@@ -445,7 +445,7 @@ This is why the unit does not take a "any existing user" option: supporting
 one means rewriting `InaccessiblePaths` per host, and getting that wrong
 fails quietly.
 
-## Why the run directory is group-writable
+## group-writable: Why the run directory is group-writable
 
 llama-packer writes `config.yaml` and the `derived:` blocks that persist VRAM
 measurements into the model sidecars. A fleet that cannot be re-packed rots,
@@ -460,7 +460,7 @@ people who already have root.
 The service itself never writes to `<dir>` — the unit runs with
 `ProtectSystem=strict`.
 
-## Running llama-packer afterwards
+## afterwards: Running llama-packer afterwards
 
 The install runs llama-packer as the service user, from the run directory,
 with the installed profiles file, so re-packing by hand should match:
@@ -477,7 +477,7 @@ installer warns when it is not. A tree that cannot be written is not fatal
 during the re-pack is discarded, which shows up later as unexplained context
 loss.
 
-## Agent guide in the run directory
+## directory: Agent guide in the run directory
 
 `docs/profiles-authoring.md` is a guide for agents editing
 `<dir>/profiles.yaml`. The installer places it at
@@ -499,7 +499,7 @@ cp docs/profiles-authoring.md \
 
 This is optional: llama-swap itself does not read `.opencode/`.
 
-## Two things the unit discovers rather than hardcodes
+## hardcodes: Two things the unit discovers rather than hardcodes
 
 **GPU nodes.** `DeviceAllow` names the nodes that exist on this host. A
 pinned `/dev/dri/card0` is wrong the moment the card enumerates as `card1`,
@@ -515,7 +515,7 @@ BPF device blocklist without touching `/dev`.
 (`HIP_VISIBLE_DEVICES`, `ROCBLAS_USE_HIPBLASLT`), `/dev/nvidia*` the CUDA
 ones. `GGML_CUDA_DISABLE_GRAPHS=1` is CUDA-path only and is not set on ROCm.
 
-## One systemd trap worth knowing
+## knowing: One systemd trap worth knowing
 
 systemd reads the entire rest of a directive line as its value, so
 
@@ -534,7 +534,7 @@ the whole system and exits `0` for a directive it merely "ignored", while
 exiting `1` for an unrelated broken timer. Messages are matched by unit name,
 so a pre-existing problem elsewhere on the host cannot fail every install.
 
-## After installing
+## installing: After installing
 
 ```sh
 systemctl status llama-swap

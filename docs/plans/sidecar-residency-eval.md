@@ -12,7 +12,7 @@ co-residency is a property of the emitted numbers alone: two entries coexist
 when their summed `capacities` fit every pool. Nothing else declares intent,
 so the only way to know whether the plan is sane is to read the plan.
 
-## What a session needs, and when
+## when: What a session needs, and when
 
 Ranked by what a miss costs the user:
 
@@ -27,7 +27,7 @@ Ranked by what a miss costs the user:
 That ranking is the reason a reservation policy is not "reserve everything":
 the front of the turn earns its keep, the tail does not always.
 
-## The rule the evaluation applies
+## applies: The rule the evaluation applies
 
 A set of entries is resident when, for every pool, the sum of their
 `capacities` for that pool is at most the pool size. Role pools are size 1,
@@ -44,7 +44,7 @@ Two invariants matter:
    memory under-reserves by the measurement margin the emitted `capacities`
    carry, so the pair sums to just over the pool.
 
-## Strategies
+## Strategies: Strategies
 
 Each strategy is a small transformation of the base profile, so the same
 evaluation runs against any fleet:
@@ -58,7 +58,7 @@ evaluation runs against any fleet:
 - **rag-voice** — rag-hot plus a voice reservation.
 - **all-hot** — every sidecar role on GPU.
 
-## Running it
+## it: Running it
 
 ```sh
 python extras/check_sidecar_budget.py config.yaml --require t2s,embeddings,rerank
@@ -75,7 +75,7 @@ host each required role.
 Exit code is 0 only when every strategy satisfies its own `require` list, so
 the pair is usable as a regression gate for a future packer version.
 
-## Measured on the deployed R9700 fleet (32624 MiB, 47 chat entries)
+## entries: Measured on the deployed R9700 fleet (32624 MiB, 47 chat entries)
 
 | strategy | largest chat | smallest headroom | entries | median ctx | required set |
 |---|---|---|---|---|---|
@@ -90,7 +90,7 @@ of the 47 entries; the RAG pair costs a similar amount because on this fleet
 `rnk2` (Zerank-2, 3.2 GiB) and the declared `stt` pick are GPU once the role
 is no longer forced to the host.
 
-## What a future version must keep true
+## true: What a future version must keep true
 
 - Every emitted entry declares the pools it charges, and the sum for any
   admitted set fits those pools.

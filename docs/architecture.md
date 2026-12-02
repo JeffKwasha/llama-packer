@@ -1,10 +1,10 @@
-# Architecture
+# Architecture: Architecture
 
 How llama-packer turns a directory of model sidecars into a llama-swap
 `config.yaml`. Behavioral details are in [SPEC.md](../SPEC.md); this document
 is about *structure* — which component owns what, and why.
 
-## Data flow
+## flow: Data flow
 
 ```
 main()                                        (__main__.py — thin orchestration)
@@ -20,7 +20,7 @@ main()                                        (__main__.py — thin orchestratio
   → write_yaml / config.env
 ```
 
-## Components and ownership
+## ownership: Components and ownership
 
 | Component | Module | Owns |
 |-----------|--------|------|
@@ -38,7 +38,7 @@ main()                                        (__main__.py — thin orchestratio
 | Rule primitives | `overrides.py` | Rule compilation/validation, regex matching (`when`), path resolution for templates/LoRAs — applied by `ScopeStack` |
 | `GpuProfile` | `hardware.py` | VRAM pool detection and reserve semantics (discrete vs unified memory) |
 
-## What we emit, and what llama-swap owns
+## owns: What we emit, and what llama-swap owns
 
 llama-packer is a config generator. Nothing here controls llama-swap's
 runtime: we choose the fields, llama-swap acts on them.
@@ -77,7 +77,7 @@ models:
     evict_cost: 250
 ```
 
-## Models, tasks, engines and endpoints
+## endpoints: Models, tasks, engines and endpoints
 
 Four nouns, four owners. Keeping them apart is what stops "role" from
 becoming a synonym for "engine" or "placement":
@@ -103,7 +103,7 @@ So one engine serves many models, one task can be served by several engines,
 and a model may perform several tasks. Two models performing the same task
 are alternatives, never loaded together.
 
-### A task is a catalog entry
+### entry: A task is a catalog entry
 
 A task is a closed id and carries everything the packer needs to size it:
 the endpoint it is served at, its demand, and its placement requirement.
@@ -117,7 +117,7 @@ its work with `tasks:` and belongs to a role by its directory or an explicit
 `role:`; `usage:` is an alien key that warns and is ignored. Roles are
 operator data, not a fixed list.
 
-### An endpoint is standardized
+### standardized: An endpoint is standardized
 
 Endpoints are concrete serving surfaces, engine-owned and hardcoded in one
 place: `openai.chat.completions`, `openai.embeddings`, `openai.rerank`,
@@ -127,7 +127,7 @@ never does. A role's required endpoints are the union of the endpoints of the ta
 models declare, and one serving covers every task sharing an endpoint —
 those tasks are aliases of one serving, never one load each.
 
-### A role is ownership; a task is an endpoint contract
+### contract: A role is ownership; a task is an endpoint contract
 
 The levels are not interchangeable:
 
@@ -148,7 +148,7 @@ capacity mode. An operator who must forbid a combination that fits writes
 `ttl` is the temporal knob: sidecar > task > role > top-level `ttl`, `0` =
 never. The top-level default is 3600 s.
 
-### Where the registries are
+### are: Where the registries are
 
 `roles.py` is the role data: one row per operator-declared purpose with the
 tree it owns (`dir`) and an allocation policy. The task
@@ -168,7 +168,7 @@ Validation follows the same split: an alien sidecar key warns at discovery
 unsupported `device:` warns (`cpu`/non-negative index), and format/endpoint
 compatibility is checked once in `_filter_supported` before any budgeting.
 
-## Invariants (and their single homes)
+## homes: Invariants (and their single homes)
 
 | Invariant | Home |
 |-----------|------|
@@ -185,7 +185,7 @@ The plan/emit split is deliberate: planning depends only on models'
 values. That converts "how do I test config generation?" into asserting on
 plain data — see `tests/test_planner.py`.
 
-## Testing seams
+## seams: Testing seams
 
 - Fake a model's budget directly: `model.vram.solve_context = lambda *a, **k: ...`
   (see `tests/test_planner.py`) — no subprocess mocking needed.
@@ -196,7 +196,7 @@ plain data — see `tests/test_planner.py`.
 - CLI helpers are extracted functions (`_health_check_timeout`,
   `_apply_env_subst`) tested without running `main()`.
 
-## Extension points
+## points: Extension points
 
 - **Add an engine**: create `backends/<name>.py` with a `BaseBackend` subclass
   and add it to `ENGINES` (`backends/__init__.py`). Declare `formats`, `endpoints`,
@@ -212,7 +212,7 @@ plain data — see `tests/test_planner.py`.
 - **New sidecar field**: add to `Model.FIELDS` only if the builder consumes
   it — everything else passes through to client metadata automatically.
 
-## Where to read more
+## more: Where to read more
 
 - [backends/](backends/) — one doc per engine: formats/endpoints, command shape, config keys, VRAM
 - [transports/](transports/) — host / docker / podman: launch wrapping, path translation, lifecycle

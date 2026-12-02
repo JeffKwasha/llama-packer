@@ -10,7 +10,7 @@ Serves safetensors / HF-repo models via vLLM — chat, embeddings and rerank.
 - **Proxied:** no — llama-swap manages the process; container entries add an
   explicit `proxy` + `cmdStop`/`unloadTimeout` (see the transport docs).
 
-## Command shape
+## shape: Command shape
 
 ```
 vllm serve --model <ref> --served-model-name ${MODEL_ID}
@@ -26,7 +26,7 @@ vllm serve --model <ref> --served-model-name ${MODEL_ID}
   [--enable-auto-tool-choice --tool-call-parser <p>] [--reasoning-parser <p>]
 ```
 
-## Recipe keys (opt-in, verbatim)
+## verbatim: Recipe keys (opt-in, verbatim)
 
 Per-model sidecar keys — vLLM auto-detects most from the checkpoint, so these
 are only emitted when declared:
@@ -43,7 +43,7 @@ are only emitted when declared:
 `reasoning_parser` is distinct from llama.cpp's `reasoning-format`, which is
 stripped from vLLM command lines.
 
-## Container launch (docker/podman)
+## docker/podman: Container launch (docker/podman)
 
 The engine emits paths; the container transport translates them. Relevant
 profiles.yaml keys:
@@ -59,19 +59,19 @@ profiles.yaml keys:
 
 See [docker](../transports/docker.md) and [podman](../transports/podman.md).
 
-## Availability and selection
+## selection: Availability and selection
 
 A model infers vLLM when its format is `.safetensors`/`hf_repo` and the pair's
 resources are configured: `vllm_bin` (host) or `vllm_image` + the runtime on
 `PATH` (containers). Preference is `vllm` > `vllm-podman` > `vllm-docker` over
 the enable list.
 
-## Memory estimation
+## estimation: Memory estimation
 
 HF-repo / safetensors models are sized by `vllm-memory-estimator` (with a
 safetensors fallback) — see [`vllm_estimate.py`](../../llama_packer/vllm_estimate.py).
 
-## Limitations
+## Limitations: Limitations
 
 - LoRA is not wired into vLLM's module registry; declared `loras` warn and are
   skipped.
@@ -80,7 +80,7 @@ safetensors fallback) — see [`vllm_estimate.py`](../../llama_packer/vllm_estim
 - `cache_type` maps only to `fp8`/`nvfp4`/auto; sub-byte block quants warn and
   serve at auto.
 
-## See also
+## also: See also
 
 - [`SPEC.md` → vLLM Backend](../../SPEC.md#vllm-backend)
 - [docs/plans/vllm-gb10.md](../plans/vllm-gb10.md) (GB10/Blackwell notes)

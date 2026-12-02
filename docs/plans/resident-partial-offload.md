@@ -1,4 +1,4 @@
-# Roadmap note: partial offload of resident helper weights to host RAM
+# RAM: Roadmap note: partial offload of resident helper weights to host RAM
 
 Status: **proposal — not scheduled**, recorded 2026-10-22.
 **Amended 2026-11-11:** `min_chat_ctx` is retired; this plan predates the
@@ -8,7 +8,7 @@ tag grammar), §3 (measured host RAM), §4 (MoE partial offload — same decider
 shape), `docs/plans/opportunistic-coload.md` §2b (the *context*-squeeze
 counterpart, which already ships a rung of this idea).
 
-## Idea
+## Idea: Idea
 
 Residents (embed, rerank, STT, TTS) sit in the VRAM budget as fixed overhead.
 Today the only "shrink a resident" axis is context (`opportunistic-coload`
@@ -24,7 +24,7 @@ buys `freed_mib / kv_per_token` tokens per slot; magnitude depends on the
 model's own `kv_per_token` (see `docs/plans/estimation-functions-facts.md`),
 so no fixed number is claimed here.
 
-## Constraints / rules that gate it
+## it: Constraints / rules that gate it
 
 - **Per-role singleton**: one co-resident per role (STT, embed, rerank, TTS).
   Multiple sized variants of the same role must never co-reside; the planner
@@ -37,7 +37,7 @@ so no fixed number is claimed here.
   while the *choice between variants* stays solver-made via sacrifice-style
   category vocabulary.
 
-## Interlocks
+## Interlocks: Interlocks
 
 - Needs the **host-pool ledger** (branch `device-cpu-helpers` *before* this —
   a partially-offloaded resident draws host bytes from the same pool the
@@ -52,7 +52,7 @@ so no fixed number is claimed here.
   magnitudes; today host bytes are a file-size residue, good enough for
   0.5–1.2 GB residents but should be measured once.
 
-## Sequencing suggestion
+## suggestion: Sequencing suggestion
 
 `device-cpu-helpers` (host pool) → `gpu-split-ladder` (split machinery) →
 this (apply split machinery to resident selection + the one-per-role

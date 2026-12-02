@@ -1,9 +1,9 @@
-# Phase 0 — VRAM baseline measurement (2026-09-26)
+# 2026-09-26: Phase 0 — VRAM baseline measurement (2026-09-26)
 
 Ground truth for validating the demand-driven planner. Machine: AMD ROCm,
 32,624 MB visible VRAM.
 
-## Tooling findings
+## findings: Tooling findings
 
 - `amd-smi metric` (no flags) does **not** print VRAM on ROCm 10.0 / amdsmi 27.0.
   Use `amd-smi metric -m` for a one-shot `TOTAL_VRAM / USED_VRAM / FREE_VRAM`
@@ -19,7 +19,7 @@ Ground truth for validating the demand-driven planner. Machine: AMD ROCm,
   idle floor from 1,956 MB to 7,239 MB during this session. Any VRAM
   measurement here needs a baseline taken seconds before the load.
 
-## Measurement 1 — `lfm25-vl-16b-absolute-heresy` (with mmproj)
+## mmproj: Measurement 1 — `lfm25-vl-16b-absolute-heresy` (with mmproj)
 
 Contemporaneous baseline taken before the load.
 
@@ -35,7 +35,7 @@ The emitted tag `[VRAM 6.4GB]` = 6502..6605 MiB (`_fmt_mib` divides by 1024),
 consistent with the 6584 prediction. No serve-correction row exists for arch
 `lfm2`, so this is raw fit-params + the 4% margin.
 
-## Measurement 2 — same model, same command line
+## line: Measurement 2 — same model, same command line
 
 A later load of the identical entry measured a **5873 MiB** delta against the
 same 1956 floor. Same cmd line, same model, ~617 MiB apart.
@@ -45,7 +45,7 @@ noise** — ROCm allocation/fragmentation plus whatever immich is doing. That is
 larger than the 1.4% accuracy the planner is being judged on, so hand-rolled
 deltas are not a sufficient validator.
 
-## Recommendation
+## Recommendation: Recommendation
 
 Use the repo's own supported calibration path instead: `--probe-memory lfm2`
 sweeps a (ctx, parallel) grid live and fits the affine law, which separates
@@ -56,7 +56,7 @@ foreground task rather than something to run alongside other work.
 The useful Phase 0 conclusions are the two tooling facts above plus the single
 clean measurement 1, which agrees with the planner to 1.4%.
 
-## Idle-floor campaign (same box, later session, 2026-09-26)
+## 2026-09-26: Idle-floor campaign (same box, later session, 2026-09-26)
 
 Method: `amd-smi metric -m --json`, 1 Hz for 40 s, no model resident,
 `immich_ml` running but idle, KDE Plasma/Wayland with two outputs enabled
@@ -73,7 +73,7 @@ Method: `amd-smi metric -m --json`, 1 Hz for 40 s, no model resident,
 `radeontop` at the same time: `vram 1748mb, gtt 334mb` at ~0 % GPU load — the
 footprint is resident buffers, not active work.
 
-### The log format
+### format: The log format
 
 `llama_packer/vram_log.py` writes the campaign's samples as a CSV: **one
 header, then a row per sample**, appended rather than rewritten. Rows that
@@ -85,7 +85,7 @@ The report names the floor, the maximum and the spread, and the median used
 per tenant. **With no usable sample it says so** rather than printing empty
 numbers, and the rows are weighted by their count.
 
-### What drives each part
+### part: What drives each part
 
 - **Base (always resident):** driver page tables + connected-display scanout +
   compositor core. Scanout is small: two outputs at 4 B/px, double-buffered is
@@ -96,7 +96,7 @@ numbers, and the rows are weighted by their count.
   — the earlier section documents that tenant moving the floor from 1956 to
   7239 MiB. Browsers with many content processes add on top.
 
-### Implication for the reserve
+### reserve: Implication for the reserve
 
 `reserve = _RESERVE_SYSTEM(1024) + max(_RESERVE_VIDEO(1024), baseline_mb)`:
 the fixed **2048 MiB covers the observed GUI-only base** (max 1796) with ~250
@@ -106,7 +106,7 @@ a scan, or a browser wall) so the solve sizes contexts against it. Note
 `hardware.baseline_mb: 128m` is **below the 1024 video floor and therefore a
 no-op** — it is logged but does not change the reserve.
 
-## Log for days — the envelope is a slow sawtooth
+## sawtooth: Log for days — the envelope is a slow sawtooth
 
 The samples above are all within one session. Background VRAM does **not**
 typically move within a minute; it moves on a **timescale of days**, and the
@@ -145,7 +145,7 @@ After a few days the report's **floor is the base** to give the planner, and
 the gap from the floor to each tenant's median/max is the **slack** to hand
 `--spare` (each GiB of reserve costs ~25k of qwen3.8 context).
 
-### Natural experiment — TTS (2026-09-27)
+### 2026-09-27: Natural experiment — TTS (2026-09-27)
 
 While `audiocpp_server` served `kokoro-82m-q8_0`, idle `USED_VRAM` moved from
 ~1,800 MiB to a steady **~4,222–4,254 MiB**: a **~2.4 GB** variable load. The

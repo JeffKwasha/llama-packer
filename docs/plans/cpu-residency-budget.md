@@ -21,7 +21,7 @@ its minimal form), `docs/plans/opportunistic-coload.md`
 [`roadmap.md`](roadmap.md) (followers and open defects this plan produced),
 `SPEC.md` §VRAM Allocation, `llama_packer/{vram,hardware,writer,model}.py`.
 
-## Problem
+## Problem: Problem
 
 The planner's budget is VRAM-only. A sidecar `model.md` may declare
 `device: cpu`, and the current treatment is "not VRAM's
@@ -34,7 +34,7 @@ planner decision. Goal: the class of sidecars the tool serves — `device: cpu`
 overflow of that pool refuses to emit the model id (~ same `over_budget`
 path).
 
-## Decisions (operator-confirmed, 2026-10-22/23)
+## 2026-10-22/23: Decisions (operator-confirmed, 2026-10-22/23)
 
 1. **No automatic CPU anywhere.** `device: cpu` frontmatter is the only
    gate; no profile-level master switch, no solver descent to full CPU, no
@@ -135,7 +135,7 @@ path).
     every set. Same-role alternatives are never co-resident (decision 2),
     so pinning all of them contradicts the budget the sets describe.
 
-## Set composition (the budget contract)
+## contract: Set composition (the budget contract)
 
 Three different things get confused in the config; keep them apart:
 
@@ -201,7 +201,7 @@ and it composes into sets exactly like a device category. That is why the
 bucket example works on this branch's fleet — all three buckets are CPU
 residents, and the GPU side is free either way.
 
-### Portions
+### Portions: Portions
 
 Portions 1–2 shipped: recursive set pricing and the canonical CPU
 pin, then composition validation, per-category `ctx:` and host-ledger unit
@@ -210,7 +210,7 @@ judgement. Their requirements are citable in
 in `SPEC.md` §VRAM Allocation. Portion 3 (solver generalisation) is superseded by the capacity router;
 the solver consumes the current vocabulary (SPEC.md §Capacity routing).
 
-## Host pool equation
+## equation: Host pool equation
 
 Runtime-discovered, all overridable:
 
@@ -236,7 +236,7 @@ Log every chosen value and its path (declared / sysctl / fallback-25% /
 skipped-cgroup) — a silent fallback is a bug, per the repo's budget-notes
 doctrine.
 
-## Measurement extension (the DRY seam)
+## seam: Measurement extension (the DRY seam)
 
 Three rules this seam lands: the serve-device pin (`-ngl`) is a shape
 decision, not a constant; host-side buffer lines parse beside the device
@@ -275,7 +275,7 @@ in `fit_params`) is already sufficient for both shapes — no new tool;
 `measurement_args` stamps the device pin.
 
 
-### Requirements (citable by tests)
+### by: Requirements (citable by tests)
 
 1. §"Measurement extension", *pass window*: a serve log holds the
    projection pass (`load_mode = none`) and the real load before the
@@ -305,7 +305,7 @@ in `fit_params`) is already sufficient for both shapes — no new tool;
    the affine trio (`c` from `(C, C/2)`, `D` from the p pair) derives
    CPU quads without measuring anything anew.
 
-### Host-budget requirements (citable by tests)
+### tests: Host-budget requirements (citable by tests)
 
 **Detection** (`hardware.py`, `HostProfile`). Every term logs its path —
 `declared` / `sysctl` / `fallback-25%` / `skipped-cgroup`. A silent
@@ -467,7 +467,7 @@ branch 2).
     host ledger exists to carry them); refusals never invent a budget
     the ledger cannot read (requirement 16 — no pool, no gate).
 
-## `metadata.packing` (client-visible facts; branch-1/2 shared site)
+## site: `metadata.packing` (client-visible facts; branch-1/2 shared site)
 
 One structured dict emitted by `_build_entry` for every
 entry; only facts that were *decided* at pack time:
@@ -488,7 +488,7 @@ metadata:
 Description stays prose (mem-tag only): the *operator* channel. No new
 description grammar; mem-tag `+`/`SSD`/RAM rules unchanged.
 
-## First-wave sidecars
+## sidecars: First-wave sidecars
 
 - `embed/jina/jina-v5-small-retrieval` → `device: cpu` (operator preference).
 - `rerank/Qwen3-Reranker-0.6B-Q6_K` → `device: cpu` (only GGUF present in
@@ -497,7 +497,7 @@ description grammar; mem-tag `+`/`SSD`/RAM rules unchanged.
   deployment's profiles/sidecars say (audio.cpp serving is the operator's
   call; runtime audio backend changes are not this branch's work).
 
-## Tests
+## Tests: Tests
 
 - **Mutations (prove discipline):** (a) refusal — a `device: cpu` model whose
   quad exceeds the pool emits no id and logs `over_budget_reason`;
@@ -516,7 +516,7 @@ description grammar; mem-tag `+`/`SSD`/RAM rules unchanged.
   quads; CPU-quads gate the host ledger; device path unchanged (regression).
 - **metadata.packing golden** (gpu entry and cpu entry variants).
 
-## SPEC / docs deltas
+## deltas: SPEC / docs deltas
 
 - `SPEC.md` §VRAM Allocation: sort the role semantics ("residents: one per
   role" (decision 2) + the `device: cpu` host budget summary, mirroring the
@@ -527,7 +527,7 @@ description grammar; mem-tag `+`/`SSD`/RAM rules unchanged.
 - `profiles.yaml.example`: `hardware:` host-pool keys with the resolution
   table as comments.
 
-## Live gate (fast-iterate, packer tests first)
+## first: Live gate (fast-iterate, packer tests first)
 
 1. Unit suite green (`check_trace`, `check_mutation`).
 2. Repack → `/opt/llama/config.yaml`: helper cmds carry `-ngl 0`/`backend:
@@ -537,7 +537,7 @@ description grammar; mem-tag `+`/`SSD`/RAM rules unchanged.
 3. llama-swap serves emb/rerank CPU (one embed POST, timings into the
    sidecar, AGENTS.md pace — one model per run, log processed before the next).
 
-## Out of scope (followers / roadmap)
+## roadmap: Out of scope (followers / roadmap)
 
 Moved to [`roadmap.md`](roadmap.md): `gpu-split-ladder` (`moe-cpu` rungs,
 split spill-aware rejection, the `+` mem-tag decision,
@@ -546,7 +546,7 @@ resident-partial-offload, measured-host-RAM graduation beyond the minimal
 keys here, alias rework (Option A — pending the llama-swap alias-routing
 probe), vLLM host offload, and unified-memory pools (GB10).
 
-## Deferred on this branch (recorded, not dropped)
+## dropped: Deferred on this branch (recorded, not dropped)
 
 Moved to [`roadmap.md`](roadmap.md) §Open defects: the `fit-params crashed
 (exit 1)` first-measurement warnings (with the 2026-10-30 evidence), and the

@@ -1,10 +1,10 @@
-# Requirement → test trace
+# trace: Requirement → test trace
 
 Every traced rule has a named ID, an owner doc section and a test.
 See docs/taxonomy.md for the ID scheme; `python extras/check_trace.py`
 verifies the registry, citations and generated index.
 
-## The task is a declaration
+## declaration: The task is a declaration
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@ verifies the registry, citations and generated index.
 | FLOW_MODEL_FALLBACK_ENTRY | SPEC.md §Tasks |  | Every model also gets a fallback entry with no task segment | `test_untagged_gets_a_bare_id`, `test_every_model_gets_a_fallback` |
 | FLOW_FALLBACK_CAN_EMIT_NOTHING | SPEC.md §Tasks |  | The fallback can itself fail and emit nothing | `test_model_with_no_rung_at_all_emits_nothing` |
 
-## Vision and the ladder
+## ladder: Vision and the ladder
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -32,7 +32,7 @@ verifies the registry, citations and generated index.
 | FLOW_KEEP_FORBIDS_SHED_ONLY | SPEC.md §Context Tiers |  | `keep:` forbids shedding but does **not** gate existence | `test_keep_protects_from_shedding_without_gating_existence` |
 | FLOW_KEEP_ENFORCED_ON_DRAFT_AXIS | SPEC.md §Context Tiers |  | `keep:` is enforced against a real draft axis | `test_keep_draft_is_enforced_now_that_the_axis_exists` |
 
-## Context floors
+## floors: Context floors
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -42,7 +42,7 @@ verifies the registry, citations and generated index.
 | FLOW_CATEGORY_BEATS_TOOLS_HEURISTIC | SPEC.md §Context calculation formula |  | A declared category outranks the tools heuristic | `test_category_floor_beats_the_tools_heuristic` |
 | FLOW_OPERATOR_FLOORS_OUTRANK_CATEGORY | SPEC.md §Context calculation formula |  | `min_context:` and `--max-context` outrank a category | `test_category_floor_never_overrides_the_operator` |
 
-## Image resolution budget
+## budget: Image resolution budget
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -54,7 +54,7 @@ verifies the registry, citations and generated index.
 | FLOW_IMAGE_BUDGET_KEEPS_VISION | docs/models/vision-context.md |  | A megapixel budget keeps vision from being shed | `test_min_image_megapixels_keeps_vision` |
 | FLOW_NO_BUDGET_LETS_VISION_SHED | docs/models/vision-context.md |  | No budget leaves vision shed-able; 0 drops the requirement | `test_no_budget_leaves_vision_shed_able`, `test_zero_budget_drops_the_vision_requirement` |
 
-## Entry ids
+## ids: Entry ids
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -63,7 +63,7 @@ verifies the registry, citations and generated index.
 | FLOW_UNSLUGGABLE_NAME_DROPS_SEGMENT | SPEC.md §Output Format |  | A name that cannot be slugged drops the segment, not the entry | `test_unusable_category_name_falls_back_to_a_bare_id` |
 | FLOW_ENTRY_ID_STABLE_ACROSS_REPACKS | SPEC.md §Output Format |  | Ids stay stable across repacks; the disambiguator describes the serving | `test_same_model_two_groups_disambiguated` |
 
-## VRAM safety
+## safety: VRAM safety
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -72,7 +72,7 @@ verifies the registry, citations and generated index.
 | FLOW_CPU_CHAT_SLOTS_USE_HOST_BUDGET | SPEC.md §VRAM Allocation |  | A CPU-served chat model prices its slots inside the host allocation like any other model; a larger parallel charge lowers the context | `test_cpu_served_chat_prices_slots_in_its_host_allocation`, `test_cpu_parallel_charge_flips_the_served_context` |
 | FLOW_TOOLS_DEMOTED_ON_OWN_CONTEXT | SPEC.md §VRAM Allocation |  | `tools` is demoted on the entry's **own** served context | `test_plan_demotes_tools_below_the_threshold_without_a_matrix`, `test_plan_keeps_tools_when_the_context_clears_the_threshold` |
 
-## Allocation
+## Allocation: Allocation
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -81,7 +81,7 @@ verifies the registry, citations and generated index.
 | FLOW_FALLBACK_SLOT_EXPONENT_ZERO | docs/allocation.md §The auction |  | The fallback runs the slot solve at exponent 0 | `test_fallback_slot_exponent_is_zero` |
 | FLOW_TIE_PREFERS_MORE_SLOTS | docs/allocation.md §The auction |  | Ties in the slot score go to more slots | `test_ties_go_to_more_slots` |
 
-## Deploy
+## Deploy: Deploy
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -97,20 +97,20 @@ verifies the registry, citations and generated index.
 | DEPLOY_PROBE_WAITS_FOR_SOCKET | docs/install.md |  | The health probe waits for the socket instead of racing it | `test_probe_waits_for_a_slow_start` |
 | DEPLOY_PROBE_DEADLINE_WITH_JOURNAL_HINT | docs/install.md |  | The probe fails, with the journal hint, only after the deadline | `test_probe_gives_up_after_the_deadline` |
 
-## Model listing limits
+## limits: Model listing limits
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
 | FLOW_CAPABILITIES_CONTEXT_SERVED_WINDOW | SPEC.md §Model Metadata |  | `capabilities.context` is the served per-slot window, not the trained maximum | `test_capabilities_context_is_served_window` |
 | FLOW_MAX_OUTPUT_TOKENS_CANNOT_RAISE_WINDOW | SPEC.md §Model Metadata |  | The generation ceiling defaults to the served window; a sidecar may lower it, never raise it above the window | `test_sidecar_lowers_max_output_tokens`, `test_max_output_tokens_never_exceeds_the_served_window` |
 
-## Log levels
+## levels: Log levels
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
 | FLOW_PACK_LOG_FLOOR_WARNING | SPEC.md §Log Levels |  | A pack run logs at WARNING unless asked: `-v` lifts it to INFO, and only `--dry-run` lifts the floor on its own | `test_pack_run_is_quiet_by_default`, `test_verbose_flag_lifts_the_level`, `test_dry_run_preview_is_visible_without_a_flag`, `test_verbosity_ladder_and_floor` |
 
-## CPU-residency measurement (SPEC.md §Host pool)
+## §Host: CPU-residency measurement (SPEC.md §Host pool)
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -122,13 +122,13 @@ verifies the registry, citations and generated index.
 | FLOW_CPU_QUAD_PERSISTED_UNDER_SHAPE | SPEC.md §Host pool |  | The CPU-shaped affine trio derives the exact quad and persists it under the device-stamped shape | `test_measure_affine_trio_cpu_shape_persists_host_quad` |
 | FLOW_DEVICE_PARSE_EXCLUDES_HOST_SUMS | SPEC.md §Host pool |  | The device parse stays whole-log: a device run's projection buffers measure 0, host sums never leak into it | `test_parse_device_buffers_whole_log_device_path` |
 
-## Measurement failure evidence
+## evidence: Measurement failure evidence
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
 | FLOW_FIT_FAILURE_RECORDS_EVIDENCE | SPEC.md §Measurement via `llama-fit-params` |  | A failed `llama-fit-params` run records the evidence a later diagnosis needs — argv, model facts, exit code and the full log — in a durable artifact, indexed by one journal row; the warning names the artifact and the cause instead of only the exit code | `test_fit_crash_records_argv_and_stderr`, `test_fit_crash_recorded_once_per_invocation`, `test_fit_timeout_records_argv`, `test_fit_unparseable_records_output` |
 
-## A diagnostic names its subject
+## subject: A diagnostic names its subject
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -137,7 +137,7 @@ verifies the registry, citations and generated index.
 | FLOW_REGEX_WARNING_NAMES_SIDECAR | docs/development.md §Claims |  | An invalid `allow_profiles` regex warning leads with the sidecar's name | `test_allow_profiles_bad_regex_names_the_sidecar` |
 | FLOW_BASE_ERROR_NAMES_ORIGIN | docs/development.md §Claims |  | A failed `base *` expression warning names the layer it came from | `test_merge_bad_base_expression_names_the_origin` |
 
-## Host budget (SPEC.md §Host pool)
+## pool: Host budget (SPEC.md §Host pool)
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -153,7 +153,7 @@ verifies the registry, citations and generated index.
 | FLOW_ROLE_DEVICE_PLACEMENT | SPEC.md §Host pool |  | `roles.<name>.device:` places every model of the role (vocabulary `auto`/`cpu`/GPU index); a sidecar `device:` wins | `test_role_device_places_every_model_of_the_role`, `test_role_device_does_not_override_a_sidecar`, `test_role_device_uses_the_sidecar_vocabulary` |
 | FLOW_TTL_MOST_SPECIFIC_WINS | SPEC.md §Host pool |  | TTL resolves sidecar > task > role > top-level: `0` disables idle unload, the most specific declaration wins even when larger, and the top-level default is 3600 s | `test_sidecar_wins_over_task_and_role`, `test_task_wins_over_role_even_when_larger`, `test_role_wins_when_nothing_more_specific`, `test_zero_is_a_value_not_an_absence`, `test_device_entry_with_nothing_declared_inherits_the_top_level`, `test_role_ttl_reaches_a_helper_without_a_task_demand`, `test_cpu_chat_entry_inherits_the_global_ttl`, `test_gpu_entry_has_no_ttl` |
 
-## Alien keys
+## keys: Alien keys
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -165,13 +165,13 @@ verifies the registry, citations and generated index.
 | FLOW_MATRIX_SETS_SELECT_ROUTER | docs/profiles-authoring.md |  | `matrix.sets` is a mapping of name to expression string; its presence selects the matrix router, its absence capacity; `routing` is retired | `test_check_profiles_validates_sets_and_retired_routing`, `test_matrix_sets_are_accepted_and_select_the_router`, `test_matrix_sets_expand_roles_to_entry_ids` |
 | FLOW_SHARE_WEIGHTS_UNCAPPED | docs/profiles-authoring.md |  | A role's `share` is a relative request weight, uncapped and allowed to exceed 100; `fill` is its own kind, not a share; a malformed share is reported | `test_share_is_a_request_weight`, `test_share_values_are_uncapped`, `test_share_forms`, `test_bad_share_is_reported`, `test_fill_is_not_a_role_key` |
 
-## Roles (docs/architecture.md §Models, tasks, engines and endpoints)
+## endpoints: Roles (docs/architecture.md §Models, tasks, engines and endpoints)
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
 | ARCH_ROLE_REGISTRY_CLOSED_ENDPOINTS | docs/architecture.md §Models, tasks, engines and endpoints |  | The role registry is one table; every engine endpoint is closed and at least one engine serves it (no orphan endpoint) | `test_role_registry_derives_its_sets`, `test_every_engine_endpoint_is_closed_and_served`, `test_infer_backend_gguf_image_goes_to_sd_server` |
 
-## Engine declaration (SPEC.md §Backend Selection)
+## Selection: Engine declaration (SPEC.md §Backend Selection)
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -179,30 +179,30 @@ verifies the registry, citations and generated index.
 
 | ARCH_AUTHORED_SIDECAR_DECLARES_ENGINES | SPEC.md §Backend Selection |  | An authored sidecar must declare `engines:` (missing refuses, naming the sidecar); `backend:` warns as an alien key and never selects an engine; a model with no authored sidecar keeps inference | `test_sidecar_without_engines_is_refused`, `test_orphan_without_engines_still_infers`, `test_engines_wins_over_the_alien_backend_key`, `test_apply_overrides_backend_is_alien` |
 
-## Endpoint registry (SPEC.md §Backend support matrix)
+## matrix: Endpoint registry (SPEC.md §Backend support matrix)
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
 | ARCH_ENDPOINT_REGISTRY_SINGLE_OWNER | SPEC.md §Backend Selection |  | One registry owns the closed endpoint set, the task→endpoint map and the engine→endpoints table; engines read their list from it, a bad sidecar value is reported, and the docs that state endpoints are checked against the table | `test_registry_invariants_hold`, `test_registry_engine_table_matches_backends`, `test_registry_docs_agree`, `test_registry_engines_value_shape` |
 
-## Task catalogue (SPEC.md §Tasks)
+## SPEC.md: Task catalogue (SPEC.md §Tasks)
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
 | ARCH_TASK_CATALOGUE_ONLY_VOCABULARY | SPEC.md §Tasks |  | The catalogue is the only task vocabulary: `tasks:` ids come from it, a task's `role:` is retired (the model declares its role), and an `audio_cpp.task` cannot contradict the model's task | `test_task_ids_resolve_to_declared_demands`, `test_resolve_tasks_ignores_unblessed_tag_with_warning`, `test_usage_is_an_alien_sidecar_key`, `test_audio_cpp_task_must_match_the_model_task` |
 
-## Declared task vocabulary (SPEC.md §Tasks)
+## §Tasks: Declared task vocabulary (SPEC.md §Tasks)
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
 | ARCH_TASK_ID_IS_DECLARED_DATA | SPEC.md §Tasks |  | A task id is declared data: an arbitrary id declared in `profiles.yaml tasks:` serves, and the same id undeclared is not a task and produces no task entry | `test_a_declared_task_id_is_arbitrary`, `test_an_undeclared_task_id_fails` |
 
-## Per-category context cap (SPEC.md §VRAM Allocation)
+## §VRAM: Per-category context cap (SPEC.md §VRAM Allocation)
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
 
-## Capacity routing (SPEC.md §Capacity routing)
+## routing: Capacity routing (SPEC.md §Capacity routing)
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|
@@ -211,7 +211,7 @@ verifies the registry, citations and generated index.
 | FLOW_CPU_ENTRY_CHARGES_RAM_ONLY | SPEC.md §Capacity routing |  | A `device: cpu` serving charges `ram` only, never a GPU pool | `test_capacity_fields_cpu_helper_charges_host_only` |
 | FLOW_EVICT_COST_RELOAD_AND_PREFILL | SPEC.md §Capacity routing |  | `evict_cost` prices reload time plus lost prefill for chat only; a sidecar `pp_tps:` overrides the fleet rate | `test_capacity_evict_cost_ignores_prefill_for_stateless_roles`, `test_capacity_evict_cost_uses_sidecar_prompt_rate` |
 
-## 0.5.0 rules
+## rules: 0.5.0 rules
 
 | ID | Owner | Satisfies | Requirement | Tests |
 |---|---|---|---|---|

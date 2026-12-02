@@ -1,8 +1,8 @@
-# VRAM estimation: target-context calibration plan
+# plan: VRAM estimation: target-context calibration plan
 
 Status: **C1, C3, C6, C7, C9 implemented (2026-10-18).** C2 (gap-constancy assertion), C4 (err_bound reserve), C5 (per-entry error-factor test) and C8 (`--validate-memory`) remain planned. See the git log for the implementation commit(s).
 
-## The problem, restated
+## restated: The problem, restated
 
 The estimator fits the affine law
 
@@ -33,9 +33,9 @@ The old "446 MiB" figure was a *derived residual*, not a measurement.
 Uncorrected, the estimator is ~8% low at 262144 (27.4 GiB predicted vs 29.69
 GiB observed) — a significant error factor.
 
-## What to change, where, and why
+## why: What to change, where, and why
 
-### C1 — Measure the correction at the target context, not the cap
+### cap: C1 — Measure the correction at the target context, not the cap
 
 - `llama_packer/memory_probe.py::_probe_grid` (line 114): add the design
   context at p=1. Keep the p=2 point at a context that fits.
@@ -49,7 +49,7 @@ GiB observed) — a significant error factor.
 - **Why:** `c` is then measured at the context the model actually serves.
 - **Effect:** `delta_c`/`delta_d`/`delta_fixed` are fitted at the target.
 
-### C2 — Assert the gap is constant across context
+### context: C2 — Assert the gap is constant across context
 
 - `memory_probe.py::affine_report`: compute the serve-vs-fit gap at each C
   point and require it flat within tolerance. Store `gap_constancy_max_mib`.
@@ -59,7 +59,7 @@ GiB observed) — a significant error factor.
   assumption into a checked fact.
 - **Effect:** a correction that is invalid at design is never persisted.
 
-### C3 — Fix the weight term at the source (highest leverage)
+### leverage: C3 — Fix the weight term at the source (highest leverage)
 
 - New helper `llama_packer/ggufmeta.py::gguf_tensor_bytes(path)`: walk the
   tensor-info section (name, n_dims, dims, type, offset) and sum on-disk
@@ -72,7 +72,7 @@ GiB observed) — a significant error factor.
   `delta_fixed`; `delta_fixed` becomes a genuine per-arch allocator constant.
 - **Effect:** the largest single error term is eliminated.
 
-### C4 — Reserve a measured error bound
+### bound: C4 — Reserve a measured error bound
 
 - `serve-corrections.yaml` schema: add `err_mib` and `err_rel` per row
   (measured at the target context by the probe).
@@ -84,7 +84,7 @@ GiB observed) — a significant error factor.
 - **Effect:** `solve_context` returns a context that fits *including* the measured
   error.
 
-### C5 — Per-entry "significant error factor" test
+### test: C5 — Per-entry "significant error factor" test
 
 - After solving an entry's context, compute `slack = budget - predicted`.
   If `slack < err_bound`, mark the entry **at risk**: shrink the context or
@@ -93,13 +93,13 @@ GiB observed) — a significant error factor.
 - **Effect:** no entry is emitted whose estimate is within its own error of
   the limit.
 
-### C6 — Do not persist a correction whose grid fit failed
+### failed: C6 — Do not persist a correction whose grid fit failed
 
 - `memory_probe.py::affine_report`: call
   `save_serve_correction` only when the report is `ok`. Today a FAIL is saved.
 - **Why:** a failed fit produces a correction that is confidently wrong.
 
-### C7 — Split shape-invariant from shape-dependent constants
+### constants: C7 — Split shape-invariant from shape-dependent constants
 
 - `llama_packer/vram.py::FitParams` (line 403): split into invariant
   `(model_mib, kv_per_token_mib, slot_mib)` and shape-bound `compute_mib`.
@@ -107,20 +107,20 @@ GiB observed) — a significant error factor.
 - **Why:** only `compute_mib` depends on batch/flash flags; today any flag
   change invalidates the whole block and forces a re-measure.
 
-### C8 — `--validate-memory`
+### --validate-memory: C8 — `--validate-memory`
 
 - New CLI path: launch one `llama-server` at the *planned* context, read the
   `-lv 5` buffer lines, and report `actual / estimated`. For Dirk at 262144
   this is ~29 s and is the only ground-truth error factor.
 - **Why:** the modelled error factor needs an occasional ground-truth check.
 
-### C9 — Docs and dead code
+### code: C9 — Docs and dead code
 
 - `vram.py`'s module header still says measurements come from real
   `llama-server` runs; normal runs use fit-params + corrections. Fix.
 - `affine_from_pair` has no callers — remove.
 
-## What NOT to change
+## change: What NOT to change
 
 - The affine law itself — it holds (R² = 0.999961, max residual ~20 MiB at
   128k-262k).
@@ -129,7 +129,7 @@ GiB observed) — a significant error factor.
 - The `-c`/`--parallel` semantics; `--kv-unified-per-slot` is equivalent
   (pool = p*X).
 
-## Test plan
+## plan: Test plan
 
 - Unit tests for `gguf_tensor_bytes` against the real GGUFs (Dirk, Gemma-4).
 - Unit tests for the new `_probe_grid` and the constancy assertion with a
@@ -138,7 +138,7 @@ GiB observed) — a significant error factor.
 - The existing suite (1044 tests) must stay green; `check_trace` and
   `check_mutation` clean.
 
-## Verification once the GPU is free
+## free: Verification once the GPU is free
 
 1. Re-run `--probe-memory qwen35` with the new target-context grid.
 2. Compare `err_mib` against the buffer-line sum for the witness.

@@ -1,4 +1,4 @@
-# llama-swap capabilities and how to request them
+# them: llama-swap capabilities and how to request them
 
 llama-packer's output is a llama-swap `config.yaml`. This page maps what
 llama-swap can do to the inputs you write — `profiles.yaml` and model
@@ -17,7 +17,7 @@ The memory model behind routing, capacities and eviction is in
 [memory-and-eviction.md](memory-and-eviction.md). The syntax reference is
 [profiles-authoring.md](profiles-authoring.md).
 
-## Capability → the input that provides it
+## it: Capability → the input that provides it
 
 | You want | llama-swap does | Write this |
 |---|---|---|
@@ -40,9 +40,9 @@ The memory model behind routing, capacities and eviction is in
 | Cap concurrent requests | `concurrencyLimit` | per-model `parallel:`/`concurrencyLimit:` |
 | Budget startup time | `healthCheckTimeout` | auto-calculated; `--health-check-timeout` overrides |
 
-## Composing the capabilities
+## capabilities: Composing the capabilities
 
-### One model per role, several roles loaded
+### loaded: One model per role, several roles loaded
 
 Every role is a pool of value 1, and every entry charges 1 to its role's
 pool. One serving of that role is loaded at a time; a second request evicts
@@ -61,7 +61,7 @@ pools:
 A set's floors come out first; `share` divides the auction. `chat` fills, so
 it takes what the helpers leave.
 
-### Your own roles
+### roles: Your own roles
 
 Declare a role with its own trees and share.
 
@@ -84,12 +84,12 @@ overrides it. Tasks do not name a role.
 first. `hamster` is a separate voice role. Shares are weights inside each
 set, not a cap on the fleet.
 
-### A model that must run alone
+### alone: A model that must run alone
 
 Put its role in a single-leaf set (`alone: "foo"`). It gets the whole auction
 of that set, and nothing else may be loaded with it.
 
-### Forbidding a combination that fits
+### fits: Forbidding a combination that fits
 
 Capacity allows any combination whose costs fit the pools. A set is the only
 way to say no:
@@ -112,7 +112,7 @@ containing X, evicts models outside it, and starts only X. Subsets are
 permitted, so a set is a permission, not a prescription. A model in no set
 runs alone.
 
-### Request-time variants, not reloads
+### reloads: Request-time variants, not reloads
 
 `filters.setParamsByID` changes sampling per request. Anything on the
 command line (`-c`, cache type, parallel, mmproj) is fixed for the life of
@@ -127,13 +127,13 @@ profiles:
 Sidecar `modes:` layer over the same-named profile; `allow_profiles:`
 filters what a model may use.
 
-### Idle vs pressure
+### pressure: Idle vs pressure
 
 TTL yields time; capacity yields memory. Use `ttl: 0` on a role, task, or
 sidecar to stop idle unload, and `pools.<pool>.spare` when a pool must stay
 honest under pressure. The top-level `ttl` defaults to 3600 seconds.
 
-## Sidecar keys that change emitted behaviour
+## behaviour: Sidecar keys that change emitted behaviour
 
 | Sidecar key | Effect in the emitted config |
 |---|---|
@@ -156,7 +156,7 @@ honest under pressure. The top-level `ttl` defaults to 3600 seconds.
 | `hf_repo:` / `model:` / `file:` | Where the weights come from |
 | `ignore: true` | Excluded from the emitted config |
 
-## Emitted features → official docs
+## docs: Emitted features → official docs
 
 | llama-packer emits | llama-swap feature | Official doc |
 |---|---|---|
@@ -179,7 +179,7 @@ Not a llama-swap feature: the sibling `config.env` file is llama-packer's own
 artifact (systemd `EnvironmentFile=` / docker `--env-file`) that happens to
 share the path-macro values with the emitted `macros:` block.
 
-## Design consequences of the entry/process model
+## model: Design consequences of the entry/process model
 
 - **One entry = one process with a fixed command line.** Anything on the
   server's `cmd` (mmproj on/off, `-c`, cache type, parallel) is fixed for the
@@ -200,7 +200,7 @@ share the path-macro values with the emitted `macros:` block.
   llama-swap what may run together, and it enforces the limits at request
   time. It never re-solves a context.
 
-## Features deliberately not used
+## used: Features deliberately not used
 
 | Feature | Why not |
 |---|---|

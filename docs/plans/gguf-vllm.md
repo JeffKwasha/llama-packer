@@ -3,7 +3,7 @@
 Status: **proposal — not scheduled**. Recorded 2026-08-24 after vLLM pooling
 roles landed (chat/embeddings/rerank via `--task`).
 
-## Why deferred
+## deferred: Why deferred
 
 vLLM's GGUF support is experimental, under-optimized, and lives in an
 out-of-tree plugin (`vllm-gguf-plugin`). It covers none of the GGUF roles this
@@ -18,7 +18,7 @@ fleet actually runs:
 
 The only payoff would be throughput experiments on plain chat quants.
 
-## Design when picked up
+## up: Design when picked up
 
 1. **Opt-in only**: add `.gguf` to the vLLM backends' `formats`, but format
    *inference* keeps `.gguf → llama-server`. A model reaches vLLM solely via

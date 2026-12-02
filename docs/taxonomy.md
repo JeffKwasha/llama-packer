@@ -1,9 +1,9 @@
-# Syntax
+# Syntax: Syntax
 
 The taxonomy links every traced requirement to the doc that owns it and the
 test that holds it up.
 
-## IDs
+## IDs: IDs
 
 `<DOCNAME>_<HEADING>_<SUBHEADING>...`, UPPER_SNAKE_CASE, like a global constant.
 The ID for this section is TAXONOMY_SYNTAX_ID; a reader should not need the doc to know what it
@@ -14,7 +14,7 @@ A design row may cite the `USER` IDs it satisfies in its `Satisfies` column.
 Rename an ID when its rule changes meaning; update the owner doc, registry, tests and code in
 one change. Delete an ID and every citation when its rule dies.
 
-## Citation
+## Citation: Citation
 
 The docs themselves form the registry as described in IDs.
 `Owner` (a doc path plus section), `Satisfies`, `Requirement` and `Tests`.
@@ -35,7 +35,7 @@ def process_all_the_things(  # §FLOW_PROCESS_START §FLOW_PROCESS_END §FLOW_TH
   ...
 ```
 
-## Gate
+## Gate: Gate
 
 `python extras/check_trace.py` checks every registry row:
 

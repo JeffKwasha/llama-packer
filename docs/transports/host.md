@@ -16,7 +16,7 @@ Host is the default and preferred transport: `TRANSPORT_PREFERENCE =
 ("host", "podman", "docker")`. An engine that cannot run on the host simply
 omits `"host"` from `BaseBackend.transports`.
 
-## Runtime config files
+## files: Runtime config files
 
 A backend whose server needs a per-model config file at launch (today only
 audio-cpp's `server.json`) writes it from a shell heredoc inside `cmd`, so

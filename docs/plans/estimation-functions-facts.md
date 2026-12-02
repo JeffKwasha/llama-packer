@@ -1,9 +1,9 @@
-# Estimation functions — facts collected 2026-10-18
+# 2026-10-18: Estimation functions — facts collected 2026-10-18
 
 Purpose: pin down what the code actually does, what it assumes, and where the
 measurements diverge. Analysis and fixes are separate work.
 
-## The affine model
+## model: The affine model
 
 `VRAM(ctx, parallel) = model_mib + compute_mib + kv_per_token_mib * ctx * parallel + slot_mib * parallel`
 
@@ -14,7 +14,7 @@ measurements diverge. Analysis and fixes are separate work.
 
 Source: `llama_packer/vram.py` docstrings and `glossary.md` ("the affine law").
 
-## FitParams sources (in priority order)
+## order: FitParams sources (in priority order)
 
 1. `saved_for` — persisted in sidecar `derived:` block, per cache_type + shape.
 2. In-memory `_static_cache` (process lifetime).
@@ -35,7 +35,7 @@ Source: `llama_packer/vram.py` docstrings and `glossary.md` ("the affine law").
 6. `_estimate_safetensors` — from safetensors header.
 7. vLLM: `vllm-memory-estimator` on HF repo, or safetensors header. **UNTESTED — no vLLM installation on this hardware; this is a future roadmap item. No model in the live fleet declares the vllm backend. Nothing in this document is verified for this path.**
 
-## Hardcoded constants (consts.py)
+## consts.py: Hardcoded constants (consts.py)
 
 | constant | value | used for |
 |---|---|---|
@@ -53,7 +53,7 @@ Source: `llama_packer/vram.py` docstrings and `glossary.md` ("the affine law").
 None of these constants have a documented basis (no "measured on X" or
 "from upstream docs" comment). They are operator heuristics.
 
-## Companion fitting (_companion_fit)
+## companion_fit: Companion fitting (_companion_fit)
 
 - mmproj: `(file_size_mb, 0.0, 0.0, _MMPROJ_COMPUTE_MB)` — weight + fixed
   compute only, no KV, no slot scaling. Independent of context and slots.
@@ -63,7 +63,7 @@ None of these constants have a documented basis (no "measured on X" or
 - Draft folded into main only if `main.source != "llama-server"` (serve-shaped
   measurement already includes draft).
 
-## effective_static (main + companions)
+## companions: effective_static (main + companions)
 
 - Fixed-overhead backends (sd, whisper, audio-cpp): `(file_size, 0, 0, fixed)`
   or operator-pinned `vram_mb`.
@@ -71,7 +71,7 @@ None of these constants have a documented basis (no "measured on X" or
 - llama.cpp: main FitParams + companion additions (mmproj, draft).
 - MTP draft folded only if `main.source != "llama-server"`.
 
-## solve_context (context solving)
+## solving: solve_context (context solving)
 
 1. CPU-resident models: return design context (no VRAM bound).
 2. Reserve = `_RESERVE_SYSTEM + max(_RESERVE_VIDEO, baseline_mb)`.
@@ -84,14 +84,14 @@ None of these constants have a documented basis (no "measured on X" or
    - Else: return max_ctx (vram_squeezed = True).
 8. Image floor: can raise ctx within cap/affordability.
 
-## Context ceiling vs design context
+## context: Context ceiling vs design context
 
 - `_design_ctx`: GGUF architectural max > sidecar context_length > default.
 - `_sidecar_ceiling`: sidecar `context_length` only (operator decision).
 - `solve_context` uses design for the "does it fit" check, capped by sidecar_ceiling
   for the final value.
 
-## Measurement shape and reuse
+## reuse: Measurement shape and reuse
 
 - Shape = effective serve flags (global args + resolved -ub).
 - `saved_for(cache_type, shape)` rejects blocks where `str(d["shape"]) != str(shape)`.
@@ -100,7 +100,7 @@ None of these constants have a documented basis (no "measured on X" or
 - `serve-corrections.yaml`: removed — the probe persists absolute
   `FitParams` blocks instead; the old file is no longer read.
 
-## Measured vs actual (Dirk, 2026-10-18)
+## 2026-10-18: Measured vs actual (Dirk, 2026-10-18)
 
 | term | estimated | measured | delta |
 |---|---|---|---|
@@ -115,20 +115,20 @@ None of these constants have a documented basis (no "measured on X" or
 - compute term assumed (within the 0.81 GiB total gap).
 - sidecar `file.size_mb`: 19909 (file is 19.44 GiB on disk).
 
-## Sidecar derived block sources found
+## found: Sidecar derived block sources found
 
 - 11 files under /mnt/ai/models/chat/*/*.md have `shape: --flash-attn on -ub 512`.
 - OCR model (NuExtract3) has `source: fit-estimate` with no shape line.
 - Sidecars under /mnt/ai/models/chat/*/*.md mostly have `source: fit-estimate`.
 
-## audio.cpp backend constants
+## constants: audio.cpp backend constants
 
 - `_AUDIO_CPP_COMPUTE_MB = 1024` — "weights + session/vocoder/diffusion buffer.
   Family-dependent (ASR/VAD ~512 ... diffusion TTS ~3072)."
 - Fixed-overhead backend: VRAM = file size + fixed buffer. No KV terms.
 - Operators pin exact figure via `vram_mb` sidecar key.
 
-## What was NOT measured
+## measured: What was NOT measured
 
 - Whether ubatch 256 vs 512 changes VRAM on the 27B (predicted: no, compute
   buffer is ~0.66 GiB either way and VRAM is flat).
@@ -139,7 +139,7 @@ None of these constants have a documented basis (no "measured on X" or
 - The entire vLLM estimation path (untested — no vLLM installation).
 
 
-## Probe results (2026-10-18, qwen35 arch, Dirk representative)
+## representative: Probe results (2026-10-18, qwen35 arch, Dirk representative)
 
 The probe ran with real llama-server measurements. Correction row saved to
 serve-corrections.json: `qwen35|q8_0|1` (mtp_baked_in=True).
@@ -180,7 +180,7 @@ Notes:
   The corrected model_mib is 18464 MiB (18569 - 105). Still 551 MiB low.
   So even after correction, model_mib is undercounted.
 
-## Additional facts
+## facts: Additional facts
 
 - The probe measured at 65536, 32768, 16384 contexts with p=1 and p=2.
 - spill_mib = 0.0 for all measurements (no VRAM spill).
@@ -192,9 +192,9 @@ Notes:
 - Old `serve-corrections.yaml` rows are no longer read.
 
 
-## VRAM measurement methodology — limitations
+## limitations: VRAM measurement methodology — limitations
 
-### How VRAM was measured
+### was: How VRAM was measured
 
 - `mem_info_vram_used` from `/sys/class/drm/card1/device/mem_info_vram_used`
   (AMD sysfs). This is **global GPU VRAM usage** — all processes, including
@@ -208,7 +208,7 @@ Notes:
   But this is based on the global counter, which includes other processes' VRAM.
   A spill from one model could be masked by another process freeing VRAM.
 
-### What the probe measured
+### probe: What the probe measured
 
 - Context points: 65536, 32768, 16384 (all with p=1 and p=2).
 - These are the probe's internal grid, not user-selected. The probe does not
@@ -216,13 +216,13 @@ Notes:
 - The affine law (`VRAM = model + compute + c*ctx + p*D`) is fit to these
   three points and then extrapolated to larger contexts.
 
-### What was actually tested at large context
+### context: What was actually tested at large context
 
 - One real load at 262144 context (Dirk, 1 slot): 30409 MiB observed.
 - This is the only measurement at a context length the fleet actually uses.
 - The probe's extrapolation from 65536 -> 262144 overshot by 0.53 GiB.
 
-### What was NOT tested
+### NOT: What was NOT tested
 
 - 128k context (no measurement at this scale).
 - 200k context (no measurement at this scale).
@@ -235,7 +235,7 @@ Notes:
   The measurements don't distinguish between dedicated VRAM and GTT.
 
 
-## Monitor-based measurement (2026-10-18, root, 262144 context, 1 slot)
+## slot: Monitor-based measurement (2026-10-18, root, 262144 context, 1 slot)
 
 Using gpu-vram-monitor.py (root, /proc scanning for per-process attribution).
 
@@ -271,7 +271,7 @@ doesn't touch model_mib — it applies delta_fixed to compute_mib. So the
 weights term remains undercounted regardless of whether the correction is
 applied.
 
-### Contamination check
+### check: Contamination check
 
 The monitor's process list showed 37-38 GPU processes during the load,
 all owned by the desktop session (KDE, browsers, etc.). No other process
@@ -279,7 +279,7 @@ allocated or freed VRAM during the load window — the baseline was stable
 at 1390 MiB and the post-load was stable at 31210 MiB. The delta is clean.
 
 
-## Affine law validation (2026-10-18, Dirk, 3 context lengths, par=1)
+## par=1: Affine law validation (2026-10-18, Dirk, 3 context lengths, par=1)
 
 Three real measurements at 128k, 200k, 256k context. VRAM measured via
 gpu-vram-monitor (root, /proc scanning, global counter). Baselines were stable
@@ -292,14 +292,14 @@ the window).
 | 204800 | 29253 | 27655 |
 | 262144 | 31483 | 29839 |
 
-### Affine law fit (least squares)
+### squares: Affine law fit (least squares)
 
 - c (KV MiB/token): 0.03860 (sidecar: 0.037109375, error +4.0%)
 - fixed (model+compute+slot): 19731 MiB (sidecar: 19245 MiB, error +486 MiB)
 - Residuals: -8, +19, -11 MiB (0.07% of total — law is linear)
 - Interval slopes: 0.03897 (128k->200k), 0.03809 (200k->256k), spread 2.3%
 
-### What this means
+### means: What this means
 
 1. The affine law holds at large contexts. Residuals are <0.1% of total.
    The earlier "0.81 GiB gap" was measurement noise, not non-linearity.
@@ -311,7 +311,7 @@ the window).
 4. The interval slopes differ by 2.3%, which is within measurement noise
    (other processes on the card, thermal throttling, etc.).
 
-### Comparison with probe correction
+### correction: Comparison with probe correction
 
 The probe's correction (qwen35, mtp_on=1):
 - delta_c = +0.00390625 (KV per token)
@@ -331,7 +331,7 @@ constants. The fit-estimate is closer on fixed (486 MiB error vs 591 MiB),
 and the probe is closer on KV (6.2% error vs 4.0%... actually the fit-estimate
 is closer on KV too: 4.0% vs 6.2%).
 
-### What was NOT tested
+### tested: What was NOT tested
 
 - 2 slots at large context (parallel=2). The estimate for 262144x2 is 39.0 GiB
   (over budget). Testing this would confirm or refute the slot term.
@@ -341,7 +341,7 @@ is closer on KV too: 4.0% vs 6.2%).
   model's architectural max).
 
 
-## 6-point affine fit (2026-10-18, Dirk, 3 single-slot + 3 double-slot)
+## double-slot: 6-point affine fit (2026-10-18, Dirk, 3 single-slot + 3 double-slot)
 
 Six real measurements: 128k/200k/256k at par=1, and 40k/60k/80k at par=2.
 All loads succeeded (no spill, no OOM). Baselines were stable.
@@ -355,14 +355,14 @@ All loads succeeded (no spill, no OOM). Baselines were stable.
 | 61440 | 2 | 24712 | 24720 | -8 |
 | 81920 | 2 | 26286 | 26296 | -10 |
 
-### Fitted constants
+### constants: Fitted constants
 
 - c (KV MiB/token): 0.03847 (sidecar: 0.037109375, error +3.7%)
 - fixed (model+compute): 19520 MiB (sidecar: 19245 MiB, error +275 MiB)
 - slot (per parallel slot): 235.9 MiB (sidecar: 598.5 MiB, error -362.6 MiB)
 - R-squared: 0.999961, max residual: 20 MiB
 
-### Key findings
+### findings: Key findings
 
 1. The affine law holds at large contexts with par=1 and par=2. Residuals
    are <0.1% of total. The law is valid.
@@ -386,7 +386,7 @@ All loads succeeded (no spill, no OOM). Baselines were stable.
    because the trio's p=1 and p=2 runs have different compute buffers
    (larger ubatch for p=2), and the slot_mib absorbs compute differences.
 
-### What this means for the estimates
+### estimates: What this means for the estimates
 
 The fit-estimate is off in three directions:
 - c (KV): undercounted by 3.7% (too optimistic)
@@ -408,13 +408,13 @@ model's VRAM estimate. The slot term is the per-parallel-slot fixed cost
 is overcounting it by 2.5x.
 
 
-## Fit-params binary output vs sidecar (2026-10-18, Dirk, 131072 ctx, par=1, --flash-attn on -ub 512)
+## 512: Fit-params binary output vs sidecar (2026-10-18, Dirk, 131072 ctx, par=1, --flash-attn on -ub 512)
 
 Raw fit-params binary output (Vulkan0): `18569 4501 653` (model, context, compute).
 -lv 5 log: KV buffer 4352.00 MiB (131072 cells, 16 layers), recurrent state 149.62 MiB,
 compute buffer 653.29 MiB (Vulkan) + 168.30 MiB (Host).
 
-### Raw vs sidecar vs corrected vs measured
+### measured: Raw vs sidecar vs corrected vs measured
 
 | term | fit-params binary | sidecar (derived) | corrected (probe) | measured |
 |---|---|---|---|---|
@@ -423,7 +423,7 @@ compute buffer 653.29 MiB (Vulkan) + 168.30 MiB (Host).
 | slot_mib | 149.62 (recurrent) | 598.5 | 1047.37 | 235.9 |
 | compute_mib | 653 | 676 | 571 | (unverified) |
 
-### Key discrepancies
+### discrepancies: Key discrepancies
 
 1. **model_mib**: fit-params reports 18569 (from GGUF header, load_mode=none).
    Measured ~19015 (446 MiB gap). The binary estimates from header metadata,
@@ -444,7 +444,7 @@ compute buffer 653.29 MiB (Vulkan) + 168.30 MiB (Host).
    sidecar's compute_mib was set differently (possibly from a different run
    or manually).
 
-### The correction makes things worse
+### worse: The correction makes things worse
 
 For a 262144x1 serving:
 - Raw fit-estimate: 28.88 GiB (gap: -0.24 GiB, undercounted)
@@ -456,7 +456,7 @@ correctly to 262k. The probe's truth fixed (19140) is 525 MiB higher than
 the measured total implies (18615). The correction is conservative but
 inaccurate.
 
-### Root causes
+### causes: Root causes
 
 1. **model_mib undercount**: The fit-params binary estimates from the GGUF
    header (load_mode=none, no tensors loaded). It undercounts by ~446 MiB.
@@ -478,7 +478,7 @@ inaccurate.
    corrected 548 or the fit-params binary's 653. The sidecar may have been
    generated with different flags or a different measurement.
 
-## Verification pass (2026-10-18, later) — corrections to the above
+## above: Verification pass (2026-10-18, later) — corrections to the above
 
 Direct re-measurement of `llama-fit-params` on Dirk (q8_0, -ub 512,
 --flash-attn on). `-c C --parallel p` holds the **KV pool at C** (split p

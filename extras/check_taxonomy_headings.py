@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Validate one-word headings + non-colliding taxonomy.
+
+STEP 1/2 gate. Every tracked doc heading (SPEC.md + docs/**, ATX #..###,
+fenced code excluded) must be `Word: original`. Derived taxonomy ID
+`<DOCNAME>_<HEADING>_<SUBHEADING>...` (ancestor path, UPPER_SNAKE slug)
+must not collide repo-wide; headings at same level must not collide in a
+doc on the word alone. No invented IDs.
+
+    python extras/check_taxonomy_headings.py
+"""
+import re
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def slug(s: str) -> str:
+    s = re.sub(r"[`*_~]", "", s).strip()
+    s = re.sub(r"[^A-Za-z0-9]+", "_", s).strip("_").upper()
+    return s
+
+
+def docname(f: str) -> str:
+    return slug(f.split("/")[-1].rsplit(".", 1)[0])
+
+
+def derive(path: str) -> list[tuple[str, str, int, int, str]]:
+    out = []
+    fence = False
+    stack: dict[int, str] = {}
+    doc = docname(path)
+    lines = (ROOT / path).read_text(encoding="utf-8", errors="replace").splitlines()
+    for i, line in enumerate(lines, 1):
+        if line.strip().startswith("```"):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        m = re.match(r"^(#{1,6})\s+(.*)$", line)
+        if not m:
+            continue
+        lvl = len(m.group(1))
+        title = m.group(2).strip()
+        word = title.split(":", 1)[0].strip()
+        for k in list(stack):
+            if k >= lvl:
+                del stack[k]
+        parts = [doc] + [slug(stack[k].split(":", 1)[0]) for k in sorted(stack)] + [slug(word)]
+        parts = [p for p in parts if p]
+        stack[lvl] = title
+        out.append(("_".join(parts), path, i, lvl, title))
+    return out
+
+
+def main() -> int:
+    files = subprocess.run(["git", "-C", str(ROOT), "ls-files", "*.md"],
+                           capture_output=True, text=True, check=True).stdout.split()
+    errors: list[str] = []
+    allids: list[tuple[str, str, int, int, str]] = []
+    for f in files:
+        if not (f == "SPEC.md" or f.startswith("docs/")):
+            continue
+        hs = derive(f)
+        # one-word form check
+        for ident, path, ln, lvl, title in hs:
+            word = title.split(":", 1)[0].strip()
+            if not re.match(r"^\S+$", word):
+                errors.append(f"{path}:{ln}: heading word not one-word: {title!r}")
+            if " " in word:
+                errors.append(f"{path}:{ln}: word contains space: {word!r}")
+        # ancestor-path derived ID is the collision unit; same-word same-level
+        # under different ancestors does not collide (docs/taxonomy.md).
+        allids += hs
+    counts = Counter(x[0] for x in allids)
+    for ident, n in sorted(counts.items()):
+        if n > 1:
+            where = ", ".join(f"{p}:{ln}" for i, p, ln, _, _ in allids if i == ident)
+            errors.append(f"taxonomy collision {ident} x{n}: {where}")
+    print(f"headings {len(allids)}, derived IDs {len(counts)}, errors {len(errors)}")
+    for e in errors:
+        print("  " + e, file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

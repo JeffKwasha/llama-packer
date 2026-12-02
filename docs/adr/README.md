@@ -1,4 +1,4 @@
-# Architecture Decision Records
+# Records: Architecture Decision Records
 
 One ADR per important, non-obvious decision that is not already the
 requirement in `SPEC.md` or the taxonomy. Use [template.md](template.md).

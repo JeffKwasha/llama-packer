@@ -1,8 +1,8 @@
-# Dirk (Qwen3.8-27B) at 256k context — measured, not estimated
+# estimated: Dirk (Qwen3.8-27B) at 256k context — measured, not estimated
 
 Date: 2026-10-18.  Binary: llama-b11717 (Vulkan, RADV).  Card: R9700, 32624 MiB VRAM.
 
-## What was tested
+## was: What was tested
 
 `llama-server` with the exact flags the planner emits for `qwen38-27b-dirk.coding.t`,
 one change: `--kv-unified-per-slot 204800` -> `262144` (so 256k context, 1 slot).
@@ -18,14 +18,14 @@ Command: see `/tmp/dirk-256k.sh`.
 - `--kv-unified-per-slot` reported `n_ctx_slot = 262144`, `kv_unified = false`,
   so the KV cache is allocated exactly as `--kv-unified-per-slot` requested.
 
-## Why the estimate was low
+## low: Why the estimate was low
 
 `derived:` said `model_mib: 18569` (the GGUF weights). The actual model buffer
 (including the MTP draft heads and the mmproj-free text path) is ~19015 MiB — a
 446 MiB gap. The KV term (0.0371 MiB/token) and compute term (676 MiB) matched
 the estimate within noise. So the miss is in the *weights* term, not the KV term.
 
-## Fit picture (measured constants, 1 slot)
+## slot: Fit picture (measured constants, 1 slot)
 
 | ctx | alone | +kokoro (1204 MiB) |
 |---|---|---|
@@ -36,14 +36,14 @@ the estimate within noise. So the miss is in the *weights* term, not the KV term
 256k fits with ~2.1 GiB to spare (1.0 GiB with kokoro). 294912 (the largest
 multiple of 4096 under 300k) fits with ~1.2 GiB to spare alone.
 
-## The binding constraint
+## constraint: The binding constraint
 
 `parallel` is the hard one. At parallel 2, 256k needs 39.0 GiB — over by 7 GiB.
 So 256k means `parallel: 1`, which is fine for single-user agentic work but
 removes the second slot. The `.chat` entry is where the second slot lives
 today (90112 × 2 = 26.5 GiB).
 
-## What was changed
+## changed: What was changed
 
 - `/mnt/ai/models/chat/qwen3/qwen38-27B-Dirk.md`: `derived:` updated with
   measured `model_mib` (19015.5), `source: llama-server`, `shape`, and the
@@ -53,7 +53,7 @@ today (90112 × 2 = 26.5 GiB).
   solve decides per entry. The user can raise the context ceiling for the
   `coding` category (currently 204800) to 262144 and re-pack.
 
-## What was NOT tested
+## tested: What was NOT tested
 
 - Throughput at 256k (the measurement above was a load test only; the model
   was not benchmarked for tok/s at that context — llama-bench uses a minimal
