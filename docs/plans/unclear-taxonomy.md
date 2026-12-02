@@ -40,3 +40,4 @@ Tests with unclear/borderline/no appropriate `§ID`. No invented names.
 - tests/test_hardware.py::test_baseline_* + unified -> §SPEC_SPECIFICATION_ALLOCATION (baseline/reserve canonical `SPEC ## Detection` + `## VRAM Allocation`, allocation node chosen)
 - tests/test_vram_budget.py::test_vram_mb_pin* + test_whisper_fixed_compute_is_small + test_design_context_sub4k_text_warns -> §SPEC_SPECIFICATION_MANAGEMENT (canonical `### Context Management`, test-specific not explicit)
 - tests/test_memory_probe.py::test_probe_does_not_file_companion_draft_as_baked_in -> §SPEC_SPECIFICATION_DECODING_MTP (mtp_baked_in + §SPEC_SPECIFICATION_MANAGEMENT_ACCOUNTING; MTP node chosen)
+- tests/test_discovery.py::task_device_* + test_sidecar_device_wins_over_a_task -> §SPEC_SPECIFICATION_MANAGEMENT_TASKS (task `device`, placement canonical `### tasks`, not explicitly named)
