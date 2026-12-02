@@ -32,7 +32,7 @@ def _gguf(path: Path, arch="qwen3", ctx=131072) -> Path:
     return write_gguf(path, arch=arch, context_length=ctx)
 
 
-def test_from_file_identity_and_subclass(tmp_path):
+def test_from_file_identity_and_subclass(tmp_path):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     g = _gguf(tmp_path / "a.gguf")
     s = tmp_path / "b.safetensors"
     s.write_bytes(struct.pack("<Q", 2) + b"{}")
@@ -46,7 +46,7 @@ def test_from_file_identity_and_subclass(tmp_path):
     assert Model.from_file(tmp_path / "missing.gguf") is None
 
 
-def test_zero_io_backend_via_register_file_class(tmp_path):
+def test_zero_io_backend_via_register_file_class(tmp_path):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     g = _gguf(tmp_path / "z.gguf")
 
     class FakeGGUF(GGUFModel):
@@ -70,7 +70,7 @@ def test_zero_io_backend_via_register_file_class(tmp_path):
     assert m.kind == "text"
 
 
-def test_getitem_exact_and_pattern(tmp_path):
+def test_getitem_exact_and_pattern(tmp_path):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     g1 = _gguf(tmp_path / "qwen3-8b-q4.gguf")
     g2 = _gguf(tmp_path / "qwen3-32b-q4.gguf")
     Model.from_file(g1)
@@ -83,7 +83,7 @@ def test_getitem_exact_and_pattern(tmp_path):
     assert Model[""] == []  # type: ignore[misc]
 
 
-def test_getitem_dedups_sidecar_and_canonical(tmp_path):
+def test_getitem_dedups_sidecar_and_canonical(tmp_path):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     g = _gguf(tmp_path / "dup.gguf")
     md = tmp_path / "dup.md"
     md.write_text("---\nmodel: dup.gguf\n---\n")
@@ -93,7 +93,7 @@ def test_getitem_dedups_sidecar_and_canonical(tmp_path):
     assert [m.stem for m in Model["dup.gguf"]] == ["dup"]  # type: ignore[misc]
 
 
-def test_header_read_once_shared_across_claimants(tmp_path, caplog):
+def test_header_read_once_shared_across_claimants(tmp_path, caplog):  # §SPEC_SPECIFICATION_SIDECARS
     from llama_packer import utils
 
     utils._GGUF_PROBE_CACHE.clear()
@@ -113,7 +113,7 @@ def test_header_read_once_shared_across_claimants(tmp_path, caplog):
     assert len(reads) == 2
 
 
-def test_from_ref_with_stub_finder(tmp_path):
+def test_from_ref_with_stub_finder(tmp_path):  # §SPEC_SPECIFICATION_RULES
     d = tmp_path / "models"
     d.mkdir()
     g = _gguf(d / "m.gguf")
@@ -142,7 +142,7 @@ def test_from_ref_with_stub_finder(tmp_path):
     assert Model.from_ref("missing.gguf", anchors=[d], finder=f) is None
 
 
-def test_sidecar_model_string_uses_from_ref(tmp_path):
+def test_sidecar_model_string_uses_from_ref(tmp_path):  # §SPEC_SPECIFICATION_RULES
     _gguf(tmp_path / "w.gguf")
     md = tmp_path / "w.md"
     md.write_text("---\nmodel: w.gguf\n---\n")
@@ -151,7 +151,7 @@ def test_sidecar_model_string_uses_from_ref(tmp_path):
     assert isinstance(m._file, GGUFModel)
 
 
-def test_measured_file_sync_and_validity(tmp_path, caplog):
+def test_measured_file_sync_and_validity(tmp_path, caplog):  # §SPEC_SPECIFICATION_PERSISTENCE
     g = _gguf(tmp_path / "v.gguf")
     md = tmp_path / "v.md"
     md.write_text("---\nname: v\n---\n")
@@ -178,7 +178,7 @@ def test_measured_file_sync_and_validity(tmp_path, caplog):
     assert not m2.measured_file_valid()
 
 
-def test_valid_block_answers_without_header_io(tmp_path, caplog, monkeypatch):
+def test_valid_block_answers_without_header_io(tmp_path, caplog, monkeypatch):  # §SPEC_SPECIFICATION_PERSISTENCE
     """A matching ``file:`` block answers arch/context/kind with no GGUF read."""
     from llama_packer import utils
 
@@ -201,7 +201,7 @@ def test_valid_block_answers_without_header_io(tmp_path, caplog, monkeypatch):
     assert m.design_context == 131072
 
 
-def test_broken_frontmatter_fails_persist_loudly(tmp_path, caplog):
+def test_broken_frontmatter_fails_persist_loudly(tmp_path, caplog):  # §SPEC_SPECIFICATION_PERSISTENCE
     from llama_packer import model as modelmod
     from llama_packer import utils
 
@@ -222,7 +222,7 @@ def test_broken_frontmatter_fails_persist_loudly(tmp_path, caplog):
     assert str(md) in msgs[0]
 
 
-def test_stamp_serves_later_runs(tmp_path, monkeypatch):
+def test_stamp_serves_later_runs(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_PERSISTENCE
     """The MTP tensor scan is recorded, so later runs skip the read."""
     from llama_packer import utils
 
@@ -246,13 +246,13 @@ def test_stamp_serves_later_runs(tmp_path, monkeypatch):
     assert len(calls) == 1
 
 
-def test_legacy_fit_params_block_still_read(make_model, fit_params_block):
+def test_legacy_fit_params_block_still_read(make_model, fit_params_block):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     m = make_model("lp", **{"derived": fit_params_block})
     saved = m.vram.saved_for("q8_0")
     assert saved is not None and saved.model_mib == 10000
 
 
-def test_snapshot_listing_cached_by_mtime(tmp_path):
+def test_snapshot_listing_cached_by_mtime(tmp_path):  # §SPEC_SPECIFICATION_RULES
     snap = tmp_path / "snap"
     snap.mkdir()
     (snap / "a.gguf").write_bytes(b"x")
@@ -275,7 +275,7 @@ def test_snapshot_listing_cached_by_mtime(tmp_path):
     assert third == ["a.gguf", "b.gguf"]
 
 
-def test_fit_params_round_trip_through_measured(make_model):
+def test_fit_params_round_trip_through_measured(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     m = make_model("rt", context_length=32768)
     params = FitParams(1000, 0.5, 150.0, 100, "llama-server", "q8_0")
     m.vram._persist(params)
@@ -284,7 +284,7 @@ def test_fit_params_round_trip_through_measured(make_model):
     assert m.measured_block()["source"] == "llama-server"
 
 
-def test_min_context_is_a_consumed_field(make_model):
+def test_min_context_is_a_consumed_field(make_model):  # §SPEC_SPECIFICATION_METADATA_THROUGH
     # documented sidecar key: consumed by the builder, never leaked to
     # clients as metadata
     m = make_model("mc", min_context=65536)
@@ -292,7 +292,7 @@ def test_min_context_is_a_consumed_field(make_model):
     assert "min_context" not in m.pass_through_metadata()
 
 
-def test_audio_keys_are_consumed_fields(make_model, caplog):
+def test_audio_keys_are_consumed_fields(make_model, caplog):  # §SPEC_SPECIFICATION_METADATA_THROUGH
     # documented sidecar keys (AGENTS.md): vram_mb pins fixed-overhead
     # VRAM (vram.py/writer.py), audio_cpp drives AudioCppBackend.build_cmd.
     # Neither may warn nor leak to clients as metadata.
@@ -306,7 +306,7 @@ def test_audio_keys_are_consumed_fields(make_model, caplog):
     assert not [r for r in caplog.records if "unhandled frontmatter" in r.message]
 
 
-def test_tasks_is_a_consumed_field(make_model, caplog):
+def test_tasks_is_a_consumed_field(make_model, caplog):  # §SPEC_SPECIFICATION_METADATA_THROUGH
     # Tasks drive scope/task planning; the satisfied subset is emitted as
     # metadata.tasks per entry, so the raw claim must not warn or pass through
     # (it would leak onto the fallback entry, which satisfies none of them).
@@ -318,7 +318,7 @@ def test_tasks_is_a_consumed_field(make_model, caplog):
     assert not [r for r in caplog.records if "unhandled frontmatter" in r.message]
 
 
-def test_removed_keys_warn_and_pass_through(make_model, caplog):
+def test_removed_keys_warn_and_pass_through(make_model, caplog):  # §SPEC_SPECIFICATION_METADATA_CHANNEL
     # attention/kv_cache/tool_args/targets/sidecar-spare are accepted but
     # unread: using one warns (fail loud) and the value flows to metadata
     # rather than silently doing nothing.
@@ -330,7 +330,7 @@ def test_removed_keys_warn_and_pass_through(make_model, caplog):
     assert any("unhandled frontmatter" in r.message for r in caplog.records)
 
 
-def test_mtp_draft_p_min_consumed(make_model, caplog):
+def test_mtp_draft_p_min_consumed(make_model, caplog):  # §SPEC_SPECIFICATION_METADATA_THROUGH
     import logging
     m = make_model("p", mtp_draft_p_min=0.8)
     assert m.mtp_draft_p_min == 0.8

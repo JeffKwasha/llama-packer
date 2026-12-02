@@ -25,7 +25,7 @@ def fit_params_block():
     }
 
 
-def test_effective_static_folds_mmproj_and_mtp(tmp_path, make_model, fit_params_block):
+def test_effective_static_folds_mmproj_and_mtp(tmp_path, make_model, fit_params_block):  # §SPEC_SPECIFICATION_MANAGEMENT_ACCOUNTING
     # Companion files must exist before Model construction resolves them.
     # companion's weights and compute are folded into the main model's
     # budget, and the draft's KV terms scale with its size ratio.
@@ -47,7 +47,7 @@ def test_effective_static_folds_mmproj_and_mtp(tmp_path, make_model, fit_params_
     assert slot_mib == pytest.approx(150.0 + 150.0 * expected_draft)
 
 
-def test_effective_static_mmproj_only_has_zero_kv_contribution(
+def test_effective_static_mmproj_only_has_zero_kv_contribution(  # §SPEC_SPECIFICATION_MANAGEMENT_ACCOUNTING
         tmp_path, make_model, fit_params_block):
     # projector adds weights and compute, never per-token or per-slot cost.
     (tmp_path / "solo-mmproj.gguf").write_bytes(b"x" * 3 * MIB)
@@ -61,7 +61,7 @@ def test_effective_static_mmproj_only_has_zero_kv_contribution(
     assert compute_mib == 1000 + _MMPROJ_COMPUTE_MB
 
 
-def test_effective_static_vllm_skips_companions(tmp_path, make_model,
+def test_effective_static_vllm_skips_companions(tmp_path, make_model,  # §SPEC_SPECIFICATION_MANAGEMENT_ACCOUNTING
                                                 fit_params_block):
     (tmp_path / "v-mmproj.gguf").write_bytes(b"x" * 3 * MIB)
     m = make_model("v", backend="vllm", hf_repo="org/model",
@@ -71,7 +71,7 @@ def test_effective_static_vllm_skips_companions(tmp_path, make_model,
         10000, 0.5, 150.0, 1000)
 
 
-def test_effective_static_result_is_cached(tmp_path, make_model,
+def test_effective_static_result_is_cached(tmp_path, make_model,  # §SPEC_SPECIFICATION_MANAGEMENT_ACCOUNTING
                                            fit_params_block, monkeypatch):
     (tmp_path / "c1-mmproj.gguf").write_bytes(b"x" * 2 * MIB)
     m = make_model("c1", **{"derived": dict(fit_params_block),
@@ -97,26 +97,26 @@ def _mini_gguf(path, tensor_names):
     write_gguf(path, tensor_names=tensor_names, tensor_shape=(4, 4))
 
 
-def test_mtp_gate_blocks_stripped_gguf(tmp_path, make_model):
+def test_mtp_gate_blocks_stripped_gguf(tmp_path, make_model):  # §SPEC_SPECIFICATION_DECODING_LOGIC
     m = make_model("a", mtp=True)
     _mini_gguf(m.gguf_path, ["blk.0.attn_q.weight"])
     assert m._mtp_info() == (False, 0)  # declared, but no nextn → off
 
 
-def test_mtp_gate_keeps_real_nextn(tmp_path, make_model):
+def test_mtp_gate_keeps_real_nextn(tmp_path, make_model):  # §SPEC_SPECIFICATION_DECODING_LOGIC
     m = make_model("b", mtp=True, mtp_draft_n_max=6)
     _mini_gguf(m.gguf_path, ["blk.0.attn_q.weight",
                              "blk.1.nextn_eh_proj.weight"])
     assert m._mtp_info() == (True, 6)
 
 
-def test_mtp_gate_undecidable_keeps_declared(tmp_path, make_model):
+def test_mtp_gate_undecidable_keeps_declared(tmp_path, make_model):  # §SPEC_SPECIFICATION_DECODING_LOGIC
     (tmp_path / "c.gguf").write_bytes(b"dummy")
     m = make_model("c", mtp=True)
     assert m._mtp_info() == (True, 2)  # unparseable header: declared intent
 
 
-def test_mtp_baked_in_distinguishes_companion_from_nextn(tmp_path, make_model):
+def test_mtp_baked_in_distinguishes_companion_from_nextn(tmp_path, make_model):  # §SPEC_SPECIFICATION_DECODING_MTP
     # The serve-correction table's mtp dimension means "draft baked into the
     # main GGUF".  A `speculative:` companion overrides a baked-in nextn
     # draft, so the same model is False for that dimension — which is why
@@ -139,7 +139,7 @@ def test_mtp_baked_in_distinguishes_companion_from_nextn(tmp_path, make_model):
     assert stripped.mtp_baked_in is False       # gated off entirely
 
 
-def test_gguf_has_mtp_layers(tmp_path):
+def test_gguf_has_mtp_layers(tmp_path):  # §SPEC_SPECIFICATION_DECODING_LOGIC
     from llama_packer.utils import gguf_has_mtp_layers
     _mini_gguf(tmp_path / "with.gguf", ["blk.1.nextn_eh_proj.weight"])
     _mini_gguf(tmp_path / "without.gguf", ["blk.0.attn_q.weight"])

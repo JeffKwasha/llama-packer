@@ -78,7 +78,7 @@ def _bound_model(dir_: Path) -> Model:
 
 
 
-def test_discovery_creates_no_stub_when_stubs_disabled(tmp_path):
+def test_discovery_creates_no_stub_when_stubs_disabled(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
     # The pre-existing escape hatch. Kept: --no-stubs means "never", and must
     # keep working when not dry-running. --dry-run turns it on implicitly.
     # creation is off, so no sidecar is written beside a lone weight file.
@@ -91,7 +91,7 @@ def test_discovery_creates_no_stub_when_stubs_disabled(tmp_path):
 
 
 
-def test_discovery_writes_no_file_fingerprint_when_cache_disabled(tmp_path):
+def test_discovery_writes_no_file_fingerprint_when_cache_disabled(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
     """The write that fires on *every* pack, measured or not.
 
     Discovery refreshes the ``derived: file:`` intrinsics (size/mtime/arch)
@@ -108,7 +108,7 @@ def test_discovery_writes_no_file_fingerprint_when_cache_disabled(tmp_path):
     assert md.read_bytes() == before, "discovery wrote the file: fingerprint"
 
 
-def test_persist_measured_writes_when_enabled(tmp_path):
+def test_persist_measured_writes_when_enabled(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
     # Guards against over-gating: the cache is the feature, not the bug.
     m = _bound_model(tmp_path)
     persisted_sidecars_reset()
@@ -117,7 +117,7 @@ def test_persist_measured_writes_when_enabled(tmp_path):
     assert "documented" in persisted_sidecars()
 
 
-def test_persist_measured_skips_the_write_when_cache_disabled(tmp_path):
+def test_persist_measured_skips_the_write_when_cache_disabled(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
     m = _bound_model(tmp_path)
     persisted_sidecars_reset()   # construction writes the file: fingerprint
     before = m.md_path.read_bytes()
@@ -132,7 +132,7 @@ def test_persist_measured_skips_the_write_when_cache_disabled(tmp_path):
     assert persisted_sidecars() == []
 
 
-def test_dry_run_creates_no_stub_via_the_cli_gate(tmp_path):
+def test_dry_run_creates_no_stub_via_the_cli_gate(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
     """Same gate the CLI sets, reached the way the CLI reaches it."""
     d = tmp_path / "chat"
     d.mkdir()
@@ -153,7 +153,7 @@ def test_dry_run_creates_no_stub_via_the_cli_gate(tmp_path):
 
 
 
-def test_dry_run_previews_agents_instead_of_writing_it(tmp_path, caplog):
+def test_dry_run_previews_agents_instead_of_writing_it(tmp_path, caplog):  # §SPEC_SPECIFICATION_PERSISTENCE
     """--agents previews too. "Show me what you would write" is the point of
     a dry run, so the combination is answerable rather than refused."""
     from llama_packer.__main__ import write_agents_md
@@ -167,7 +167,7 @@ def test_dry_run_previews_agents_instead_of_writing_it(tmp_path, caplog):
     assert not (models / "AGENTS.md").exists()
 
 
-def test_dry_run_parses_and_defaults_off():
+def test_dry_run_parses_and_defaults_off():  # §SPEC_SPECIFICATION_PERSISTENCE
     from llama_packer.__main__ import parse_args
     assert parse_args(["llama-packer", "--dry-run"]).dry_run is True
     assert parse_args(["llama-packer"]).dry_run is False
@@ -175,7 +175,7 @@ def test_dry_run_parses_and_defaults_off():
 
 
 
-def test_dry_run_reports_each_withheld_write(tmp_path, caplog):
+def test_dry_run_reports_each_withheld_write(tmp_path, caplog):  # §SPEC_SPECIFICATION_PERSISTENCE
     """A preview that says nothing is indistinguishable from a clean run.
 
     That silence is what hid the three writers in the first place, so the
@@ -199,7 +199,7 @@ def test_dry_run_reports_each_withheld_write(tmp_path, caplog):
     assert "derived:" not in md.read_text(), "nor the sidecar"
 
 
-def test_note_fs_op_carries_the_detail(caplog):
+def test_note_fs_op_carries_the_detail(caplog):  # §SPEC_SPECIFICATION_PERSISTENCE
     with caplog.at_level(logging.INFO, logger="llama_packer.utils"):
         utils.note_fs_op("update derived: in", "/m.md", "stem")
     (msg,) = [r.getMessage() for r in caplog.records if "would " in r.getMessage()]
