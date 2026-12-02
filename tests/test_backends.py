@@ -33,32 +33,32 @@ def _tvars():
     }
 
 
-def test_registry_names():
+def test_registry_names():  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS
     for name in ("llama-server", "vllm", "vllm-docker"):
         assert get_backend(name).name == name
 
 
-def test_registry_unknown_raises():
+def test_registry_unknown_raises():  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS
     import pytest
     with pytest.raises(KeyError):
         get_backend("nope")
 
 
-def test_llama_server_roles_and_formats():
+def test_llama_server_roles_and_formats():  # §LLAMA_SERVER_BACKEND
     b = LlamaServerBackend()
     assert b.formats == {".gguf"}
     assert b.endpoints == {endpoints.CHAT, endpoints.EMBEDDINGS,
                            endpoints.RERANK}
 
 
-def test_llama_server_serves_its_endpoints(make_model):
+def test_llama_server_serves_its_endpoints(make_model):  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS
     b = LlamaServerBackend()
     assert b.unsupported_reason(make_model("m")) is None
     assert b.unsupported_reason(make_model("e", role="embeddings")) is None
     assert b.unsupported_reason(make_model("r", role="rerank")) is None
 
 
-def test_llama_server_rejects_safetensors(make_model):
+def test_llama_server_rejects_safetensors(make_model):  # §LLAMA_SERVER_BACKEND
     b = LlamaServerBackend()
     # A model with no local .gguf and no hf_repo cannot be served by llama-server.
     m = make_model("x", hf_repo="org/some-safetensors-model")
@@ -67,7 +67,7 @@ def test_llama_server_rejects_safetensors(make_model):
     assert "safetensors" in b.unsupported_reason(m)
 
 
-def test_vllm_requires_safetensors_or_hf_repo(make_model):
+def test_vllm_requires_safetensors_or_hf_repo(make_model):  # §VLLM_BACKEND
     b = get_backend("vllm")
     # local .gguf only -> unsupported by vllm
     assert b.unsupported_reason(make_model("m")) is not None
@@ -75,12 +75,12 @@ def test_vllm_requires_safetensors_or_hf_repo(make_model):
     assert b.unsupported_reason(make_model("v", hf_repo="org/model")) is None
 
 
-def test_vllm_rejects_embeddings_role(make_model):
+def test_vllm_rejects_embeddings_role(make_model):  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS
     b = get_backend("vllm")
     assert b.unsupported_reason(make_model("e", role="embeddings")) is not None
 
 
-def test_llama_server_mtp_args(make_model):
+def test_llama_server_mtp_args(make_model):  # §SPEC_SPECIFICATION_DECODING_MTP
     m = make_model("m", mtp=True, mtp_draft_n_max=4)
     b = LlamaServerBackend()
     args, meta = b._mtp_args(m)
@@ -100,14 +100,14 @@ def test_llama_server_single_slot_draft_engine_survives_multi_slot(make_model): 
         assert meta["mtp_enabled"] is True
 
 
-def test_llama_server_multi_slot_keeps_batchable_draft_engine(make_model):
+def test_llama_server_multi_slot_keeps_batchable_draft_engine(make_model):  # §SPEC_SPECIFICATION_DECODING_ENGINES
     m = make_model("m", mtp=True)
     cmd, meta = LlamaServerBackend().build_cmd(m, 32768, 4, "q8_0", _tvars())
     assert "--spec-type draft-mtp" in cmd
     assert meta["mtp_enabled"] is True
 
 
-def test_llama_server_mtp_draft_p_min_override(make_model):
+def test_llama_server_mtp_draft_p_min_override(make_model):  # §SPEC_SPECIFICATION_DECODING_MTP
     m = make_model("m", mtp=True, mtp_draft_p_min=0.9)
     args, meta = LlamaServerBackend()._mtp_args(m)
     assert "--draft-p-min" in args
@@ -115,7 +115,7 @@ def test_llama_server_mtp_draft_p_min_override(make_model):
     assert meta["mtp_draft_p_min"] == 0.9
 
 
-def test_llama_server_mtp_draft_p_min_invalid_falls_back(make_model, caplog):
+def test_llama_server_mtp_draft_p_min_invalid_falls_back(make_model, caplog):  # §SPEC_SPECIFICATION_DECODING_MTP
     import logging
     m = make_model("m", mtp=True, mtp_draft_p_min=1.5)
     with caplog.at_level(logging.WARNING):
@@ -125,7 +125,7 @@ def test_llama_server_mtp_draft_p_min_invalid_falls_back(make_model, caplog):
     assert any("mtp_draft_p_min" in r.message for r in caplog.records)
 
 
-def test_llama_server_cmd_has_mmap_layers_and_cache(make_model):
+def test_llama_server_cmd_has_mmap_layers_and_cache(make_model):  # §LLAMA_SERVER_BACKEND_SHAPE
     m = make_model("m")
     b = LlamaServerBackend()
     cmd, meta = b.build_cmd(m, 32768, 1, "q8_0", _tvars())
@@ -136,7 +136,7 @@ def test_llama_server_cmd_has_mmap_layers_and_cache(make_model):
     assert meta == {"mtp_enabled": False}
 
 
-def test_vllm_host_cmd(make_model):
+def test_vllm_host_cmd(make_model):  # §VLLM_BACKEND_SHAPE
     m = make_model("v", hf_repo="org/model")
     cmd, meta = get_backend("vllm").build_cmd(m, 65536, 1, "q8_0", _tvars())
     assert cmd.startswith("vllm serve")
@@ -145,7 +145,7 @@ def test_vllm_host_cmd(make_model):
     assert meta == {"mtp_enabled": False}
 
 
-def test_vllm_baked_in_mtp_emits_speculative_config(make_model):
+def test_vllm_baked_in_mtp_emits_speculative_config(make_model):  # §SPEC_SPECIFICATION_DECODING_MTP
     m = make_model("v", hf_repo="org/model", mtp=True)
     cmd, meta = get_backend("vllm").build_cmd(m, 65536, 1, "q8_0", _tvars())
     assert '--speculative-config {"method":"mtp","num_speculative_tokens":2}' in cmd
@@ -153,14 +153,14 @@ def test_vllm_baked_in_mtp_emits_speculative_config(make_model):
     assert meta == {"mtp_enabled": True, "mtp_draft_max": 2}
 
 
-def test_vllm_mtp_depth_override(make_model):
+def test_vllm_mtp_depth_override(make_model):  # §SPEC_SPECIFICATION_DECODING_MTP
     m = make_model("v", hf_repo="org/model", mtp=True, **{"mtp_draft_n_max": 3})
     cmd, meta = get_backend("vllm").build_cmd(m, 65536, 1, "q8_0", _tvars())
     assert '"num_speculative_tokens":3' in cmd
     assert meta["mtp_draft_max"] == 3
 
 
-def test_vllm_explicit_speculative_config_wins(make_model):
+def test_vllm_explicit_speculative_config_wins(make_model):  # §SPEC_SPECIFICATION_DECODING_MTP
     cfg = {"method": "eagle3", "model": "org/eagle-head",
            "num_speculative_tokens": 4}
     m = make_model("v", hf_repo="org/model", mtp=True,
@@ -173,7 +173,7 @@ def test_vllm_explicit_speculative_config_wins(make_model):
     assert meta == {"mtp_enabled": True, "mtp_draft_max": 4}
 
 
-def test_vllm_gguf_speculative_companion_warned_and_skipped(make_model, caplog):
+def test_vllm_gguf_speculative_companion_warned_and_skipped(make_model, caplog):  # §SPEC_SPECIFICATION_DECODING_MTP
     m = make_model("v", hf_repo="org/model", speculative="v.mtp.gguf",
                    backend="vllm")
     with caplog.at_level(logging.WARNING):
@@ -183,14 +183,14 @@ def test_vllm_gguf_speculative_companion_warned_and_skipped(make_model, caplog):
     assert any("cannot be loaded by vLLM" in r.message for r in caplog.records)
 
 
-def test_vllm_docker_mtp_flag(make_model):
+def test_vllm_docker_mtp_flag(make_model):  # §SPEC_SPECIFICATION_DECODING_MTP
     m = make_model("v", hf_repo="org/model", mtp=True)
     cmd, meta = get_backend("vllm-docker").build_cmd(m, 65536, 1, "q8_0", _tvars())
     assert "--speculative-config" in cmd
     assert meta["mtp_enabled"] is True
 
 
-def test_vllm_cache_type_maps_to_kv_cache_dtype(make_model):
+def test_vllm_cache_type_maps_to_kv_cache_dtype(make_model):  # §SPEC_SPECIFICATION_CACHETYPE
     # q8_* -> fp8 (single configuration: same precision decision both backends)
     m = make_model("v", hf_repo="org/model")
     cmd, _ = get_backend("vllm").build_cmd(m, 65536, 1, "q8_0", _tvars())
@@ -200,7 +200,7 @@ def test_vllm_cache_type_maps_to_kv_cache_dtype(make_model):
     assert "--kv-cache-dtype" not in cmd
 
 
-def test_vllm_sub_byte_cache_type_warned_and_skipped(make_model, caplog):
+def test_vllm_sub_byte_cache_type_warned_and_skipped(make_model, caplog):  # §SPEC_SPECIFICATION_CACHETYPE
     m = make_model("v", hf_repo="org/model")
     with caplog.at_level(logging.WARNING):
         cmd, _ = get_backend("vllm").build_cmd(m, 65536, 1, "q4_0", _tvars())
@@ -209,7 +209,7 @@ def test_vllm_sub_byte_cache_type_warned_and_skipped(make_model, caplog):
                for r in caplog.records)
 
 
-def test_vllm_nvfp4_flag_emitted_and_sized(make_model):
+def test_vllm_nvfp4_flag_emitted_and_sized(make_model):  # §SPEC_SPECIFICATION_CACHETYPE
     # nvfp4 is a valid --kv-cache-dtype value; whether the serving build
     # supports it (experimental, hardware-gated) is the operator's call —
     # we translate and size, we don't police.
@@ -221,7 +221,7 @@ def test_vllm_nvfp4_flag_emitted_and_sized(make_model):
     assert "--kv-cache-dtype nvfp4" in cmd
 
 
-def test_vllm_parallel_maps_to_max_num_seqs(make_model):
+def test_vllm_parallel_maps_to_max_num_seqs(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT
     m = make_model("v", hf_repo="org/model")
     cmd, _ = get_backend("vllm").build_cmd(m, 65536, 4, "q8_0", _tvars())
     assert "--max-num-seqs 4" in cmd
@@ -229,7 +229,7 @@ def test_vllm_parallel_maps_to_max_num_seqs(make_model):
     assert "--max-num-seqs 4" in docker_cmd
 
 
-def test_vllm_uncapped_omits_max_num_seqs(make_model):
+def test_vllm_uncapped_omits_max_num_seqs(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT
     # parallel 0 = uncapped: vLLM owns admission (elastic queueing), so the
     # cap flag is omitted entirely.
     m = make_model("v", hf_repo="org/model", parallel=0)
@@ -238,7 +238,7 @@ def test_vllm_uncapped_omits_max_num_seqs(make_model):
     assert "--max-model-len 65536" in cmd
 
 
-def test_vllm_batch_flag_and_llama_only_strip(make_model):
+def test_vllm_batch_flag_and_llama_only_strip(make_model):  # §VLLM_BACKEND_SHAPE
     # --max-num-batched-tokens renders from the batch key; llama.cpp-only
     # flags leaking via sidecar cli_args are stripped with their values.
     m = make_model("v", hf_repo="org/model",
@@ -255,7 +255,7 @@ def test_vllm_batch_flag_and_llama_only_strip(make_model):
     assert " 512" not in cmd
 
 
-def test_vllm_docker_cmd_and_mounts(make_model, tmp_path):
+def test_vllm_docker_cmd_and_mounts(make_model, tmp_path):  # §VLLM_BACKEND_DOCKER_PODMAN
     tpl = tmp_path / "qwen.jinja"
     tpl.write_text("x")
     m = make_model("v", hf_repo="org/model")
@@ -266,7 +266,7 @@ def test_vllm_docker_cmd_and_mounts(make_model, tmp_path):
     assert "/models" in cmd  # models_dir bind mount
 
 
-def test_warn_unhandled(caplog):
+def test_warn_unhandled(caplog):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     import logging
     b = get_backend("vllm")
     with caplog.at_level(logging.WARNING):
@@ -285,7 +285,7 @@ def test_warn_unhandled_names_the_sidecar(caplog):  # §DEVELOPMENT_CODEBASE_CLA
     assert all(m.startswith("s1:") for m in warned), warned
 
 
-def test_setting_keys_partition():
+def test_setting_keys_partition():  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_ARE
     # framework-consumed and metadata-only keys are disjoint from each other
     # and from what a backend would render.
     assert FRAMEWORK_CONSUMED == {"backend", "hf_repo"}
@@ -295,7 +295,7 @@ def test_setting_keys_partition():
     assert "audio_cpp" in SETTING_KEYS
 
 
-def test_audio_cpp_handles_its_block(caplog):
+def test_audio_cpp_handles_its_block(caplog):  # §AUDIO_CPP_BACKEND
     import logging
     with caplog.at_level(logging.WARNING):
         get_backend("audio-cpp").warn_unhandled({"audio_cpp"})
@@ -306,13 +306,13 @@ def test_audio_cpp_handles_its_block(caplog):
     assert any("audio_cpp" in r.message for r in caplog.records)
 
 
-def test_basebackend_is_abstract():
+def test_basebackend_is_abstract():  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     import pytest
     with pytest.raises(TypeError):
         BaseBackend()  # type: ignore[abstract]
 
 
-def test_filter_supported_skips_bad_format(make_model):
+def test_filter_supported_skips_bad_format(make_model):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     from llama_packer.writer import _filter_supported
 
     # a local .gguf under vLLM is unsupported -> skipped
@@ -322,7 +322,7 @@ def test_filter_supported_skips_bad_format(make_model):
     assert [m.stem for m in out] == ["l"]
 
 
-def test_filter_supported_skips_flagged_override(make_model):
+def test_filter_supported_skips_flagged_override(make_model):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     from llama_packer.writer import _filter_supported
 
     m = make_model("q", backend="vllm", hf_repo="org/model")
@@ -330,7 +330,7 @@ def test_filter_supported_skips_flagged_override(make_model):
     assert _filter_supported([m]) == []
 
 
-def test_filter_supported_warn_unhandled(make_model, caplog):
+def test_filter_supported_warn_unhandled(make_model, caplog):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     import logging
     from llama_packer.writer import _filter_supported
 
@@ -342,7 +342,7 @@ def test_filter_supported_warn_unhandled(make_model, caplog):
 
 
 
-def test_infer_backend_gguf_prefers_llama_server(make_model):
+def test_infer_backend_gguf_prefers_llama_server(make_model):  # §SPEC_SPECIFICATION_BACKEND
     from llama_packer.backends import infer_backend
     assert infer_backend(make_model("g"), {"llama_bin": "/opt/llama-server"}) == "llama-server"
 
@@ -354,7 +354,7 @@ def test_infer_backend_gguf_image_goes_to_sd_server(make_model):  # §ARCHITECTU
                              "sd_bin": "/opt/sd-server"}) == "sd-server"
 
 
-def test_infer_backend_safetensors_prefers_host_then_container(make_model):
+def test_infer_backend_safetensors_prefers_host_then_container(make_model):  # §SPEC_SPECIFICATION_BACKEND
     from llama_packer.backends import infer_backend
     m = make_model("s", hf_repo="org/model")
     m.gguf_path = Path("/models/s.safetensors")
@@ -368,21 +368,21 @@ def test_infer_backend_safetensors_prefers_host_then_container(make_model):
     assert infer_backend(m, {}) is None
 
 
-def test_infer_backend_hf_repo_only(make_model):
+def test_infer_backend_hf_repo_only(make_model):  # §SPEC_SPECIFICATION_BACKEND
     from llama_packer.backends import infer_backend
     m = make_model("h", hf_repo="org/model")
     m.gguf_path = None  # no local file
     assert infer_backend(m, {"vllm_image": "img"}) == "vllm-podman"
 
 
-def test_docker_cmd_uses_per_model_image(make_model):
+def test_docker_cmd_uses_per_model_image(make_model):  # §VLLM_BACKEND_DOCKER_PODMAN
     m = make_model("d", hf_repo="org/model", vllm_image="custom/img:v2")
     cmd, _ = get_backend("vllm-docker").build_cmd(m, 8192, 1, "q8_0", _tvars())
     assert "custom/img:v2" in cmd
     assert "vllm/vllm-openai:latest" not in cmd
 
 
-def test_docker_cmd_in_tree_template_maps_under_models(make_model, tmp_path):
+def test_docker_cmd_in_tree_template_maps_under_models(make_model, tmp_path):  # §DOCKER_TRANSPORT
     tpl = tmp_path / "qwen.jinja"
     tpl.write_text("x")
     tvars = {**_tvars(), "models_dir": str(tmp_path)}
@@ -393,7 +393,7 @@ def test_docker_cmd_in_tree_template_maps_under_models(make_model, tmp_path):
 
 
 
-def test_vllm_podman_pair_cmd(make_model):
+def test_vllm_podman_pair_cmd(make_model):  # §PODMAN_TRANSPORT
     b = get_backend("vllm-podman")
     assert b.endpoints == {endpoints.CHAT, endpoints.EMBEDDINGS,
                            endpoints.RERANK}
@@ -411,7 +411,7 @@ def test_vllm_podman_pair_cmd(make_model):
     assert cmd.count("vllm serve") == 1
 
 
-def test_vllm_container_runtime_gating(make_model):
+def test_vllm_container_runtime_gating(make_model):  # §VLLM_BACKEND_DOCKER_PODMAN
     b = get_backend("vllm-podman")
     assert b.is_available({"vllm_image": "img"})          # not probed -> ok
     assert b.is_available({"vllm_image": "img", "podman": True})
@@ -421,26 +421,26 @@ def test_vllm_container_runtime_gating(make_model):
 
 
 
-def test_llama_server_reasoning_format(make_model):
+def test_llama_server_reasoning_format(make_model):  # §SPEC_SPECIFICATION_REASONING
     m = make_model("m", **{"reasoning-format": "deepseek"})
     cmd, _ = LlamaServerBackend().build_cmd(m, 32768, 1, "q8_0", _tvars())
     assert "--reasoning-format deepseek" in cmd
 
 
-def test_llama_server_reasoning_preserve(make_model):
+def test_llama_server_reasoning_preserve(make_model):  # §SPEC_SPECIFICATION_REASONING
     m = make_model("m", **{"reasoning-preserve": True})
     cmd, _ = LlamaServerBackend().build_cmd(m, 32768, 1, "q8_0", _tvars())
     assert "--reasoning-preserve" in cmd
 
 
-def test_llama_server_reasoning_flags_chat_only(make_model):
+def test_llama_server_reasoning_flags_chat_only(make_model):  # §SPEC_SPECIFICATION_REASONING
     # embeddings/rerank never get reasoning flags (gated to the chat role).
     m = make_model("e", role="embeddings", **{"reasoning-format": "deepseek"})
     cmd, _ = LlamaServerBackend().build_cmd(m, 32768, 1, "q8_0", _tvars())
     assert "--reasoning-format" not in cmd
 
 
-def test_cli_args_duplicate_flag_collapses(make_model):
+def test_cli_args_duplicate_flag_collapses(make_model):  # §LLAMA_SERVER_BACKEND_SHAPE
     # A flag set both structurally and in cli_args is emitted exactly once
     # (the flag dict refuses duplicate keys); cli_args wins on value.
     m = make_model("m", cli_args="--reasoning-format none",
@@ -452,14 +452,14 @@ def test_cli_args_duplicate_flag_collapses(make_model):
 
 
 
-def test_llama_server_global_args_chat(make_model):
+def test_llama_server_global_args_chat(make_model):  # §LLAMA_SERVER_BACKEND
     # Chat models get the fleet-wide performance flags as-is.
     tv = {**_tvars(), "llama_args": "--flash-attn on -b 512 -ub 512"}
     cmd, _ = LlamaServerBackend().build_cmd(make_model("m"), 32768, 1, "q8_0", tv)
     assert "--flash-attn on -b 512 -ub 512" in cmd
 
 
-def test_llama_server_global_args_role_flags_win(make_model):
+def test_llama_server_global_args_role_flags_win(make_model):  # §LLAMA_SERVER_BACKEND_PROFILES_YAML
     # Global args render BEFORE the per-role slot, and the resolved batch
     # keys ride in that slot: named -b/-ub win over conflicting fleet args;
     # non-conflicting flags still apply.
@@ -473,7 +473,7 @@ def test_llama_server_global_args_role_flags_win(make_model):
     assert "--flash-attn on" in cmd
 
 
-def test_llama_server_batch_ubatch_render_and_defaults(make_model, caplog):
+def test_llama_server_batch_ubatch_render_and_defaults(make_model, caplog):  # §LLAMA_SERVER_BACKEND
     # The resolved batch keys render explicitly in the per-role slot: they
     # win over conflicting fleet args, lose to cli_args.
     be = LlamaServerBackend()
@@ -492,7 +492,7 @@ def test_llama_server_batch_ubatch_render_and_defaults(make_model, caplog):
     assert not [r for r in caplog.records if "cli_args" in r.message]
 
 
-def test_llama_server_cli_args_ub_warning_names_the_fix(make_model, caplog):
+def test_llama_server_cli_args_ub_warning_names_the_fix(make_model, caplog):  # §DEVELOPMENT_CODEBASE_CLAIMS
     # warned about because the VRAM estimate never sees it; -b is not.
     be = LlamaServerBackend()
     with caplog.at_level(logging.WARNING,
@@ -508,7 +508,7 @@ def test_llama_server_cli_args_ub_warning_names_the_fix(make_model, caplog):
         "frontmatter (and -b to 'batch: N' if present)")
 
 
-def test_llama_server_unset_batch_ubatch_renders_no_flag(make_model):
+def test_llama_server_unset_batch_ubatch_renders_no_flag(make_model):  # §LLAMA_SERVER_BACKEND
     # The whole point of the None tier: with nothing configured the command
     # carries no -b/-ub at all, so llama.cpp's own defaults (-b 2048,
     # -ub 512) stand and a future upstream default change is picked up free.
@@ -524,7 +524,7 @@ def test_llama_server_unset_batch_ubatch_renders_no_flag(make_model):
     assert "-b 4096" in cmd and "-ub " not in cmd
 
 
-def test_llama_server_batch_ubatch_resolution_cascade(make_model):
+def test_llama_server_batch_ubatch_resolution_cascade(make_model):  # §LLAMA_SERVER_BACKEND
     from llama_packer.profiles import Profiles
     from llama_packer.writer import measurement_args, resolve_batch_ubatch
     profiles = Profiles({"defaults": {"cache_type": "q8_0"},
@@ -547,7 +547,7 @@ def test_llama_server_batch_ubatch_resolution_cascade(make_model):
         "--flash-attn on -ub 2048"
 
 
-def test_measurement_shape_stamps_builtin_ubatch(make_model):
+def test_measurement_shape_stamps_builtin_ubatch(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # Nothing configured anywhere: the serve command renders no -ub, but the
     # *effective* ubatch is still llama.cpp's 512, so the shape must stamp it.
     # Dropping it would change every derived: shape key and force a
@@ -577,7 +577,7 @@ def test_measurement_shape_stamps_cpu_device(make_model):  # §SPEC_SPECIFICATIO
         "--flash-attn on -ub 512"
 
 
-def test_batch_ubatch_malformed_falls_through_to_builtin(make_model, caplog):
+def test_batch_ubatch_malformed_falls_through_to_builtin(make_model, caplog):  # §LLAMA_SERVER_BACKEND
     # A garbage value is warned about and falls through to the next tier —
     # which for an unset fleet is None (emit nothing), not a magic number.
     from llama_packer.profiles import Profiles
@@ -589,7 +589,7 @@ def test_batch_ubatch_malformed_falls_through_to_builtin(make_model, caplog):
     assert any("ubatch" in r.message for r in caplog.records)
 
 
-def test_llama_server_global_args_per_model_cli_args_win(make_model):
+def test_llama_server_global_args_per_model_cli_args_win(make_model):  # §LLAMA_SERVER_BACKEND
     # Per-model cli_args beat the global args per flag, emitted once.
     tv = {**_tvars(), "llama_args": "--flash-attn on -b 512"}
     m = make_model("m", cli_args="-b 2048")
@@ -599,13 +599,13 @@ def test_llama_server_global_args_per_model_cli_args_win(make_model):
     assert "--flash-attn on" in cmd
 
 
-def test_llama_server_global_args_absent_no_leak(make_model):
+def test_llama_server_global_args_absent_no_leak(make_model):  # §LLAMA_SERVER_BACKEND
     # No llama_args configured -> nothing changes.
     cmd, _ = LlamaServerBackend().build_cmd(make_model("m"), 32768, 1, "q8_0", _tvars())
     assert "--flash-attn" not in cmd
 
 
-def test_vllm_global_args_host_and_docker(make_model):
+def test_vllm_global_args_host_and_docker(make_model):  # §VLLM_BACKEND_SHAPE
     tv = {**_tvars(), "vllm_args": "--max-num-batched-tokens 512"}
     m = make_model("v", hf_repo="org/model")
     cmd, _ = get_backend("vllm").build_cmd(m, 65536, 1, "q8_0", tv)
@@ -614,7 +614,7 @@ def test_vllm_global_args_host_and_docker(make_model):
     assert "--max-num-batched-tokens 512" in cmd
 
 
-def test_vllm_global_args_per_model_cli_args_win(make_model):
+def test_vllm_global_args_per_model_cli_args_win(make_model):  # §VLLM_BACKEND_SHAPE
     tv = {**_tvars(), "vllm_args": "--max-num-batched-tokens 512"}
     m = make_model("v", hf_repo="org/model", cli_args="--max-num-batched-tokens 1024")
     cmd, _ = get_backend("vllm").build_cmd(m, 65536, 1, "q8_0", tv)
@@ -622,7 +622,7 @@ def test_vllm_global_args_per_model_cli_args_win(make_model):
     assert "--max-num-batched-tokens 1024" in cmd
 
 
-def test_whisper_server_global_args(make_model):
+def test_whisper_server_global_args(make_model):  # §WHISPER_SERVER_BACKEND_SHAPE
     tv = {"whisper_bin": "/opt/whisper-server", "whisper_args": "--flash-attn on"}
     m = make_model("w", role="s2t")
     m.gguf_path = Path("/models/s2t/ggml-large-v3.bin")
@@ -630,7 +630,7 @@ def test_whisper_server_global_args(make_model):
     assert "--flash-attn on" in cmd
 
 
-def test_sd_server_global_args(make_model):
+def test_sd_server_global_args(make_model):  # §SD_SERVER_BACKEND_SHAPE
     tv = {"sd_bin": "/opt/sd-server", "sd_args": "--diffusion-fa"}
     m = make_model("i", role="image")
     m.gguf_path = Path("/models/img/flux-4b.gguf")
@@ -638,7 +638,7 @@ def test_sd_server_global_args(make_model):
     assert "--diffusion-fa" in cmd
 
 
-def test_whisper_global_args_per_model_cli_args_win(make_model):
+def test_whisper_global_args_per_model_cli_args_win(make_model):  # §WHISPER_SERVER_BACKEND_PROFILES_YAML
     # Parity with llama/vllm: per-model cli_args beat the global args per flag.
     tv = {"whisper_bin": "/opt/whisper-server", "whisper_args": "--flash-attn on"}
     m = make_model("w", role="s2t", cli_args="--flash-attn off")
@@ -648,7 +648,7 @@ def test_whisper_global_args_per_model_cli_args_win(make_model):
     assert "--flash-attn off" in cmd
 
 
-def test_sd_global_args_per_model_cli_args_win(make_model):
+def test_sd_global_args_per_model_cli_args_win(make_model):  # §SD_SERVER_BACKEND_PROFILES_YAML
     tv = {"sd_bin": "/opt/sd-server", "sd_args": "--diffusion-fa --steps 20"}
     m = make_model("i", role="image", cli_args="--steps 30")
     m.gguf_path = Path("/models/img/flux-4b.gguf")
@@ -659,7 +659,7 @@ def test_sd_global_args_per_model_cli_args_win(make_model):
 
 
 
-def test_render_command_precedence_order():
+def test_render_command_precedence_order():  # §LLAMA_SERVER_BACKEND_SHAPE
     # Later sources overwrite earlier ones per flag; each flag emitted once.
     from llama_packer.utils import render_command
     # Later sources overwrite earlier values per flag; each flag emitted once
@@ -673,19 +673,19 @@ def test_render_command_precedence_order():
     assert cmd == "srv -c 8192 --parallel 1 -b 4096 --flash-attn on -ub 4096"
 
 
-def test_render_command_empty_sources():
+def test_render_command_empty_sources():  # §LLAMA_SERVER_BACKEND_SHAPE
     from llama_packer.utils import render_command
     assert render_command(["srv"], []) == "srv"
     assert render_command(["srv"], ["-x"], global_args="", role_flags="") == "srv -x"
 
 
-def test_render_command_flag_order_preserved_within_source():
+def test_render_command_flag_order_preserved_within_source():  # §LLAMA_SERVER_BACKEND_SHAPE
     from llama_packer.utils import render_command
     cmd = render_command(["srv"], ["--z-last", "1", "--a-first", "2"])
     assert cmd == "srv --z-last 1 --a-first 2"
 
 
-def test_llama_server_multiple_loras_comma_joined(make_model):
+def test_llama_server_multiple_loras_comma_joined(make_model):  # §LLAMA_SERVER_BACKEND
     m = make_model("m")
     m._resolved_loras = [Path("/a/x.gguf"), Path("/a/y.gguf")]
     cmd, _ = LlamaServerBackend().build_cmd(m, 32768, 1, "q8_0", _tvars())
@@ -694,7 +694,7 @@ def test_llama_server_multiple_loras_comma_joined(make_model):
 
 
 
-def test_llama_server_image_token_flags(make_model, tmp_path):
+def test_llama_server_image_token_flags(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
     # Declared image token bounds on a vision model are emitted as CLI flags.
     (tmp_path / "v-mmproj.gguf").write_bytes(b"mm")
     m = make_model("v", mmproj={"file": "v-mmproj.gguf",
@@ -708,14 +708,14 @@ def test_llama_server_image_token_flags(make_model, tmp_path):
     assert "--image-max-tokens 4096" in cmd
 
 
-def test_llama_server_no_image_flags_without_declaration(make_model):
+def test_llama_server_no_image_flags_without_declaration(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
     # No sidecar declaration -> no flags (defaults come from the model).
     cmd, _ = LlamaServerBackend().build_cmd(make_model("m"), 32768, 1, "q8_0", _tvars())
     assert "--image-min-tokens" not in cmd
     assert "--image-max-tokens" not in cmd
 
 
-def test_llama_server_image_tokens_without_mmproj_warned(make_model, caplog):
+def test_llama_server_image_tokens_without_mmproj_warned(make_model, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
     m = make_model("m", **{"image_min_tokens": 1024})
     with caplog.at_level(logging.WARNING):
         cmd, _ = LlamaServerBackend().build_cmd(m, 32768, 1, "q8_0", _tvars())
@@ -723,7 +723,7 @@ def test_llama_server_image_tokens_without_mmproj_warned(make_model, caplog):
     assert any("no mmproj companion" in r.message for r in caplog.records)
 
 
-def test_llama_server_image_tokens_static_arch_skipped(make_model, tmp_path,
+def test_llama_server_image_tokens_static_arch_skipped(make_model, tmp_path,  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
                                                        monkeypatch, caplog):
     # Static-resolution vision archs (Gemma/SigLIP, ~256 tokens/image fixed)
     # ignore the flags — declared bounds are warned about and skipped.
@@ -740,7 +740,7 @@ def test_llama_server_image_tokens_static_arch_skipped(make_model, tmp_path,
     assert any("static-resolution" in r.message for r in caplog.records)
 
 
-def test_llama_server_image_tokens_text_variant_skipped(make_model, tmp_path):
+def test_llama_server_image_tokens_text_variant_skipped(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
     # The -text variant serves no vision: flags dropped without a warning.
     (tmp_path / "v-mmproj.gguf").write_bytes(b"mm")
     m = make_model("v", mmproj={"file": "v-mmproj.gguf",
@@ -753,7 +753,7 @@ def test_llama_server_image_tokens_text_variant_skipped(make_model, tmp_path):
     assert "--mmproj" not in cmd
 
 
-def test_vllm_warns_on_reasoning_format(make_model, caplog):
+def test_vllm_warns_on_reasoning_format(make_model, caplog):  # §SPEC_SPECIFICATION_REASONING
     import logging
     m = make_model("v", hf_repo="org/model", **{"reasoning-format": "deepseek"})
     with caplog.at_level(logging.WARNING):
@@ -763,7 +763,7 @@ def test_vllm_warns_on_reasoning_format(make_model, caplog):
     assert any("reasoning-format" in r.message for r in caplog.records)
 
 
-def test_infer_backend_allowed_reorders_and_disables(make_model):
+def test_infer_backend_allowed_reorders_and_disables(make_model):  # §SPEC_SPECIFICATION_BACKEND
     from llama_packer.backends import infer_backend
     m = make_model("s", hf_repo="org/model")
     m.gguf_path = Path("/models/s.safetensors")
@@ -789,7 +789,7 @@ def test_apply_overrides_backend_is_alien(make_model, caplog):  # §SPEC_SPECIFI
     assert getattr(m, "_override_error", None) and "engines: required" in m._override_error
 
 
-def test_vllm_role_task_flags(make_model):
+def test_vllm_role_task_flags(make_model):  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS
     host = get_backend("vllm")
     rerank = make_model("r", hf_repo="org/reranker", role="rerank")
     cmd, _ = host.build_cmd(rerank, 8192, 1, "q8_0", _tvars())
@@ -802,13 +802,13 @@ def test_vllm_role_task_flags(make_model):
     assert "--task" not in cmd
 
 
-def test_vllm_docker_rerank_task_flag(make_model):
+def test_vllm_docker_rerank_task_flag(make_model):  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS
     m = make_model("dr", hf_repo="org/reranker", role="rerank")
     cmd, _ = get_backend("vllm-docker").build_cmd(m, 8192, 1, "q8_0", _tvars())
     assert "--task score" in cmd
 
 
-def test_vllm_speculative_suppressed_off_chat(make_model):
+def test_vllm_speculative_suppressed_off_chat(make_model):  # §SPEC_SPECIFICATION_DECODING_MTP
     # mtp: true must not leak --speculative-config into a pooling model's cmd.
     r = make_model("mr", hf_repo="org/reranker", role="rerank", mtp=True)
     cmd, meta = get_backend("vllm").build_cmd(r, 8192, 1, "q8_0", _tvars())
@@ -821,7 +821,7 @@ def test_vllm_speculative_suppressed_off_chat(make_model):
     assert meta["mtp_enabled"] is True
 
 
-def test_unsupported_reason_accepts_vllm_rerank(make_model):
+def test_unsupported_reason_accepts_vllm_rerank(make_model):  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS
     from llama_packer.backends import infer_backend
     m = make_model("r3", role="rerank")
     m.gguf_path = None
@@ -842,7 +842,7 @@ def _safetensors_model(tmp_path, stem="st", **fm):
     return model
 
 
-def test_vllm_quantization_flag(make_model):
+def test_vllm_quantization_flag(make_model):  # §VLLM_BACKEND_VERBATIM
     m = make_model("v", hf_repo="org/model", vllm_quantization="modelopt_mixed")
     cmd, _ = get_backend("vllm").build_cmd(m, 65536, 1, "q8_0", _tvars())
     assert "--quantization modelopt_mixed" in cmd
@@ -854,7 +854,7 @@ def test_vllm_quantization_flag(make_model):
     assert "--quantization" not in cmd2
 
 
-def test_vllm_moe_backend_flag(make_model):
+def test_vllm_moe_backend_flag(make_model):  # §VLLM_BACKEND_VERBATIM
     m = make_model("v", hf_repo="org/moe", moe_backend="marlin")
     cmd, _ = get_backend("vllm").build_cmd(m, 65536, 1, "q8_0", _tvars())
     assert "--moe-backend marlin" in cmd
@@ -863,7 +863,7 @@ def test_vllm_moe_backend_flag(make_model):
     assert "--moe-backend" not in cmd2
 
 
-def test_vllm_mamba_flags(make_model, caplog):
+def test_vllm_mamba_flags(make_model, caplog):  # §VLLM_BACKEND_VERBATIM
     full = {
         "backend": "flashinfer",
         "ssm_cache_dtype": "float16",
@@ -899,7 +899,7 @@ def test_vllm_mamba_flags(make_model, caplog):
     assert any("unknown mamba sub-key" in r.message for r in caplog.records)
 
 
-def test_vllm_tool_call_parser(make_model):
+def test_vllm_tool_call_parser(make_model):  # §VLLM_BACKEND_VERBATIM
     m = make_model("v", hf_repo="org/chat", tool_call_parser="qwen3_coder")
     cmd, _ = get_backend("vllm").build_cmd(m, 65536, 1, "q8_0", _tvars())
     assert "--enable-auto-tool-choice" in cmd
@@ -911,7 +911,7 @@ def test_vllm_tool_call_parser(make_model):
     assert "--tool-call-parser" not in ecmd
 
 
-def test_vllm_reasoning_parser(make_model):
+def test_vllm_reasoning_parser(make_model):  # §VLLM_BACKEND_VERBATIM
     # Distinct from llama.cpp's --reasoning-format (which _strip_llama_only_flags
     # removes from vllm args): --reasoning-parser is a different string and stays.
     m = make_model("v", hf_repo="org/chat", reasoning_parser="nemotron_v3")
@@ -934,7 +934,7 @@ def _hf_snapshot(tmp_path, repo_dir="models--org--draft", snap="d1"):
     return hf, d
 
 
-def test_vllm_spec_draft_local_path_docker(make_model, tmp_path):
+def test_vllm_spec_draft_local_path_docker(make_model, tmp_path):  # §VLLM_BACKEND_DOCKER_PODMAN
     hf, snap = _hf_snapshot(tmp_path)
     m = make_model("v", hf_repo="org/model",
                    speculative_config={"method": "draft_model",
@@ -955,7 +955,7 @@ def test_vllm_spec_draft_local_path_docker(make_model, tmp_path):
     assert "/root/.cache/huggingface" not in hcmd
 
 
-def test_vllm_spec_draft_models_dir_docker(make_model, tmp_path):
+def test_vllm_spec_draft_models_dir_docker(make_model, tmp_path):  # §VLLM_BACKEND_DOCKER_PODMAN
     (tmp_path / "draft.safetensors").write_bytes(b"x")
     m = make_model("v", hf_repo="org/model",
                    speculative_config={"method": "draft_model",
@@ -968,7 +968,7 @@ def test_vllm_spec_draft_models_dir_docker(make_model, tmp_path):
     assert "-v" in cmd  # the models_dir bind itself
 
 
-def test_vllm_spec_draft_elsewhere_docker(make_model, tmp_path):
+def test_vllm_spec_draft_elsewhere_docker(make_model, tmp_path):  # §VLLM_BACKEND_DOCKER_PODMAN
     other = tmp_path / "elsewhere"
     other.mkdir()
     (other / "draft.safetensors").write_bytes(b"x")
@@ -980,7 +980,7 @@ def test_vllm_spec_draft_elsewhere_docker(make_model, tmp_path):
     assert '"model":"/ext0/draft.safetensors"' in cmd
 
 
-def test_vllm_docker_model_ref_mapped(make_model, tmp_path):
+def test_vllm_docker_model_ref_mapped(make_model, tmp_path):  # §DOCKER_TRANSPORT
     # Local safetensors refs are container-path rewritten (the old host-path leak).
     m = _safetensors_model(tmp_path)
     tv = {**_tvars(), "models_dirs": [str(tmp_path)]}
@@ -998,7 +998,7 @@ def test_vllm_docker_model_ref_mapped(make_model, tmp_path):
     assert f"--model {tmp_path / 'st.safetensors'}" in hcmd
 
 
-def test_vllm_docker_hf_mount_offline(make_model, caplog):
+def test_vllm_docker_hf_mount_offline(make_model, caplog):  # §VLLM_BACKEND_DOCKER_PODMAN
     tv = {**_tvars(), "hf_cache": "/nas/hf"}
     m = make_model("v", hf_repo="org/model")
     cmd, _ = get_backend("vllm-docker").build_cmd(m, 65536, 1, "q8_0", tv)
@@ -1016,7 +1016,7 @@ def test_vllm_docker_hf_mount_offline(make_model, caplog):
     assert any("hf_cache is not configured" in r.message for r in caplog.records)
 
 
-def test_vllm_docker_local_file_no_hf_warning(make_model, tmp_path, caplog):
+def test_vllm_docker_local_file_no_hf_warning(make_model, tmp_path, caplog):  # §VLLM_BACKEND_DOCKER_PODMAN
     # A local-file model needs no hub; empty hf_cache must not warn.
     m = _safetensors_model(tmp_path)
     tv = {**_tvars(), "models_dirs": [str(tmp_path)]}
@@ -1028,20 +1028,20 @@ def test_vllm_docker_local_file_no_hf_warning(make_model, tmp_path, caplog):
 
 
 
-def test_whisper_server_registered():
+def test_whisper_server_registered():  # §WHISPER_SERVER_BACKEND
     b = get_backend("whisper-server")
     assert b.formats == {".bin"}
     assert b.endpoints == {endpoints.TRANSCRIPTIONS}
     assert b.proxied is True
 
 
-def test_whisper_server_requires_binary(make_model):
+def test_whisper_server_requires_binary(make_model):  # §WHISPER_SERVER_BACKEND
     b = get_backend("whisper-server")
     assert not b.is_available({})
     assert b.is_available({"whisper_bin": "/opt/whisper-server"})
 
 
-def test_whisper_server_cmd(make_model):
+def test_whisper_server_cmd(make_model):  # §WHISPER_SERVER_BACKEND_SHAPE
     m = make_model("w", role="s2t")
     m.gguf_path = Path("/models/s2t/ggml-large-v3.bin")
     cmd, meta = get_backend("whisper-server").build_cmd(
@@ -1052,7 +1052,7 @@ def test_whisper_server_cmd(make_model):
     assert meta == {}
 
 
-def test_whisper_server_cli_args_pass_through(make_model):
+def test_whisper_server_cli_args_pass_through(make_model):  # §WHISPER_SERVER_BACKEND_SHAPE
     m = make_model("w", role="s2t", cli_args="--language en")
     m.gguf_path = Path("/models/s2t/ggml-base.bin")
     cmd, _ = get_backend("whisper-server").build_cmd(
@@ -1060,7 +1060,7 @@ def test_whisper_server_cli_args_pass_through(make_model):
     assert "--language en" in cmd
 
 
-def test_infer_backend_whisper(make_model):
+def test_infer_backend_whisper(make_model):  # §SPEC_SPECIFICATION_BACKEND
     from llama_packer.backends import infer_backend
     m = make_model("w", role="s2t")
     m.gguf_path = Path("/models/s2t/ggml-base.bin")
@@ -1071,13 +1071,13 @@ def test_infer_backend_whisper(make_model):
                              "whisper_bin": "/opt/whisper-server"}) == "whisper-server"
 
 
-def test_fixed_overhead_backends_include_whisper():
+def test_fixed_overhead_backends_include_whisper():  # §SPEC_SPECIFICATION_MANAGEMENT
     from llama_packer.backends import FIXED_OVERHEAD_BACKENDS
     assert FIXED_OVERHEAD_BACKENDS == {"sd-server", "whisper-server", "audio-cpp"}
 
 
 
-def test_audio_cpp_registered():
+def test_audio_cpp_registered():  # §AUDIO_CPP_BACKEND
     b = get_backend("audio-cpp")
     assert b.formats == {".gguf", ".safetensors", "hf_repo"}
     assert b.endpoints == {endpoints.TRANSCRIPTIONS, endpoints.SPEECH}
@@ -1086,13 +1086,13 @@ def test_audio_cpp_registered():
     assert b.stop_cmd is None  # host launch: no container lifecycle
 
 
-def test_audio_cpp_requires_binary():
+def test_audio_cpp_requires_binary():  # §AUDIO_CPP_BACKEND
     b = get_backend("audio-cpp")
     assert not b.is_available({})
     assert b.is_available({"audio_cpp_bin": "/opt/audiocpp_server"})
 
 
-def test_audio_cpp_cmd_shape(make_model):
+def test_audio_cpp_cmd_shape(make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     m = make_model("chatterbox", role="t2s", audio_cpp={
         "family": "chatterbox", "task": "tts",
         "options": {"temperature": 0.8, "top_p": 0.8}})
@@ -1120,7 +1120,7 @@ def test_audio_cpp_cmd_shape(make_model):
     assert meta == {}
 
 
-def test_audio_cpp_embeds_the_entry_id_the_router_uses(make_model):
+def test_audio_cpp_embeds_the_entry_id_the_router_uses(make_model):  # §AUDIO_CPP_BACKEND_ENTRY
     """The engine id must be the id llama-swap publishes the entry under.
 
     audio.cpp validates the requested model against its own `server.json`
@@ -1136,7 +1136,7 @@ def test_audio_cpp_embeds_the_entry_id_the_router_uses(make_model):
     assert '"id":"chatterbox.s"' in cmd
 
 
-def test_audio_cpp_task_defaults_by_role(make_model):
+def test_audio_cpp_task_defaults_by_role(make_model):  # §AUDIO_CPP_BACKEND_ROLES
     tts = make_model("t", role="t2s")
     cmd, _ = get_backend("audio-cpp").build_cmd(tts, 0, 1, "q8_0",
                                                 {"audio_cpp_bin": "x"})
@@ -1147,7 +1147,7 @@ def test_audio_cpp_task_defaults_by_role(make_model):
     assert '"task":"asr"' in cmd
 
 
-def test_infer_backend_audio_cpp_vs_whisper(make_model):
+def test_infer_backend_audio_cpp_vs_whisper(make_model):  # §WHISPER_SERVER_BACKEND_AUDIO_CPP
     from llama_packer.backends import infer_backend
     # audio t2s GGUF -> audio-cpp
     a = make_model("a", role="t2s")
@@ -1169,7 +1169,7 @@ def _audio_cmd(m, tvars):
     return get_backend("audio-cpp").build_cmd(m, 0, 1, "q8_0", tvars)
 
 
-def test_audio_cpp_rocm_alias_and_best_rejected(make_model):
+def test_audio_cpp_rocm_alias_and_best_rejected(make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     m = make_model("c", role="t2s", audio_cpp={"family": "kokoro_tts"})
     # rocm normalizes to hip
     cmd, _ = get_backend("audio-cpp").build_cmd(m, 0, 1, "q8_0", {
@@ -1185,7 +1185,7 @@ def test_audio_cpp_rocm_alias_and_best_rejected(make_model):
     assert '"backend":"cpu"' in cmd
 
 
-def test_audio_cpp_sidecar_backend_wins_over_tvars(make_model):
+def test_audio_cpp_sidecar_backend_wins_over_tvars(make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     m = make_model("c", role="t2s", audio_cpp={
         "family": "kokoro_tts", "backend": "cpu"})
     cmd, _ = get_backend("audio-cpp").build_cmd(m, 0, 1, "q8_0", {
@@ -1204,7 +1204,7 @@ def test_audio_cpp_sidecar_backend_wins_over_tvars(make_model):
     assert '"backend":"vulkan"' in cmd
 
 
-def test_audio_cpp_probe_warning(caplog, make_model):
+def test_audio_cpp_probe_warning(caplog, make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     m = make_model("c", role="t2s", audio_cpp={"family": "kokoro_tts"})
     with caplog.at_level(logging.WARNING, logger="llama_packer.backends.audio_cpp"):
         cmd, _ = get_backend("audio-cpp").build_cmd(m, 0, 1, "q8_0", {
@@ -1214,7 +1214,7 @@ def test_audio_cpp_probe_warning(caplog, make_model):
     assert any("does not report backend" in r.message for r in caplog.records)
 
 
-def test_audio_cpp_device_threads_sidecar_wins(make_model):
+def test_audio_cpp_device_threads_sidecar_wins(make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     m = make_model("c", role="t2s", audio_cpp={
         "family": "kokoro_tts", "device": 1, "threads": 8})
     cmd, _ = get_backend("audio-cpp").build_cmd(m, 0, 1, "q8_0", {
@@ -1229,14 +1229,14 @@ def test_audio_cpp_device_threads_sidecar_wins(make_model):
     assert '"threads":4' in cmd
 
 
-def test_audio_cpp_lazy_load_always(make_model):
+def test_audio_cpp_lazy_load_always(make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     m = make_model("c", role="t2s", audio_cpp={"family": "kokoro_tts"})
     cmd, _ = get_backend("audio-cpp").build_cmd(m, 0, 1, "q8_0",
                                                 {"audio_cpp_bin": "x"})
     assert '"lazy_load":true' in cmd
 
 
-def test_audio_cpp_voice_mapping(make_model):
+def test_audio_cpp_voice_mapping(make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     # voice_ref -> object form (reference_text alongside)
     m = make_model("cb", role="t2s", audio_cpp={
         "family": "chatterbox", "voice_ref": "voices/jk.wav",
@@ -1261,7 +1261,7 @@ def test_audio_cpp_voice_mapping(make_model):
     assert '"jk"' not in cmd.replace('"id":"cb2"', "")
 
 
-def test_audio_cpp_voice_presets_pass_through(make_model):
+def test_audio_cpp_voice_presets_pass_through(make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     m = make_model("cb", role="t2s", audio_cpp={
         "family": "pocket_tts",
         "voice_presets": {"narrator": {"voice_id": "alba"}}})
@@ -1270,7 +1270,7 @@ def test_audio_cpp_voice_presets_pass_through(make_model):
     assert '"voice_presets":{"narrator":{"voice_id":"alba"}}' in cmd
 
 
-def test_audio_cpp_load_and_session_options(make_model):
+def test_audio_cpp_load_and_session_options(make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     m = make_model("p", role="t2s", audio_cpp={
         "family": "pocket_tts",
         "load_options": {"language": "english"},
@@ -1281,7 +1281,7 @@ def test_audio_cpp_load_and_session_options(make_model):
     assert '"session_options":{"language":"english"}' in cmd
 
 
-def test_audio_cpp_model_spec_override(make_model):
+def test_audio_cpp_model_spec_override(make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     # per-model sidecar key
     m = make_model("m", role="t2s", audio_cpp={
         "family": "qwen3_tts", "model_spec_override": "/specs/qwen3_tts.json"})
@@ -1295,7 +1295,7 @@ def test_audio_cpp_model_spec_override(make_model):
     assert '"model_spec_override":"/specs"' in cmd
 
 
-def test_audio_cpp_family_task_defaults_and_warnings(caplog, make_model):
+def test_audio_cpp_family_task_defaults_and_warnings(caplog, make_model):  # §AUDIO_CPP_BACKEND_ROLES
     # family default task map (verified 0.8.0 loader table)
     m = make_model("kk", role="t2s", audio_cpp={"family": "kokoro_tts"})
     cmd, _ = get_backend("audio-cpp").build_cmd(m, 0, 1, "q8_0",
@@ -1317,7 +1317,7 @@ def test_audio_cpp_family_task_defaults_and_warnings(caplog, make_model):
                for r in caplog.records)
 
 
-def test_audio_cpp_missing_family_warns(caplog, make_model):
+def test_audio_cpp_missing_family_warns(caplog, make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     m = make_model("nofam", role="t2s")
     with caplog.at_level(logging.WARNING,
                          logger="llama_packer.backends.audio_cpp"):
@@ -1326,7 +1326,7 @@ def test_audio_cpp_missing_family_warns(caplog, make_model):
     assert '"family":"nofam"' in cmd  # stem fallback, warned
 
 
-def test_audio_cpp_tmpdir_env_shield(make_model):
+def test_audio_cpp_tmpdir_env_shield(make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     m = make_model("c", role="t2s", audio_cpp={"family": "kokoro_tts"})
     cmd, _ = get_backend("audio-cpp").build_cmd(m, 0, 1, "q8_0", {
         "audio_cpp_bin": "x", "audio_cpp_tmpdir": "/tmp/audiocpp-tmp"})
@@ -1340,7 +1340,7 @@ def test_audio_cpp_tmpdir_env_shield(make_model):
         "exec x --config /tmp/llama-swap/audiocpp-c-${PORT}.json'")
 
 
-def test_audio_cpp_mode_streaming(make_model):
+def test_audio_cpp_mode_streaming(make_model):  # §AUDIO_CPP_BACKEND_SIDECAR
     m = make_model("nm", role="s2t", audio_cpp={
         "family": "nemotron_asr", "mode": "streaming"})
     cmd, _ = get_backend("audio-cpp").build_cmd(m, 0, 1, "q8_0",

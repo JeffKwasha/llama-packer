@@ -26,3 +26,8 @@ Tests with unclear/borderline/no appropriate `§ID`. No invented names.
 - tests/test_tasks.py::test_flags_label_subset_and_order -> §SPEC_SPECIFICATION_FORMAT (flags_label `tivas` not explicit)
 - tests/test_tasks.py::test_served_flags_drops_image_and_demoted_tools -> §SPEC_SPECIFICATION_ALLOCATION_DEMOTION (served_flags detail not explicit)
 - tests/test_tasks.py::test_none_sacrifice_means_never_degrade -> §SPEC_SPECIFICATION_TIERS (`None` sacrifice not explicit)
+- tests/test_backends.py::test_setting_keys_partition -> §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_ARE (SETTING_KEYS partition not explicit)
+- tests/test_backends.py::test_render_command_precedence_order -> §LLAMA_SERVER_BACKEND_SHAPE (render_command precedence canonical thin)
+- tests/test_backends.py::test_fixed_overhead_backends_include_whisper -> §SPEC_SPECIFICATION_MANAGEMENT (FIXED_OVERHEAD_BACKENDS not explicit)
+- tests/test_backends.py::test_llama_server_unset_batch_ubatch_renders_no_flag -> §LLAMA_SERVER_BACKEND (None tier not explicit)
+- tests/test_backends.py::test_audio_cpp_* (many) -> §AUDIO_CPP_BACKEND_SIDECAR (audio.cpp recipe keys canonical thin; docs/backends/audio-cpp canonical; no invented)
