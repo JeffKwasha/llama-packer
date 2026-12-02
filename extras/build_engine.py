@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """build — compile a serving engine from source into its install directory.
+Taxonomy: §BUILD_ENGINE_SOURCE.
 
 ``extras/update.py`` installs prebuilt binaries; this compiles one. The two
 differ in every way that matters, and pretending otherwise is how a fleet ends

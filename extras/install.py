@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """install — deploy llama-swap under systemd, rooted at a directory of choice.
+Taxonomy: §INSTALL_SYSTEMD.
 
     ./extras/install.py --user lemonade --group models
     ./extras/install.py --user lemonade --group models --dry-run

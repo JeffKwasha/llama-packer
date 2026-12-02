@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate one-word headings + non-colliding taxonomy.
+Taxonomy: §TAXONOMY_SYNTAX_GATE.
 
 STEP 1/2 gate. Every tracked doc heading (SPEC.md + docs/**, ATX #..###,
 fenced code excluded) must be `Word: original`. Derived taxonomy ID
@@ -27,7 +28,7 @@ IGNORE_GENERATED = frozenset({
     "*.egg-info", "llama_packer.egg-info", "build", "dist", ".venv",
     ".git", ".github", ".tox", ".coverage", ".nox", "htmlcov",
 })
-def canonical(f: str) -> bool:  # §TAXONOMY_SYNTAX_GATE
+def canonical(f: str) -> bool:
     parts = f.split("/")
     if any(p in IGNORE_GENERATED or p.endswith(".egg-info") for p in parts):
         return False
@@ -43,17 +44,17 @@ def canonical(f: str) -> bool:  # §TAXONOMY_SYNTAX_GATE
     return True
 
 
-def slug(s: str) -> str:  # §TAXONOMY_SYNTAX_GATE
+def slug(s: str) -> str:
     s = re.sub(r"[`*_~]", "", s).strip()
     s = re.sub(r"[^A-Za-z0-9]+", "_", s).strip("_").upper()
     return s
 
 
-def docname(f: str) -> str:  # §TAXONOMY_SYNTAX_GATE
+def docname(f: str) -> str:
     return slug(f.split("/")[-1].rsplit(".", 1)[0])
 
 
-def derive(path: str) -> list[tuple[str, str, int, int, str]]:  # §TAXONOMY_SYNTAX_GATE
+def derive(path: str) -> list[tuple[str, str, int, int, str]]:
     out = []
     fence = False
     stack: dict[int, str] = {}
@@ -81,7 +82,7 @@ def derive(path: str) -> list[tuple[str, str, int, int, str]]:  # §TAXONOMY_SYN
     return out
 
 
-class Heading(NamedTuple):  # §TAXONOMY_SYNTAX_GATE
+class Heading(NamedTuple):
     id: str
     doc: str
     line: int
@@ -89,19 +90,19 @@ class Heading(NamedTuple):  # §TAXONOMY_SYNTAX_GATE
     title: str
 
 
-def tracked_docs() -> list[str]:  # §TAXONOMY_SYNTAX_GATE
+def tracked_docs() -> list[str]:
     files = subprocess.run(["git", "-C", str(ROOT), "ls-files", "*.md"],
                            capture_output=True, text=True, check=True).stdout.split()
     return [f for f in files if canonical(f)]
 
 
 @lru_cache(maxsize=1)
-def registry() -> tuple[Heading, ...]:  # §TAXONOMY_SYNTAX_GATE
+def registry() -> tuple[Heading, ...]:
     """Every canonical heading, parsed once and cached for the process."""
     return tuple(Heading(*h) for f in tracked_docs() for h in derive(f))
 
 
-def main() -> int:  # §TAXONOMY_SYNTAX_GATE
+def main() -> int:
     headings = registry()
     errors: list[str] = []
     for h in headings:

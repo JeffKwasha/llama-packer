@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Prove each traced requirement fails when its implementation is broken.
+Taxonomy: §DEVELOPMENT_CODEBASE_TESTS.
 
     python extras/check_mutation.py
 
@@ -203,7 +204,7 @@ SKIP_NAMES = {".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache",
 SKIP_GLOBS = ("llama-swap*", "llama-b*", "*.sqlite", "*.sqlite-*")
 
 
-def scratch_copy(dest: Path) -> None:  # §DEVELOPMENT_CODEBASE_TESTS
+def scratch_copy(dest: Path) -> None:
     """Copy the tree with reflinks, so the working tree is never written.
 
     ``cp --reflink=always`` makes this metadata-only on BTRFS; on a filesystem
@@ -222,7 +223,7 @@ def scratch_copy(dest: Path) -> None:  # §DEVELOPMENT_CODEBASE_TESTS
         subprocess.run(base, check=True)
 
 
-def test_index(root: Path) -> dict[str, list[str]]:  # §DEVELOPMENT_CODEBASE_TESTS
+def test_index(root: Path) -> dict[str, list[str]]:
     """``test name -> files defining it``, read once for the whole run."""
     index: dict[str, list[str]] = {}
     for path in sorted((root / "tests").rglob("test_*.py")):
@@ -236,7 +237,7 @@ def test_index(root: Path) -> dict[str, list[str]]:  # §DEVELOPMENT_CODEBASE_TE
     return index
 
 
-def outcomes(output: str) -> dict[str, set[str]]:  # §DEVELOPMENT_CODEBASE_TESTS
+def outcomes(output: str) -> dict[str, set[str]]:
     """Per-test PASSED/FAILED/ERROR from a pytest run."""
     seen: dict[str, set[str]] = {}
     for line in output.splitlines():
@@ -254,7 +255,7 @@ def outcomes(output: str) -> dict[str, set[str]]:  # §DEVELOPMENT_CODEBASE_TEST
 WORK = ROOT.parent / ".mutation-check.tmp"
 
 
-def sibling_tests(root: Path) -> dict[str, set[str]]:  # §DEVELOPMENT_CODEBASE_TESTS
+def sibling_tests(root: Path) -> dict[str, set[str]]:
     """test name -> other tests citing a shared taxonomy id."""
     from check_trace import scan_tests
     _, cited, _ = scan_tests()
@@ -272,7 +273,7 @@ def sibling_tests(root: Path) -> dict[str, set[str]]:  # §DEVELOPMENT_CODEBASE_
     return sibling
 
 
-def main() -> int:  # §DEVELOPMENT_CODEBASE_TESTS
+def main() -> int:
     index = test_index(ROOT)
     sibling = sibling_tests(ROOT)
     shutil.rmtree(WORK, ignore_errors=True)

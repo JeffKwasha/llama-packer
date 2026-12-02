@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Update prebuilt engines. See docs/install.md §The updater command line."""
+"""Update prebuilt engines. See docs/install.md §The updater command line.
+
+Taxonomy: §INSTALL_SYSTEMD_ENGINES.
+"""
 
 from __future__ import annotations
 

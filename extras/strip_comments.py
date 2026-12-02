@@ -1,12 +1,13 @@
 """Remove selected comments/docstrings; preserve everything else. UTF-8 safe (char-accurate).
+Taxonomy: §DEVELOPMENT_CODEBASE_COMMENTS.
 tokenize -> char cols; ast -> UTF-8 byte cols (converted per line). Insert 'pass' if removing only body stmt.
 """
 import ast, io, json, sys, tokenize
 
-def bcol_to_ccol(line: str, bcol: int) -> int:  # §DEVELOPMENT_CODEBASE_COMMENTS
+def bcol_to_ccol(line: str, bcol: int) -> int:
     return len(line.encode("utf-8")[:bcol].decode("utf-8"))
 
-def spans_for(src: str, hash_lines: set[int], doc_lines: set[int], offsets: list[int], srclines: list[str]):  # §DEVELOPMENT_CODEBASE_COMMENTS
+def spans_for(src: str, hash_lines: set[int], doc_lines: set[int], offsets: list[int], srclines: list[str]):
     spans = []
     for tok in tokenize.generate_tokens(io.StringIO(src).readline):
         if tok.type == tokenize.COMMENT and tok.start[0] in hash_lines:
@@ -48,7 +49,7 @@ def spans_for(src: str, hash_lines: set[int], doc_lines: set[int], offsets: list
             spans.append((start, end, replacement))
     return spans
 
-def apply_spans(src: str, spans) -> str:  # §DEVELOPMENT_CODEBASE_COMMENTS
+def apply_spans(src: str, spans) -> str:
     spans = sorted(spans, key=lambda s: (s[0], s[1]), reverse=True)
     last = len(src) + 1
     for s, e, rep in spans:
@@ -56,13 +57,13 @@ def apply_spans(src: str, spans) -> str:  # §DEVELOPMENT_CODEBASE_COMMENTS
         src = src[:s] + rep + src[e:]; last = s
     return src
 
-def process(src: str, hash_lines, doc_lines) -> str:  # §DEVELOPMENT_CODEBASE_COMMENTS
+def process(src: str, hash_lines, doc_lines) -> str:
     srclines = src.splitlines(keepends=True)
     offsets = [0]
     for l in srclines: offsets.append(offsets[-1] + len(l))
     return apply_spans(src, spans_for(src, hash_lines, doc_lines, offsets, srclines))
 
-def main():  # §DEVELOPMENT_CODEBASE_COMMENTS
+def main():
     items = json.load(open(sys.argv[1]))
     root = sys.argv[2] if len(sys.argv) > 2 else "/mnt/pool/tools/llama"
     by_file = {}

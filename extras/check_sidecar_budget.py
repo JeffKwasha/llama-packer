@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Judge a capacity-routing config: what can actually live beside a chat.
+Taxonomy: §MEMORY_AND_EVICTION_EVICTION_VERIFY.
 
 Reads an emitted llama-swap config (or a dry-run log with ``I |``/``W |``
 prefixes) and answers one question per chat entry: given the pools the router
@@ -38,7 +39,7 @@ LOG_PREFIX = re.compile(r"^[IWED] \| ")
 NON_POOL_KEYS = ("default", "ram")
 
 
-def load_config(path: str) -> dict:  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
+def load_config(path: str) -> dict:
     lines = open(path).read().splitlines()
     clean = "\n".join(ln for ln in lines if not LOG_PREFIX.match(ln))
     cfg = yaml.safe_load(clean)
@@ -47,7 +48,7 @@ def load_config(path: str) -> dict:  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
     return cfg
 
 
-def pools_of(cfg: dict) -> dict[str, int]:  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
+def pools_of(cfg: dict) -> dict[str, int]:
     try:
         return dict(
             cfg["routing"]["router"]["settings"]["capacity"]["pools"])
@@ -56,14 +57,14 @@ def pools_of(cfg: dict) -> dict[str, int]:  # §MEMORY_AND_EVICTION_EVICTION_VER
                          "routing.router.settings.capacity.pools)")
 
 
-def role_of(caps: dict) -> str | None:  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
+def role_of(caps: dict) -> str | None:
     for key in caps:
         if key not in NON_POOL_KEYS:
             return key
     return None
 
 
-def inventory(cfg: dict) -> dict[str, dict]:  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
+def inventory(cfg: dict) -> dict[str, dict]:
     """entry id -> {caps, role, evict_cost, ctx}."""
     out = {}
     for entry_id, entry in cfg["models"].items():
@@ -78,7 +79,7 @@ def inventory(cfg: dict) -> dict[str, dict]:  # §MEMORY_AND_EVICTION_EVICTION_V
     return out
 
 
-def fits(entries: list[dict], pools: dict[str, int]) -> bool:  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
+def fits(entries: list[dict], pools: dict[str, int]) -> bool:
     totals: dict[str, int] = defaultdict(int)
     for e in entries:
         for pool, mb in e["caps"].items():
@@ -86,12 +87,12 @@ def fits(entries: list[dict], pools: dict[str, int]) -> bool:  # §MEMORY_AND_EV
     return all(mb <= pools.get(pool, 0) for pool, mb in totals.items())
 
 
-def headroom(entry: dict, pools: dict[str, int]) -> dict[str, int]:  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
+def headroom(entry: dict, pools: dict[str, int]) -> dict[str, int]:
     return {pool: pools.get(pool, 0) - mb
             for pool, mb in entry["caps"].items()}
 
 
-def parse_require(spec: str) -> dict[str, str | None]:  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
+def parse_require(spec: str) -> dict[str, str | None]:
     """`role` or `role=entry`, comma separated."""
     wanted: dict[str, str | None] = {}
     if not spec:
@@ -108,7 +109,7 @@ def parse_require(spec: str) -> dict[str, str | None]:  # §MEMORY_AND_EVICTION_
     return wanted
 
 
-def pick(role: str, inventory_: dict[str, dict], wanted: str | None,  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
+def pick(role: str, inventory_: dict[str, dict], wanted: str | None,
          ) -> list[str]:
     members = [k for k, v in inventory_.items() if v["role"] == role]
     if wanted is not None:
@@ -117,7 +118,7 @@ def pick(role: str, inventory_: dict[str, dict], wanted: str | None,  # §MEMORY
         v for p, v in inventory_[k]["caps"].items() if p != role))
 
 
-def evaluate(cfg: dict, require: dict[str, str | None],  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
+def evaluate(cfg: dict, require: dict[str, str | None],
              min_chat_entries: int) -> dict:
     pools = pools_of(cfg)
     inv = inventory(cfg)
@@ -181,7 +182,7 @@ def evaluate(cfg: dict, require: dict[str, str | None],  # §MEMORY_AND_EVICTION
     return report
 
 
-def summarize(report: dict) -> str:  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
+def summarize(report: dict) -> str:
     pools = report["pools"]
     out = ["pools: " + "  ".join(f"{k}={v}" for k, v in pools.items()),
            f"entries: {report['entries']}  chats: {report['chat_entries']}",
@@ -232,7 +233,7 @@ def summarize(report: dict) -> str:  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
     return "\n".join(out)
 
 
-def main(argv: list[str]) -> int:  # §MEMORY_AND_EVICTION_EVICTION_VERIFY
+def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("config")

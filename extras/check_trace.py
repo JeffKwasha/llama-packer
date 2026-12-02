@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify docs-derived taxonomy IDs and their `§ID` citations. See docs/taxonomy.md.
+Taxonomy: §TAXONOMY_SYNTAX_GATE.
 
     python extras/check_trace.py
 """
@@ -21,7 +22,7 @@ CITE_RE = re.compile(r"§\s*\b([A-Z][A-Z0-9_]+_[A-Z0-9_]+)\b")
 VALIDATES_RE = re.compile(r"\bValidates\s*:", re.IGNORECASE)
 
 
-def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:  # §TAXONOMY_SYNTAX_GATE
+def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:
     """Defined tests, `§ID`s on each test's name line, `Validates` remnants."""
     defined: set[str] = set()
     cited: dict[str, set[str]] = {}
@@ -44,26 +45,29 @@ def scan_tests() -> tuple[set[str], dict[str, set[str]], list[str]]:  # §TAXONO
     return defined, cited, problems
 
 
-def scan_source() -> list[str]:  # §TAXONOMY_SYNTAX_GATE
-    """Public top-level source units without a `§ID` on the name line."""
+def scan_source() -> list[str]:
+    """Per-unit citations in `llama_packer/`; one module citation in `extras/`."""
     problems: list[str] = []
-    for d in ("llama_packer", "extras"):
-        for path in sorted((ROOT / d).rglob("*.py")):
-            text = path.read_text()
-            lines = text.splitlines()
-            for node in ast.parse(text).body:
-                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
-                                         ast.ClassDef)):
-                    continue
-                if node.name.startswith("_"):
-                    continue
-                if "§" not in lines[node.lineno - 1]:
-                    rel = path.relative_to(ROOT)
-                    problems.append(f"{rel}:{node.lineno}: {node.name}: no §ID")
+    for path in sorted((ROOT / "llama_packer").rglob("*.py")):
+        text = path.read_text()
+        lines = text.splitlines()
+        for node in ast.parse(text).body:
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
+                                     ast.ClassDef)):
+                continue
+            if node.name.startswith("_"):
+                continue
+            if "§" not in lines[node.lineno - 1]:
+                rel = path.relative_to(ROOT)
+                problems.append(f"{rel}:{node.lineno}: {node.name}: no §ID")
+    for path in sorted((ROOT / "extras").rglob("*.py")):
+        text = path.read_text()
+        if not CITE_RE.search(ast.get_docstring(ast.parse(text)) or ""):
+            problems.append(f"{path.relative_to(ROOT)}: module docstring has no §ID")
     return problems
 
 
-def validate(entries: tuple[Heading, ...],  # §TAXONOMY_SYNTAX_GATE
+def validate(entries: tuple[Heading, ...],
              cited: dict[str, set[str]], problems: list[str]) -> list[str]:
     errors: list[str] = list(problems)
     for h in entries:
@@ -82,7 +86,7 @@ def validate(entries: tuple[Heading, ...],  # §TAXONOMY_SYNTAX_GATE
     return errors
 
 
-def main() -> int:  # §TAXONOMY_SYNTAX_GATE
+def main() -> int:
     entries = registry()
     defined, cited, problems = scan_tests()
     problems += scan_source()

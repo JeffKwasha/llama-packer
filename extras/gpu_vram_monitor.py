@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Local VRAM JSON API. See docs/memory-and-eviction.md §Live VRAM attribution."""
+"""Local VRAM JSON API. See docs/memory-and-eviction.md §Live VRAM attribution.
+
+Taxonomy: §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION.
+"""
 
 import argparse
 import json

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """bench — measure serving engines and keep the results as history.
+Taxonomy: §BENCH_TOOL.
 
 llama.cpp ships prebuilt binaries and changes its defaults often enough that
 "it used to be faster" is not a question anyone can answer after the fact.

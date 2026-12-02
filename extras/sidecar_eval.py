@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Evaluate sidecar co-residency across capacity-routing strategies.
+Taxonomy: §SPEC_SPECIFICATION_SIDECARS.
 
 Runs llama-packer over a base ``profiles.yaml`` once per strategy, then judges
 each emitted config with :mod:`check_sidecar_budget`: can a chat serving be
@@ -32,7 +33,7 @@ from check_sidecar_budget import evaluate  # noqa: E402
 
 
 @dataclass
-class Strategy:  # §SPEC_SPECIFICATION_SIDECARS
+class Strategy:
     name: str
     what: str
     require: list[str] = field(default_factory=list)
@@ -78,7 +79,7 @@ STRATEGIES = [
 ]
 
 
-def apply_strategy(base: dict, strategy: Strategy) -> dict:  # §SPEC_SPECIFICATION_SIDECARS
+def apply_strategy(base: dict, strategy: Strategy) -> dict:
     cfg = yaml.safe_load(yaml.safe_dump(base))
     if strategy.host_roles is not None:
         for name, spec in (cfg.get("roles") or {}).items():
@@ -94,7 +95,7 @@ def apply_strategy(base: dict, strategy: Strategy) -> dict:  # §SPEC_SPECIFICAT
     return cfg
 
 
-def run_packer(profile_path: Path, workdir: Path,  # §SPEC_SPECIFICATION_SIDECARS
+def run_packer(profile_path: Path, workdir: Path,
                repo: Path) -> tuple[str, str, int]:
     out = workdir / "config.yaml"
     log = workdir / "packer.log"
@@ -108,7 +109,7 @@ def run_packer(profile_path: Path, workdir: Path,  # §SPEC_SPECIFICATION_SIDECA
     return str(out), str(log), proc.returncode
 
 
-def main(argv: list[str]) -> int:  # §SPEC_SPECIFICATION_SIDECARS
+def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
