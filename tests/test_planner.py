@@ -102,7 +102,6 @@ def _gated_ctx(model, by_mmproj):
 
 
 def test_profiles_spare_precedence():
-    # Validates: SPEC.md, 'profiles.yaml': Fleet-wide spare VRAM in MB: ``defaults.spare`` > ``--spare`` > 0.
     p = Profiles({"defaults": {"spare": "2G"}, "profiles": {}})
     assert p.global_spare_mb(vram_total=48000) == 2048
     assert p.global_spare_mb("4G", vram_total=48000) == 2048  # defaults win
@@ -113,7 +112,6 @@ def test_profiles_spare_precedence():
 
 
 def test_profiles_groups_fallback_when_nothing_matches(profiles, make_model):
-    # Validates: SPEC.md, 'profiles.yaml': a model whose allowed profiles match nothing falls back to the default group
     m = make_model("m", allow_profiles="nomatch")
     groups = profiles.groups_for(m, vram_total=48000)
     # Single defaults-derived group; parallel_for(1)/cache_type_for(default)
@@ -122,9 +120,8 @@ def test_profiles_groups_fallback_when_nothing_matches(profiles, make_model):
     assert group == [("default", {"cache_type": "q8_0", "parallel": 1})]
 
 
-def test_allow_profiles_bad_regex_names_the_sidecar(profiles, make_model,
+def test_allow_profiles_bad_regex_names_the_sidecar(profiles, make_model,  # §FLOW_REGEX_WARNING_NAMES_SIDECAR
                                                    caplog):
-    # Validates: FLOW_REGEX_WARNING_NAMES_SIDECAR — docs/development.md §Claims
     """An invalid `allow_profiles` regex concerns one sidecar's declaration,
     so the warning leads with that sidecar's name."""
     import logging
@@ -138,7 +135,6 @@ def test_allow_profiles_bad_regex_names_the_sidecar(profiles, make_model,
 
 
 def test_profiles_groups_by_cache_type(make_model):
-    # Validates: SPEC.md, 'profiles.yaml': differing cache_type values split a model into separate profile groups
     m = make_model("m")
     p = Profiles({"defaults": {"cache_type": "q8_0", "parallel": 1},
                   "profiles": {"a": {"cache_type": "f16"},
@@ -151,7 +147,6 @@ def test_profiles_groups_by_cache_type(make_model):
 
 
 def test_plan_unestimable_flag_on_companion_view(make_model, profiles, tmp_path):
-    # Validates: SPEC.md, 'Companion (mmproj / MTP) VRAM accounting': Frontmatter view for a serving variant. The companion-off variant is this model itself: overlay keys are in the mmproj block.
     """view_for() rebuilds VramBudget per view: a measurement failure
     flagged on the companion-on view's budget must still surface as
     estimate_error metadata — the re-check reads the solving budget."""
@@ -167,7 +162,6 @@ def test_plan_unestimable_flag_on_companion_view(make_model, profiles, tmp_path)
 
 
 def test_profiles_rag_parallel_pinned_to_one(make_model, profiles, caplog):
-    # Validates: docs/allocation.md, 'One serving per role': a role runs one
     # serving, so an embeddings role's declared parallel: is ignored.
     """Embed/rerank serve single-slot: a declared parallel is ignored with
     a once-per-model note — their parallelism must never shrink the main
@@ -186,7 +180,6 @@ def test_planner_below_min_keeps_vision_no_warning(make_model, profiles, tmp_pat
                                                    caplog):
     # Small design ctx: below min-context with AND without vision — dropping
     # buys nothing, so vision is kept and only an info line is logged.
-    # Validates: SPEC.md, 'Context Management': Plan serving variants for every model.
     m = _vision_model(tmp_path, make_model, "tiny")
     _scripted_ctx(m, {True: 32768, False: 32768})
 
@@ -204,7 +197,6 @@ def test_planner_below_min_keeps_vision_no_warning(make_model, profiles, tmp_pat
 
 
 def test_bounded_ctx_clamps_design_then_cli(make_model, profiles):
-    # Validates: SPEC.md, 'Context Tiers': VRAM-solved context clamped to the model's max trained context.
     m = make_model("m")  # sidecar context_length 32768
     m.vram.solve_context = lambda *a, **k: 999999
     planner = Planner([m], profiles, fit_bin="unused", vram_total=48 * 1024,
@@ -224,7 +216,6 @@ FP_PARAMS = (1000.0, 0.5, 0.0, 100.0)
 
 
 def test_matrix_knobs_defaults_and_overrides():
-    # Validates: SPEC.md, 'Usage categories (`usage:`)': Parse ``usage:`` from profiles.yaml. A malformed category is warned about and dropped rather than.
     k = MatrixKnobs.from_cfg(None)
     assert (k.tools_min_ctx, k.auto_parallel_max, k.parallel_power) == (
         131072, 8, 0.75)
@@ -233,7 +224,6 @@ def test_matrix_knobs_defaults_and_overrides():
 
 
 def test_matrix_knobs_retired_context_knobs_warn(caplog):
-    # Validates: SPEC.md, 'Tasks': the RAG context is a task max_context.
     with caplog.at_level(logging.WARNING):
         MatrixKnobs.from_cfg({"embed_context": 8192, "rerank_context": 16384})
     assert "embed_context is retired" in caplog.text
@@ -241,7 +231,6 @@ def test_matrix_knobs_retired_context_knobs_warn(caplog):
 
 
 def test_matrix_knobs_vllm_auto_parallel():
-    # Validates: SPEC.md, 'Usage categories (`usage:`)': Parse ``usage:`` from profiles.yaml. A malformed category is warned about and dropped rather than.
     k = MatrixKnobs.from_cfg({})
     assert k.auto_parallel_max == 8
     assert k.vllm_auto_parallel_max == 16
@@ -255,7 +244,6 @@ def test_plan_vllm_uncapped_parallel_zero(make_model, profiles):
     # sidecar parallel 0 on a vLLM model = uncapped: ctx solves single-seq
     # (vLLM validates one max-length seq at startup), and the variant emits
     # parallel 0 so --max-num-seqs is omitted.
-    # Validates: SPEC.md, 'Context Management': Plan serving variants for every model.
     m = make_model("uv", backend="vllm", parallel=0)
     _fake_vram(m, (1000, 0.5, 100))
     planner = Planner([m], profiles, fit_bin="unused", vram_total=64 * 1024)
@@ -268,7 +256,6 @@ def test_plan_llama_parallel_zero_warns_and_defaults(make_model, profiles,
                                                      caplog):
     # parallel 0 is a vLLM-only convention; on llama.cpp it's invalid and
     # falls back to the fleet default with a warning.
-    # Validates: SPEC.md, 'Context Management': Plan serving variants for every model.
     m = make_model("m0", parallel=0)
     _fake_vram(m, (1000, 0.5, 100))
     planner = Planner([m], profiles, fit_bin="unused", vram_total=64 * 1024)
@@ -280,7 +267,6 @@ def test_plan_llama_parallel_zero_warns_and_defaults(make_model, profiles,
 
 
 def test_plan_disables_over_budget_model(make_model, profiles, caplog):
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': a model whose every rung is over budget produces no entry at all
     """Weights exceed the budget: the model cannot load at any context and
     must be skipped — skipped stems never reach entry_ids_by_stem, so
     matrix vars/sets auto-prune (emission happens before var construction)."""
@@ -320,7 +306,6 @@ def test_rejected_slot_count_is_not_logged_as_a_failure(make_model, caplog):
 
 
 def test_plan_vram_note_with_spare(make_model, profiles):
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': a solve squeezed below the design context under a declared spare gains the over-budget note
     """Squeezed below design ctx with --spare active → description note."""
     m = make_model("sq", context_length=32768)
     _fake_vram(m, (32000, 0.5, 100))
@@ -336,7 +321,6 @@ def test_plan_vram_note_with_spare(make_model, profiles):
 
 
 def test_plan_no_vram_note_without_spare(make_model, profiles):
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': with no reservation, no note is emitted
     """Same squeeze with no spare/baseline → no note (normal operation
     must never carry over-budget noise)."""
     m = make_model("sq0", context_length=32768)
@@ -349,7 +333,6 @@ def test_plan_no_vram_note_without_spare(make_model, profiles):
 
 
 def test_emit_config_vram_note_reaches_description(make_model, profiles):
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': the over-budget note lands in the entry description
     """End-to-end: plan → emit → the note lands in the entry description
     after the mem tag."""
     m = make_model("sqd", context_length=32768, description="Squeezed model.")
@@ -367,7 +350,6 @@ def test_emit_config_vram_note_reaches_description(make_model, profiles):
 
 
 def test_plan_no_vram_note_with_baseline_at_reserve_floor(make_model, profiles):
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': a baseline at or below the fixed reserve floor never fires the note
     """hardware.baseline_mb: '128m' is swallowed by max(_RESERVE_VIDEO,
     baseline) — it does not change the reserve, so it must not fire notes."""
     m = make_model("b128", context_length=32768)
@@ -381,7 +363,6 @@ def test_plan_no_vram_note_with_baseline_at_reserve_floor(make_model, profiles):
 
 
 def test_plan_vram_note_with_baseline_above_floor(make_model, profiles):
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': a baseline above the fixed reserve floor fires the note
     """An explicit baseline above the fixed floor is a real reservation —
     squeeze notes fire even with no --spare."""
     m = make_model("b2g", context_length=32768)
@@ -396,7 +377,6 @@ def test_plan_vram_note_with_baseline_above_floor(make_model, profiles):
 
 
 def test_plan_no_vram_note_when_served_equals_design(make_model, profiles):
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': an equal-to-design solve stays silent
     """vram_squeezed can fire while the final clamp lands on the model's
     own context_length — equality must not produce a 'serving at N of N'
     note."""
@@ -421,7 +401,6 @@ def test_plan_no_vram_note_when_served_equals_design(make_model, profiles):
 
 def test_plan_vision_over_budget_falls_back_to_text(tmp_path, make_model,
                                                     profiles, caplog):
-    # Validates: SPEC.md, 'Vision is a rung, not a second entry': vision is a rung, not a fallback: there is no vision-to-text retry
     """Vision view cannot load, text-only can: serve text-only instead of
     disabling the whole model.  Drop-pass keeps vision (min-context floor
     equals the over-budget return), so the group solve is what falls back."""
@@ -452,7 +431,7 @@ def test_plan_vision_over_budget_falls_back_to_text(tmp_path, make_model,
 
 
 
-def test_plan_vision_and_text_both_over_budget_disables(tmp_path, make_model,
+def test_plan_vision_and_text_both_over_budget_disables(tmp_path, make_model,  # §FLOW_TASK_UNSERVABLE_EMITS_NOTHING
                                                         profiles):
     """Fallback is not a free pass: if no rung can load, nothing is emitted.
 
@@ -461,7 +440,6 @@ def test_plan_vision_and_text_both_over_budget_disables(tmp_path, make_model,
     unchanged: a model that cannot load at any rung produces no entry rather
     than an entry at a context it cannot hold.
 
-    Validates: FLOW_TASK_UNSERVABLE_EMITS_NOTHING — SPEC.md §Tasks
     emits nothing.'
     """
     (tmp_path / "vb-mmproj.gguf").write_bytes(b"x" * 3 * 1024 * 1024)
@@ -484,7 +462,6 @@ def test_auto_parallel_vllm_reaches_higher_cap(make_model, profiles):
     # A declared category, so the entry runs the real slot solve
     # (parallel_power) rather than the null category's exponent-0 bias: this
     # test is about backend slot caps, not about the fallback's trade-off.
-    # Validates: SPEC.md, 'Context Management': Plan serving variants for every model.
     no_pin = Profiles({"defaults": {"cache_type": "q8_0"},
                        "profiles": {"default": {}},
                        "tasks": tasks_section(
@@ -507,7 +484,6 @@ def test_auto_parallel_vllm_reaches_higher_cap(make_model, profiles):
 
 
 def test_matrix_knobs_invalid_values_warn_and_default(caplog):
-    # Validates: SPEC.md, 'Usage categories (`usage:`)': Parse ``usage:`` from profiles.yaml. A malformed category is warned about and dropped rather than.
     with caplog.at_level(logging.WARNING):
         k = MatrixKnobs.from_cfg({"tools_min_ctx": -1,
                                   "auto_parallel_max": "big"})
@@ -528,8 +504,7 @@ def _fake_vram(m, params):
 
 
 
-def test_served_ctx_caps_the_task_context(profiles):
-    # Validates: FLOW_FIXED_SERVING_TASK_CONTEXT_CAP — docs/allocation.md §The auction
+def test_served_ctx_caps_the_task_context(profiles):  # §FLOW_FIXED_SERVING_TASK_CONTEXT_CAP
     # ctx is a cap honoured by the served context and never a floor.
     from llama_packer.tasks import TaskCatalogue
     from llama_packer.writer import served_ctx
@@ -562,7 +537,7 @@ def make(stem, **fm):
 
 
 
-def test_plan_demotes_tools_below_the_threshold_without_a_matrix(profiles):
+def test_plan_demotes_tools_below_the_threshold_without_a_matrix(profiles):  # §FLOW_TOOLS_DEMOTED_ON_OWN_CONTEXT
     """Served at 32768 against a 131072 tools threshold, it must be demoted.
 
     This asserted the opposite. Demotion keyed off a shared chat context
@@ -570,7 +545,6 @@ def test_plan_demotes_tools_below_the_threshold_without_a_matrix(profiles):
     entry advertised tool calling an order of magnitude below the window it
     needs. The verdict comes from the context this entry actually serves.
 
-    Validates: FLOW_TOOLS_DEMOTED_ON_OWN_CONTEXT — SPEC.md §VRAM Allocation
     own served context.
     """
     chat = make("chat", role="chat", capabilities=["tools"])
@@ -584,10 +558,9 @@ def test_plan_demotes_tools_below_the_threshold_without_a_matrix(profiles):
     assert entry["metadata"]["tools_demoted"] is True
 
 
-def test_plan_keeps_tools_when_the_context_clears_the_threshold(profiles):
+def test_plan_keeps_tools_when_the_context_clears_the_threshold(profiles):  # §FLOW_TOOLS_DEMOTED_ON_OWN_CONTEXT
     """The other direction, so the fix is not simply "always demote".
 
-    Validates: FLOW_TOOLS_DEMOTED_ON_OWN_CONTEXT — SPEC.md §VRAM Allocation
     cannot read as 'always demote'.
     """
     # make() seeds context_length 32768, which would cap the served ctx
@@ -606,7 +579,6 @@ def test_plan_keeps_tools_when_the_context_clears_the_threshold(profiles):
 
 
 def test_plan_unestimable_chat_floor_and_metadata(make_model, profiles):
-    # Validates: SPEC.md, 'Model Metadata': a model whose VRAM cannot be estimated is marked estimated: false with the reason, and falls back to the floor
     from llama_packer.consts import ESTIMATE_ERROR_REASON
 
     # No sidecar context_length: the floor cascade (no pin, no tools) is
@@ -630,7 +602,6 @@ def test_plan_unestimable_chat_floor_and_metadata(make_model, profiles):
 def test_planner_skips_text_variant_that_gains_nothing(make_model, profiles,
                                                        tmp_path):
     # A model already at its design cap cannot reclaim context by shedding
-    # Validates: SPEC.md, 'Context Management': Plan serving variants for every model.
     (tmp_path / "vis-mmproj.gguf").write_bytes(b"x" * 3 * 1024 * 1024)
     m = make_model("vis", mmproj={"file": "vis-mmproj.gguf",
                                   "capabilities": ["image"]},
@@ -679,12 +650,11 @@ def _demand(name="coding", **kw):
     return Task(name, CHAT, "chat", **kw)
 
 
-def test_rung_drops_vision_when_it_buys_context(make_model):
+def test_rung_drops_vision_when_it_buys_context(make_model):  # §FLOW_VISION_SHED_BUYS_CONTEXT
     """Both levels qualify here, which is what makes this a test of the
     *ranking* and not of the shed order: with only one level legal, any
     implementation that simply takes the first hit passes too.
 
-    Validates: FLOW_VISION_SHED_BUYS_CONTEXT — SPEC.md §Context Tiers
     that fits wins.
     """
     m = make_model("c", backend="llama-server", context_length=262144)
@@ -695,14 +665,13 @@ def test_rung_drops_vision_when_it_buys_context(make_model):
     assert rung.ctx == 200000
 
 
-def test_rung_keeps_vision_when_it_is_free(make_model):
+def test_rung_keeps_vision_when_it_is_free(make_model):  # §FLOW_VISION_KEPT_WHEN_FREE
     """Plentiful VRAM: text-only buys nothing, so the projector stays.
 
     "coding ... only adds vision if VRAM is sufficient for MAX DESIGN
     CONTEXT + VISION." Both levels afford the same context, so the more
     capable one wins instead of being discarded for no gain.
 
-    Validates: FLOW_VISION_KEPT_WHEN_FREE — SPEC.md §Context Tiers
     is sufficient for MAX DESIGN CONTEXT + VISION'.
     """
     m = make_model("c", backend="llama-server", context_length=262144)
@@ -713,10 +682,9 @@ def test_rung_keeps_vision_when_it_is_free(make_model):
     assert rung.ctx == 200000
 
 
-def test_rung_is_none_when_the_category_cannot_be_served(make_model):
+def test_rung_is_none_when_the_category_cannot_be_served(make_model):  # §FLOW_TASK_UNSERVABLE_EMITS_NOTHING
     """No id may claim a category the fleet cannot deliver.
 
-    Validates: FLOW_TASK_UNSERVABLE_EMITS_NOTHING — SPEC.md §Tasks
     nothing.'
     """
     m = make_model("c", backend="llama-server", context_length=262144)
@@ -725,10 +693,9 @@ def test_rung_is_none_when_the_category_cannot_be_served(make_model):
                         cache_type="q8_0", spare_mb=0) is None
 
 
-def test_rung_honours_keep_then_falls_back_to_vision(make_model):
+def test_rung_honours_keep_then_falls_back_to_vision(make_model):  # §FLOW_INFEASIBLE_RUNG_SKIPPED
     """keep: [draft] stops the ladder shedding MTP, so it moves to vision.
 
-    Validates: FLOW_INFEASIBLE_RUNG_SKIPPED — SPEC.md §Context Tiers
     """
     m = make_model("c", backend="llama-server", context_length=262144)
     p = _affording(m, {True: 90000, False: 200000})
@@ -739,7 +706,7 @@ def test_rung_honours_keep_then_falls_back_to_vision(make_model):
     assert rung.shed == frozenset({"vision"})
 
 
-def test_fallback_keeps_capability_until_the_minimum_forces_it(make_model):
+def test_fallback_keeps_capability_until_the_minimum_forces_it(make_model):  # §FLOW_FALLBACK_CAPABILITY_FIRST
     """Capability first; context only when there is none left to protect.
 
     Taking the bare 4096 and keeping the projector is the point: the
@@ -747,7 +714,6 @@ def test_fallback_keeps_capability_until_the_minimum_forces_it(make_model):
     category never asked for would be a pointless trade. It sheds only when
     holding the capability would leave no legal serving at all.
 
-    Validates: FLOW_FALLBACK_CAPABILITY_FIRST — SPEC.md §Context Tiers
     """
     from llama_packer.writer import fallback_task
     m = make_model("c", backend="llama-server", context_length=262144)
@@ -765,10 +731,9 @@ def test_fallback_keeps_capability_until_the_minimum_forces_it(make_model):
                                prefer_capability=True).ctx == 262144
 
 
-def test_fallback_sheds_when_nothing_else_fits(make_model):
+def test_fallback_sheds_when_nothing_else_fits(make_model):  # §FLOW_FALLBACK_SHEDS_ONLY_WHEN_FORCED
     """The other direction: no legal serving with the capability attached.
 
-    Validates: FLOW_FALLBACK_SHEDS_ONLY_WHEN_FORCED — SPEC.md §Context Tiers
     """
     from llama_packer.writer import fallback_task
     m = make_model("c", backend="llama-server", context_length=262144)
@@ -781,13 +746,12 @@ def test_fallback_sheds_when_nothing_else_fits(make_model):
     assert rung.ctx >= 4096
 
 
-def test_keep_draft_is_enforced_now_that_the_axis_exists(make_model):
+def test_keep_draft_is_enforced_now_that_the_axis_exists(make_model):  # §FLOW_KEEP_ENFORCED_ON_DRAFT_AXIS
     """Dropping the draft must buy context, and `keep` must prevent it.
 
     A category without `keep` has to be
     able to shed it -- otherwise there is nothing for `keep` to protect.
 
-    Validates: FLOW_KEEP_ENFORCED_ON_DRAFT_AXIS — SPEC.md §Context Tiers
     """
     m = make_model("c", backend="llama-server", context_length=262144)
     seen = []
@@ -814,10 +778,9 @@ def test_keep_draft_is_enforced_now_that_the_axis_exists(make_model):
 
 
 
-def test_every_category_gets_an_entry(make_model, profiles):
+def test_every_category_gets_an_entry(make_model, profiles):  # §FLOW_TASK_EMITS_ONE_ENTRY
     """Each satisfiable category emits its own id.
 
-    Validates: FLOW_TASK_EMITS_ONE_ENTRY — SPEC.md §Tasks
     on a model that can serve both produces a `.coding` and a `.chat`, so a
     client can ask for the one it wants.
     """
@@ -838,10 +801,9 @@ def test_every_category_gets_an_entry(make_model, profiles):
     assert {"multi.coding", "multi.chat", "multi"} <= set(ids), ids
 
 
-def test_every_model_gets_a_fallback(make_model, profiles):
+def test_every_model_gets_a_fallback(make_model, profiles):  # §FLOW_MODEL_FALLBACK_ENTRY
     """A category cannot satisfy every model, but the fallback always can.
 
-    Validates: FLOW_MODEL_FALLBACK_ENTRY — SPEC.md §Tasks
     floor on "a category that cannot be met emits nothing", so an untagged
     model still reaches clients.
     """
@@ -862,11 +824,10 @@ def test_every_model_gets_a_fallback(make_model, profiles):
                             profs, TVARS)["models"]) == ["lonely"]
 
 
-def test_model_with_no_rung_at_all_emits_nothing(make_model, profiles):
+def test_model_with_no_rung_at_all_emits_nothing(make_model, profiles):  # §FLOW_FALLBACK_CAN_EMIT_NOTHING
     """Even the fallback can fail. Then the model is absent, not emitted at
     a context it cannot hold.
 
-    Validates: FLOW_FALLBACK_CAN_EMIT_NOTHING — SPEC.md §Tasks
     fail and emit nothing.
     """
     m = make_model("huge", role="chat")
@@ -875,13 +836,12 @@ def test_model_with_no_rung_at_all_emits_nothing(make_model, profiles):
     assert planner.plan().get("huge", []) == []
 
 
-def test_category_prefers_context_over_capability(make_model):
+def test_category_prefers_context_over_capability(make_model):  # §FLOW_VISION_SHED_BUYS_CONTEXT
     """A category takes the rung buying the MOST context.
 
     The mirror of the fallback's rule, and the reason the two differ: coding
     would rather have 262144 tokens text-only than 131072 with a projector.
 
-    Validates: FLOW_VISION_SHED_BUYS_CONTEXT — SPEC.md §Context Tiers
     """
     coding = _demand(min_context=131072)
     m = make_model("c", backend="llama-server", context_length=262144)
@@ -891,14 +851,13 @@ def test_category_prefers_context_over_capability(make_model):
     assert rung.ctx == 262144, "took the text-only rung for the context"
 
 
-def test_require_prevents_the_entry_emitted(make_model, profiles, tmp_path):
+def test_require_prevents_the_entry_emitted(make_model, profiles, tmp_path):  # §FLOW_REQUIRED_CAPABILITY_GATES_EXISTENCE
     """`require` gates existence end to end, not just the helper.
 
     `Planner.can_meet` is the unit; this is the behaviour a client sees: a
     model tagged with a category requiring vision, having no projector, gets
     **no id at all** for that category -- and the fallback carries on.
 
-    Validates: FLOW_REQUIRED_CAPABILITY_GATES_EXISTENCE — SPEC.md §Context Tiers
     """
     (tmp_path / "t-mmproj.gguf").write_bytes(b"x" * 3 * 1024 * 1024)
     m = make_model("blind", role="chat")          # text only, no mmproj
@@ -917,10 +876,9 @@ def test_require_prevents_the_entry_emitted(make_model, profiles, tmp_path):
     assert "" in names, "the fallback must still serve it"
 
 
-def test_shed_order_is_configurable(make_model):
+def test_shed_order_is_configurable(make_model):  # §FLOW_UNNAMED_CAPABILITIES_SHED_LAST
     """What a category omits is shed in the `shed:` order, not a constant.
 
-    Validates: FLOW_UNNAMED_CAPABILITIES_SHED_LAST — SPEC.md §Context Tiers
     category omits are shed last, in the order from `shed:`.
     """
     from types import SimpleNamespace
@@ -934,7 +892,7 @@ def test_shed_order_is_configurable(make_model):
                       frozenset({"draft", "vision"}))
 
 
-def test_fallback_slot_exponent_is_zero(make_model):
+def test_fallback_slot_exponent_is_zero(make_model):  # §FLOW_FALLBACK_SLOT_EXPONENT_ZERO
     """The fallback runs the slot solve with slots worth nothing.
 
     Exponent 0 is not a special case for "parallel 1": it is the ordinary
@@ -942,7 +900,6 @@ def test_fallback_slot_exponent_is_zero(make_model):
     holds*. That is why it is worth expressing as a power rather than a
     branch.
 
-    Validates: FLOW_FALLBACK_SLOT_EXPONENT_ZERO — docs/allocation.md §The auction
     """
     m = make_model("c", backend="llama-server", role="chat")
     seen = []
@@ -962,10 +919,9 @@ def test_fallback_slot_exponent_is_zero(make_model):
     assert 0.0 in seen, seen
 
 
-def test_ties_go_to_more_slots(make_model):
+def test_ties_go_to_more_slots(make_model):  # §FLOW_TIE_PREFERS_MORE_SLOTS
     """Equal score resolves upward, not to the first candidate.
 
-    Validates: FLOW_TIE_PREFERS_MORE_SLOTS — docs/allocation.md §The auction
     score go to more slots, which is what lets a plentiful-VRAM model keep
     its context *and* take concurrency.
     """
@@ -983,7 +939,6 @@ def test_served_ctx_uses_the_task_context(make_model, profiles):
     design context. The number is computable before any chat model is
     solved.
 
-    Validates: SPEC.md, 'VRAM Allocation': each fixed-overhead serving uses
     the context its task declares.
     """
     from llama_packer.endpoints import EMBEDDINGS, RERANK
@@ -1003,13 +958,12 @@ def test_served_ctx_uses_the_task_context(make_model, profiles):
     assert served_ctx(tight, tasks) == 2048
 
 
-def test_fixed_role_parallelism_is_ignored(make_model, profiles, caplog):
+def test_fixed_role_parallelism_is_ignored(make_model, profiles, caplog):  # §FLOW_FIXED_ROLE_PARALLEL_IGNORED
     """A fixed-overhead role's declared `parallel:` is ignored with a note.
 
     Its slots would come straight out of the chat context, which is the
     opposite of what a fixed-overhead role is for.
 
-    Validates: FLOW_FIXED_ROLE_PARALLEL_IGNORED — docs/allocation.md §The auction
     single-slot.
     """
     import logging
@@ -1032,13 +986,12 @@ def _mp_profiles():
                                      "sacrifice": ["vision"]}})})
 
 
-def test_min_image_megapixels_keeps_vision(make_model, tmp_path):
+def test_min_image_megapixels_keeps_vision(make_model, tmp_path):  # §FLOW_IMAGE_BUDGET_KEEPS_VISION
     """A resolution budget must be served, so vision cannot be shed.
 
     The category sacrifices vision; the model's declared budget overrides
     that, because a budget that is never served is not a budget.
 
-    Validates: FLOW_IMAGE_BUDGET_KEEPS_VISION — docs/models/vision-context.md
     """
     (tmp_path / "v-mmproj.gguf").write_bytes(b"x")
     m = make_model("v", tasks=["coding"],
@@ -1050,10 +1003,9 @@ def test_min_image_megapixels_keeps_vision(make_model, tmp_path):
     assert all("vision" not in d.require for d in demands)
 
 
-def test_no_budget_leaves_vision_shed_able(make_model, tmp_path):
+def test_no_budget_leaves_vision_shed_able(make_model, tmp_path):  # §FLOW_NO_BUDGET_LETS_VISION_SHED
     """Without a budget the category's sacrifice order stands.
 
-    Validates: FLOW_NO_BUDGET_LETS_VISION_SHED — docs/models/vision-context.md
     """
     (tmp_path / "v-mmproj.gguf").write_bytes(b"x")
     m = make_model("v", tasks=["coding"],
@@ -1063,10 +1015,9 @@ def test_no_budget_leaves_vision_shed_able(make_model, tmp_path):
     assert demands and all("vision" not in d.keep for d in demands)
 
 
-def test_zero_budget_drops_the_vision_requirement(make_model, tmp_path):
+def test_zero_budget_drops_the_vision_requirement(make_model, tmp_path):  # §FLOW_NO_BUDGET_LETS_VISION_SHED
     """min_image_megapixels: 0 means vision need not be served at all.
 
-    Validates: FLOW_NO_BUDGET_LETS_VISION_SHED — docs/models/vision-context.md
     """
     (tmp_path / "v-mmproj.gguf").write_bytes(b"x")
     m = make_model("v", tasks=["coding"],
@@ -1079,8 +1030,7 @@ def test_zero_budget_drops_the_vision_requirement(make_model, tmp_path):
 
 
 
-def test_cpu_variant_refused_on_small_pool(profiles, caplog):
-    # Validates: FLOW_HOST_POOL_CLAMPS_TO_ZERO — SPEC.md §Host pool
+def test_cpu_variant_refused_on_small_pool(profiles, caplog):  # §FLOW_HOST_POOL_CLAMPS_TO_ZERO
     # quad exceeds the host pool emits no id and logs the shortfall.
     import logging
     m = make("cpu", role="chat", device="cpu")
@@ -1093,8 +1043,7 @@ def test_cpu_variant_refused_on_small_pool(profiles, caplog):
     assert any("host pool" in r.message for r in caplog.records)
 
 
-def test_cpu_parallel_charge_flips_the_served_context(profiles):
-    # Validates: FLOW_CPU_CHAT_SLOTS_USE_HOST_BUDGET — SPEC.md §VRAM Allocation
+def test_cpu_parallel_charge_flips_the_served_context(profiles):  # §FLOW_CPU_CHAT_SLOTS_USE_HOST_BUDGET
     # its ram allocation. Two slots charge two KV pools and lower the served
     # context; a pool below the floor drops the serving.
     def ctx(parallel, host_mb):
@@ -1109,7 +1058,6 @@ def test_cpu_parallel_charge_flips_the_served_context(profiles):
     assert ctx(2, 1000) is None
 
 def test_min_share_serves_a_floor_between_rounding_steps(profiles):
-    # Validates: docs/allocation.md, 'Floor': the served context is a
     # multiple of the emit granularity, so a floor between steps is priced
     # at the next served context rather than one step below it.
     from llama_packer.profiles import Profiles as _P
@@ -1129,7 +1077,6 @@ def test_min_share_serves_a_floor_between_rounding_steps(profiles):
     assert variants[0].ctx_size == 102400
 
 def test_capacity_budget_is_net_of_spare(profiles):
-    # Validates: docs/allocation.md, 'Routers': a role budget is already net
     # of the pool spare, so the solve does not subtract it twice.
     from llama_packer.profiles import Profiles as _P
     m = make("s", role="chat", context_length=32768)
@@ -1152,7 +1099,6 @@ def test_capacity_budget_is_net_of_spare(profiles):
 
 
 def test_capacity_fill_splits_the_pool_above_the_floors(profiles):
-    # Validates: docs/allocation.md, 'Routers': fill takes the remainder
     # after every floor, split equally among the fills.
     from llama_packer import allocation, roles
     try:
@@ -1191,7 +1137,6 @@ def test_capacity_fill_splits_the_pool_above_the_floors(profiles):
 
 
 def test_percentage_share_reaches_the_set_auction(profiles):
-    # Validates: docs/allocation.md, 'The auction': a percent claim is priced
     # in the set auction just like the same number of weight points.
     from llama_packer import roles
     def budget_for(shares):
@@ -1210,7 +1155,6 @@ def test_percentage_share_reaches_the_set_auction(profiles):
 
 
 def test_fixed_role_floor_warning_names_the_model(profiles, caplog):
-    # Validates: docs/allocation.md, 'Set members': a min-share role's floor is
     # a permanent reservation; the warning names the model that sets it.
     from llama_packer import roles
     try:
@@ -1233,7 +1177,6 @@ def test_fixed_role_floor_warning_names_the_model(profiles, caplog):
 
 
 def test_cpu_model_emits_nothing_without_a_host_pool(profiles):
-    # Validates: docs/allocation.md, 'Routers': a CPU serving charges ram;
     # with no host pool there is no allocation to solve inside.
     measured = make("cpu", role="chat", device="cpu")
     _fake_vram(measured, (466, 0.057, 346))
@@ -1244,8 +1187,7 @@ def test_cpu_model_emits_nothing_without_a_host_pool(profiles):
     assert "cpu" not in plan
     assert "ucpu" not in plan
 
-def test_no_host_pool_never_gates(profiles, caplog):
-    # Validates: FLOW_NO_HOST_POOL_NO_GATE — SPEC.md §Host pool
+def test_no_host_pool_never_gates(profiles, caplog):  # §FLOW_NO_HOST_POOL_NO_GATE
     # pool the planner never refuses on host grounds.
     import logging
     m = make("cpu", role="chat", device="cpu")
@@ -1257,8 +1199,7 @@ def test_no_host_pool_never_gates(profiles, caplog):
     assert "cpu" in plan
 
 
-def test_cpu_solve_measures_through_allow_cpu(profiles):
-    # Validates: FLOW_CPU_SERVING_CHARGES_RAM_ONLY — SPEC.md §Host pool
+def test_cpu_solve_measures_through_allow_cpu(profiles):  # §FLOW_CPU_SERVING_CHARGES_RAM_ONLY
     # measures the host-resident quad under allow_cpu.
     m = make("e", role="embeddings", device="cpu", context_length=8192)
     seen = {}
@@ -1281,8 +1222,7 @@ def test_cpu_solve_measures_through_allow_cpu(profiles):
 
 
 
-def test_metadata_packing_cpu_entry(profiles):
-    # Validates: FLOW_ENTRY_PACKING_METADATA — SPEC.md §Host pool
+def test_metadata_packing_cpu_entry(profiles):  # §FLOW_ENTRY_PACKING_METADATA
     m = make("cpk", role="chat", device="cpu")
     _fake_vram(m, (466, 0.057, 346))
     variants = Planner([m], profiles, fit_bin="unused",
@@ -1300,8 +1240,7 @@ def test_metadata_packing_cpu_entry(profiles):
     assert "vram_mib" not in p
 
 
-def test_metadata_packing_gpu_entry(profiles):
-    # Validates: FLOW_ENTRY_PACKING_METADATA — SPEC.md §Host pool
+def test_metadata_packing_gpu_entry(profiles):  # §FLOW_ENTRY_PACKING_METADATA
     m = make("gpk", role="chat")
     _fake_vram(m, (466, 0.057, 346))
     variants = Planner([m], profiles, fit_bin="unused",
@@ -1318,8 +1257,7 @@ def test_metadata_packing_gpu_entry(profiles):
     assert p["kv_per_token"] == 59769
 
 
-def test_cpu_chat_entry_inherits_the_global_ttl(profiles):
-    # Validates: FLOW_TTL_MOST_SPECIFIC_WINS — SPEC.md §Host pool
+def test_cpu_chat_entry_inherits_the_global_ttl(profiles):  # §FLOW_TTL_MOST_SPECIFIC_WINS
     # the top-level ttl, so no per-entry key is emitted.
     m = make("ttlcpu", role="chat", device="cpu")
     _fake_vram(m, (466, 0.057, 346))
@@ -1329,8 +1267,7 @@ def test_cpu_chat_entry_inherits_the_global_ttl(profiles):
     assert "ttl" not in entry
 
 
-def test_gpu_entry_has_no_ttl(profiles):
-    # Validates: FLOW_TTL_MOST_SPECIFIC_WINS — SPEC.md §Host pool
+def test_gpu_entry_has_no_ttl(profiles):  # §FLOW_TTL_MOST_SPECIFIC_WINS
     # the inherited/global TTL (no per-model ttl key emitted).
     m = make("ttlgpu", role="chat")
     _fake_vram(m, (466, 0.057, 346))
@@ -1341,7 +1278,6 @@ def test_gpu_entry_has_no_ttl(profiles):
 
 
 def test_task_max_context_caps_a_non_chat_entry(make_model):
-    # Validates: SPEC.md, 'Tasks': max_context is the served ceiling, so a
     # fixed-overhead role serves its task's RAG window, not its design
     # context.
     from llama_packer.endpoints import EMBEDDINGS
@@ -1416,7 +1352,6 @@ def _set_planner(sets, models, profiles):
 
 
 def test_matrix_set_prices_the_roles(profiles):
-    # Validates: docs/allocation.md, 'The auction': a declared set's roles
     # are priced and the chat role's budget stays inside its pool.
     chat = make("chat-model", role="chat", context_length=32768)
     emb = make("emb-model", role="embeddings", context_length=8192)
@@ -1430,7 +1365,6 @@ def test_matrix_set_prices_the_roles(profiles):
 
 
 def test_matrix_set_whose_floor_exceeds_the_pool_is_dropped(profiles):
-    # Validates: docs/allocation.md, 'Floor': a set that cannot fit is
     # dropped whole and logged, while a set that fits still prices.
     chat = make("chat-model", role="chat", context_length=32768)
     emb = make("emb-model", role="embeddings", context_length=8192)
@@ -1445,7 +1379,6 @@ def test_matrix_set_whose_floor_exceeds_the_pool_is_dropped(profiles):
 
 
 def test_matrix_set_unknown_literal_is_an_error(profiles):
-    # Validates: docs/allocation.md, 'Set members': an id that emitted no
     # entry is an error, not a silent prune.
     chat = make("chat-model", role="chat", context_length=32768)
     _fake_vram(chat, (4000, 0.5, 500))

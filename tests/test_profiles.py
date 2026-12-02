@@ -11,8 +11,7 @@ import yaml
 from llama_packer.profiles import check_profiles, validate_profiles_keys
 
 
-def test_unknown_profiles_key_warns_with_a_hint(caplog):
-    # Validates: FLOW_UNKNOWN_PROFILES_KEY_HINT — docs/profiles-authoring.md
+def test_unknown_profiles_key_warns_with_a_hint(caplog):  # §FLOW_UNKNOWN_PROFILES_KEY_HINT
     # nothing reads warns (with a near-miss hint) instead of doing nothing.
     log = logging.getLogger("t")
     with caplog.at_level(logging.WARNING):
@@ -24,8 +23,7 @@ def test_unknown_profiles_key_warns_with_a_hint(caplog):
                for m in msgs)
 
 
-def test_check_profiles_names_every_nested_error():
-    # Validates: FLOW_PROFILES_VALIDATION_NAMES_ERRORS — docs/profiles-authoring.md
+def test_check_profiles_names_every_nested_error():  # §FLOW_PROFILES_VALIDATION_NAMES_ERRORS
     problems = check_profiles({
         "profiles": {"default": {"temperatur": 0.5}},
         "tasks": {"chat": {"role": "chat"}},
@@ -46,7 +44,6 @@ def test_check_profiles_names_every_nested_error():
 
 
 def test_check_profiles_accepts_llama_server_bin():
-    # Validates: docs/install.md, 'No per-engine configuration is needed':
     # llama_server.bin is the first tier for the llama.cpp binary.
     problems = check_profiles({
         "profiles": {"default": {}},
@@ -55,8 +52,7 @@ def test_check_profiles_accepts_llama_server_bin():
     assert "bin" not in "\n".join(problems), problems
 
 
-def test_check_profiles_validates_sets_and_retired_routing():
-    # Validates: FLOW_MATRIX_SETS_SELECT_ROUTER — docs/profiles-authoring.md
+def test_check_profiles_validates_sets_and_retired_routing():  # §FLOW_MATRIX_SETS_SELECT_ROUTER
     problems = check_profiles({
         "profiles": {"default": {}},
         "routing": {"use": "turbo"},
@@ -67,8 +63,7 @@ def test_check_profiles_validates_sets_and_retired_routing():
     assert "matrix.sets.rag: must be an expression string" in text
 
 
-def test_matrix_sets_are_accepted_and_select_the_router():
-    # Validates: FLOW_MATRIX_SETS_SELECT_ROUTER — docs/profiles-authoring.md
+def test_matrix_sets_are_accepted_and_select_the_router():  # §FLOW_MATRIX_SETS_SELECT_ROUTER
     problems = check_profiles({
         "profiles": {"default": {}},
         "matrix": {"sets": {"rag": "chat & embeddings"}},
@@ -76,8 +71,7 @@ def test_matrix_sets_are_accepted_and_select_the_router():
     assert problems == []
 
 
-def test_matrix_sets_expand_roles_to_entry_ids():
-    # Validates: FLOW_MATRIX_SETS_SELECT_ROUTER — docs/profiles-authoring.md
+def test_matrix_sets_expand_roles_to_entry_ids():  # §FLOW_MATRIX_SETS_SELECT_ROUTER
     from llama_packer.__main__ import _expand_matrix_sets
 
     got = _expand_matrix_sets(
@@ -89,15 +83,13 @@ def test_matrix_sets_expand_roles_to_entry_ids():
     assert _expand_matrix_sets({}, {}, {}) == {}
 
 
-def test_check_profiles_accepts_the_example():
-    # Validates: FLOW_PROFILES_VALIDATION_NAMES_ERRORS — docs/profiles-authoring.md
+def test_check_profiles_accepts_the_example():  # §FLOW_PROFILES_VALIDATION_NAMES_ERRORS
     root = Path(__file__).resolve().parent.parent
     cfg = yaml.safe_load((root / "profiles.yaml.example").read_text())
     assert check_profiles(cfg) == []
 
 
-def test_check_mode_exits_before_discovery(tmp_path):
-    # Validates: FLOW_PROFILES_VALIDATION_NAMES_ERRORS — docs/profiles-authoring.md
+def test_check_mode_exits_before_discovery(tmp_path):  # §FLOW_PROFILES_VALIDATION_NAMES_ERRORS
     from llama_packer.__main__ import main
 
     good = tmp_path / "good.yaml"
@@ -112,7 +104,6 @@ def test_check_mode_exits_before_discovery(tmp_path):
 
 
 def test_retired_set_placeholders_error():
-    # Validates: SPEC.md, 'VRAM Allocation': a set names roles; the old
     # __CHAT_VARS__/__COLOAD_VARS__ placeholders are retired.
     problems = check_profiles({
         "profiles": {"default": {}},

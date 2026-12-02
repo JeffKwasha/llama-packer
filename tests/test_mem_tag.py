@@ -92,7 +92,6 @@ def test_with_mem_tag_none_passthrough():
 
 
 def test_entry_description_gets_tag(make_model):
-    # Validates: SPEC.md, 'Output Format': the entry description carries the memory tag.
     _, entry = _entry(
         make_model, description="Some model.", mem_vram=9318.0, mem_ram=64.0
     )
@@ -100,7 +99,6 @@ def test_entry_description_gets_tag(make_model):
 
 
 def test_entry_cpu_description_ram_only(make_model):
-    # Validates: SPEC.md, 'Output Format': a CPU-served entry is tagged with RAM only.
     _, entry = _entry(
         make_model,
         device="cpu",
@@ -113,13 +111,11 @@ def test_entry_cpu_description_ram_only(make_model):
 
 def test_entry_no_tag_without_mem(make_model):
     # Existing behavior preserved: no numbers → description untouched.
-    # Validates: SPEC.md, 'Output Format': without measured memory the description is untouched.
     _, entry = _entry(make_model, description="Some model.")
     assert entry["description"] == "Some model."
 
 
 def test_entry_no_tag_when_unestimated(make_model):
-    # Validates: SPEC.md, 'Output Format': an entry whose VRAM could not be measured is not tagged with numbers.
     model = make_model("m", description="Some model.")
     _, entry = _build_entry(
         model,
@@ -138,14 +134,12 @@ def test_entry_no_tag_when_unestimated(make_model):
 
 
 def test_entry_tag_without_sidecar_description(make_model):
-    # Validates: SPEC.md, 'Output Format': without a sidecar description the tag is the whole description.
     _, entry = _entry(make_model, mem_vram=9318.0, mem_ram=64.0)
     # make_model sets no description → the tag is the whole description.
     assert entry["description"] == "[VRAM 9.1GB RAM 64MB]"
 
 
 def test_entry_vram_note_appended_after_mem_tag(make_model):
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': the
     # over-budget note follows the memory tag.
     _, entry = _build_entry(
         make_model("mn", description="Some model."),
@@ -169,7 +163,6 @@ def test_entry_vram_note_appended_after_mem_tag(make_model):
 
 def test_entry_vram_note_without_mem_tag_or_description(make_model):
     # The note alone still yields a description (entry is visibly flagged).
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': the note
     # alone still yields a description, so the entry is visibly flagged.
     _, entry = _build_entry(
         make_model("bare"),
@@ -225,7 +218,6 @@ def _profiles():
 
 
 def test_planner_mem_numbers_and_tag(make_model, tmp_path):
-    # Validates: SPEC.md, 'Output Format': the emitted VRAM number is weights + compute + context KV + slots.
     m = make_model("m", parallel=1, context_length=32768)
     (tmp_path / "m.gguf").write_bytes(b"x" * 2 * 1024 * 1024)
     quad = (1, 0.001, 10, 20)  # model_mib=1: 2MB file leaves 1MB residue
@@ -245,7 +237,6 @@ def test_planner_mem_numbers_and_tag(make_model, tmp_path):
 
 
 def test_planner_cpu_model_ram_only_tag(make_model):
-    # Validates: SPEC.md, 'Output Format': a CPU-served model is sized in RAM and carries no VRAM number.
     m = make_model("c", device="cpu", parallel=1, context_length=32768)
     quad = (5000, 0.5, 100, 500)
     _scripted(m, 32768, {True: quad, False: quad})

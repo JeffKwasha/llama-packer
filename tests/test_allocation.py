@@ -24,7 +24,6 @@ def pct(value):
 
 
 def test_the_pool_tuple_starts_with_cpu():
-    # Validates: docs/allocation.md, 'Pools': the cost tuple is built from
     # the host, cpu first, and names every field.
     with pytest.raises(ValueError, match="starts with cpu"):
         PoolSchema(["gpu0", "cpu"])
@@ -33,7 +32,6 @@ def test_the_pool_tuple_starts_with_cpu():
 
 
 def test_set_floor_is_sum_and_max():
-    # Validates: docs/allocation.md, 'Floor': & sums, | takes the maximum.
     floors = {"a": 4, "b": 6, "c": 5}
     assert floor_of(parse("a & b"), floors) == 10
     assert floor_of(parse("a | b"), floors) == 6
@@ -41,8 +39,7 @@ def test_set_floor_is_sum_and_max():
     assert floor_of(parse("(a | b) & c"), floors) == 11
 
 
-def test_auction_splits_by_weight():
-    # Validates: FLOW_ROLE_FLOOR_AND_WEIGHTED_AUCTION — SPEC.md §Host pool
+def test_auction_splits_by_weight():  # §FLOW_ROLE_FLOOR_AND_WEIGHTED_AUCTION
     # their sum, so 15 becomes 6 and 9.
     alloc, left = auction(15, {"s": parse("a & b")}, {"a": 0, "b": 0},
                           {"a": w(60), "b": w(90)})
@@ -50,8 +47,7 @@ def test_auction_splits_by_weight():
     assert left == {"s": 0}
 
 
-def test_each_set_keeps_its_own_offer_and_the_role_takes_the_minimum():
-    # Validates: FLOW_ROLE_FLOOR_AND_WEIGHTED_AUCTION — SPEC.md §Host pool
+def test_each_set_keeps_its_own_offer_and_the_role_takes_the_minimum():  # §FLOW_ROLE_FLOOR_AND_WEIGHTED_AUCTION
     # its own; a higher offer in one set changes nothing in another.
     floors = {"a": 0, "b": 0, "c": 10}
     sets = {"one": parse("a & b"), "two": parse("a & c")}
@@ -64,8 +60,7 @@ def test_each_set_keeps_its_own_offer_and_the_role_takes_the_minimum():
     assert left["two"] == 0
 
 
-def test_min_and_zero():
-    # Validates: FLOW_ROLE_FLOOR_AND_WEIGHTED_AUCTION — SPEC.md §Host pool
+def test_min_and_zero():  # §FLOW_ROLE_FLOOR_AND_WEIGHTED_AUCTION
     # zero accepts what the requesters leave.
     floors = {"a": 0, "b": 0}
     alloc, left = auction(10, {"s": parse("a & b")}, floors,
@@ -78,8 +73,7 @@ def test_min_and_zero():
     assert alloc == {"a": 0, "b": 10}
 
 
-def test_fill_takes_the_remainder():
-    # Validates: FLOW_ROLE_FLOOR_AND_WEIGHTED_AUCTION — SPEC.md §Host pool
+def test_fill_takes_the_remainder():  # §FLOW_ROLE_FLOOR_AND_WEIGHTED_AUCTION
     # the fill takes 4.
     alloc, left = auction(10, {"s": parse("a & b")}, {"a": 0, "b": 0},
                           {"a": w(60), "b": FILL})
@@ -87,8 +81,7 @@ def test_fill_takes_the_remainder():
     assert left == {"s": 0}
 
 
-def test_two_fills_split_the_remainder():
-    # Validates: FLOW_ROLE_FLOOR_AND_WEIGHTED_AUCTION — SPEC.md §Host pool
+def test_two_fills_split_the_remainder():  # §FLOW_ROLE_FLOOR_AND_WEIGHTED_AUCTION
     alloc, left = auction(10, {"s": parse("a & b & c")},
                           {"a": 0, "b": 0, "c": 0},
                           {"a": w(60), "b": FILL, "c": FILL})
@@ -97,7 +90,6 @@ def test_two_fills_split_the_remainder():
 
 
 def test_overclaimed_fill_weighs_zero():
-    # Validates: docs/allocation.md, 'The auction': a fill gets nothing when
     # the weighted roles already claim the whole auction.
     alloc, left = auction(10, {"s": parse("a & b")}, {"a": 0, "b": 0},
                           {"a": w(100), "b": FILL})
@@ -106,7 +98,6 @@ def test_overclaimed_fill_weighs_zero():
 
 
 def test_percentage_claims_are_weights_in_the_same_space():
-    # Validates: docs/allocation.md, 'The auction': N% claims N weight points;
     # a raw weight and a claim of the same number contribute equally.
     floors = {"a": 0, "b": 0}
     claim, left = auction(100, {"s": parse("a & b")}, floors,
@@ -119,7 +110,6 @@ def test_percentage_claims_are_weights_in_the_same_space():
 
 
 def test_fill_weight_is_the_residual_after_percentage_claims():
-    # Validates: docs/allocation.md, 'The auction': the fill's weight is the
     # unclaimed part of the 100-point space, whatever the other kind is.
     alloc, left = auction(10, {"s": parse("a & b")}, {"a": 0, "b": 0},
                           {"a": pct(60), "b": FILL})
@@ -127,9 +117,7 @@ def test_fill_weight_is_the_residual_after_percentage_claims():
     assert left == {"s": 0}
 
 
-def test_fill_mixed_with_a_raw_weight_warns(caplog):
-    # Validates: docs/allocation.md, 'The auction': a fill's residual depends
-    # Validates: FLOW_FILL_CLAIMS_RESIDUAL — docs/allocation.md §The auction
+def test_fill_mixed_with_a_raw_weight_warns(caplog):  # §FLOW_FILL_CLAIMS_RESIDUAL
     # on a raw weight's arbitrary magnitude, so the mix is warned about.
     with caplog.at_level(logging.WARNING, logger="llama_packer.allocation"):
         alloc, _ = auction(1000, {"big": parse("A & B")},
@@ -143,7 +131,6 @@ def test_fill_mixed_with_a_raw_weight_warns(caplog):
 
 
 def test_percent_and_fill_split_the_whole_space(caplog):
-    # Validates: docs/allocation.md, 'The auction': a percentage claim leaves
     # a real residual for fill, with no mixed-weight warning.
     shares = {"A": pct(66), "B": FILL}
     with caplog.at_level(logging.WARNING, logger="llama_packer.allocation"):
@@ -161,9 +148,7 @@ def test_percent_and_fill_split_the_whole_space(caplog):
     assert left == {"big": 0}
 
 
-def test_fill_is_the_last_acceptor_of_unclaimed_memory():
-    # Validates: docs/allocation.md, 'The auction': when a fill has no weight
-    # Validates: FLOW_FILL_CLAIMS_RESIDUAL — tests/test_allocation.py
+def test_fill_is_the_last_acceptor_of_unclaimed_memory():  # §FLOW_FILL_CLAIMS_RESIDUAL
     # left, it gets the surplus that other accepting roles cannot use.
     floors = {r: 0 for r in "abcdef"}
     alloc, left = auction(10, {"s": parse("a & b & c & d & e & f")}, floors,
@@ -180,7 +165,6 @@ def test_infeasible_floor_is_an_error():
 
 
 def test_floor_mb_from_the_quad():
-    # Validates: docs/allocation.md, 'Floor': weights + compute + KV per
     # token per slot + slot overhead.
     quad = (1000, 0.1, 50, 100)
     assert floor_mb(quad, 1000, 1) == 1250
@@ -188,8 +172,7 @@ def test_floor_mb_from_the_quad():
     assert floor_mb(quad, 1000, 2, 0.04) == 1456
 
 
-def test_role_floor_is_the_maximum_model_floor():
-    # Validates: FLOW_ROLE_FLOOR_AND_WEIGHTED_AUCTION — SPEC.md §Host pool
+def test_role_floor_is_the_maximum_model_floor():  # §FLOW_ROLE_FLOOR_AND_WEIGHTED_AUCTION
     quad = (1000, 0.1, 50, 100)
     entries = {"a": [(quad, 1000, 1), (quad, 1000, 2)],
                "b": [(quad, 500, 1)]}

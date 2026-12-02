@@ -86,7 +86,6 @@ def test_active_bar_restores_handlers_even_on_stop_error(monkeypatch):
 
 
 def test_estimator_forces_offline_and_restores(monkeypatch):
-    # Validates: SPEC.md, 'Memory estimation': vLLM's VRAM params are sourced separately but flow through the same FitParams pipeline
     from llama_packer import vllm_estimate
 
     seen = {}
@@ -123,7 +122,6 @@ def test_estimator_forces_offline_and_restores(monkeypatch):
 def test_estimate_vllm_kv_scales_with_cache_type(monkeypatch):
     # The estimator prices KV at the native (auto) dtype ~2 B/elem; the
     # cache_type decision (q8_0 -> --kv-cache-dtype fp8) must rescale it.
-    # Validates: docs/backends/vllm.md, 'Memory estimation': the KV term is rescaled to the chosen cache type, not the native dtype.
     from llama_packer import vllm_estimate
 
     class FakeOne:
@@ -152,7 +150,6 @@ def test_estimate_vllm_kv_scales_with_cache_type(monkeypatch):
 
 
 def test_fit_params_logs_before_run(make_model, fit_params_block, monkeypatch, caplog):
-    # Validates: SPEC.md, 'Measurement via `llama-fit-params`': the measurement is announced before it runs, so a slow box is explainable.
     import subprocess
 
     m = make_model("pl")

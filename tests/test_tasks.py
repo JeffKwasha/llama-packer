@@ -26,18 +26,15 @@ from llama_packer.writer import KNOWN_CAPABILITIES, fallback_task
     (65536.0, 65536),
 ])
 def test_parse_ctx_size_accepts_ints_and_suffixes(raw, expected):
-    # Validates: SPEC.md, 'Context Tiers': min_context states a floor, as a positive int or a 128k/1M string
     assert _parse_ctx_size(raw) == expected
 
 
 @pytest.mark.parametrize("raw", [0, -1, "abc", "", None, True, [], {}])
 def test_parse_ctx_size_rejects_junk(raw):
-    # Validates: SPEC.md, 'Context Tiers': a context size is a positive integer or a 128k / 1M string; anything else is rejected
     assert _parse_ctx_size(raw) is None
 
 
-def test_task_declares_device_and_max_context():
-    # Validates: ARCH_ROLE_IS_OPERATOR_DATA — docs/profiles-authoring.md
+def test_task_declares_device_and_max_context():  # §ARCH_ROLE_IS_OPERATOR_DATA
     cat = TaskCatalogue.from_cfg({
         "spot": {"endpoint": CHAT, "device": 1,
                  "max_context": "8k", "min_context": "2k"},
@@ -51,7 +48,6 @@ def test_task_declares_device_and_max_context():
 
 
 def test_catalogue_parses_full_spec():
-    # Validates: SPEC.md, 'Usage categories (`tasks:`)': the tasks: catalogue is parsed from profiles.yaml.
     cat = catalogue({
         "coding": {"min_context": "128k", "min_parallel": 1,
                    "sacrifice": ["vision", "draft"]},
@@ -69,14 +65,12 @@ def test_catalogue_parses_full_spec():
 
 
 def test_catalogue_int_shorthand_is_min_context():
-    # Validates: SPEC.md, 'Usage categories (`tasks:`)': a bare integer is the category's min_context.
     cat = catalogue({"coding": 65536})
     assert cat.get("coding").min_context == 65536
     assert cat.get("coding").min_parallel == 1
 
 
 def test_catalogue_warns_and_drops_malformed_categories(caplog):
-    # Validates: SPEC.md, 'Usage categories (`tasks:`)': a malformed category is warned about and dropped.
     with caplog.at_level("WARNING"):
         cat = catalogue({
             "chat": {"min_context": "32k"},
@@ -92,14 +86,12 @@ def test_catalogue_warns_and_drops_malformed_categories(caplog):
 
 
 def test_catalogue_task_parallel_power():
-    # Validates: SPEC.md, 'Tasks (tasks:)': a task may carry parallel_power to override the matrix slot exponent for its own solve
     cat = catalogue({"coding": {"parallel_power": 1.2}})
     assert cat.get("coding").parallel_power == 1.2
     assert cat.get("chat").parallel_power is None
 
 
 def test_catalogue_rejects_bad_parallel_power(caplog):
-    # Validates: SPEC.md, 'Tasks (tasks:)': a parallel_power that is not a finite non-negative number is warned about and ignored, falling back to the matrix knob
     with caplog.at_level("WARNING"):
         cat = catalogue({"coding": {"parallel_power": -1},
                          "qa": {"parallel_power": "lots"},
@@ -111,7 +103,6 @@ def test_catalogue_rejects_bad_parallel_power(caplog):
 
 
 def test_catalogue_warns_on_unknown_capability(caplog):
-    # Validates: SPEC.md, 'Usage categories (`tasks:`)': an unknown capability is warned about and dropped.
     with caplog.at_level("WARNING"):
         cat = catalogue(
             {"qa": {"require": ["vision", "telepathy"]}})
@@ -121,7 +112,6 @@ def test_catalogue_warns_on_unknown_capability(caplog):
 
 
 def test_catalogue_empty_config_keeps_the_defaults():
-    # Validates: SPEC.md, 'Tasks': an empty tasks: section keeps the catalog defaults.
     assert not TaskCatalogue.from_cfg(None)
 
 
@@ -132,7 +122,6 @@ def test_known_capabilities_are_the_ladder_axes():
 
 
 def test_resolve_tasks_accepts_blessed_tags():
-    # Validates: SPEC.md, 'Usage categories (`tasks:`)': only the tags the catalogue declares become demands.
     cat = catalogue({"coding": {"min_context": "128k"},
                                    "chat": {"min_context": "64k"}})
     got = resolve_tasks(["coding", "chat"], cat)
@@ -140,13 +129,11 @@ def test_resolve_tasks_accepts_blessed_tags():
 
 
 def test_resolve_tasks_dedupes_repeats():
-    # Validates: SPEC.md, 'Usage categories (`tasks:`)': a repeated tag is one demand.
     cat = catalogue({"chat": {"min_context": "64k"}})
     assert [d.id for d in resolve_tasks(["chat", "chat"], cat)] == ["chat"]
 
 
-def test_resolve_tasks_ignores_unblessed_tag_with_warning(caplog):
-    # Validates: FLOW_TASK_UNKNOWN_WARNS_IGNORED — SPEC.md §Tasks
+def test_resolve_tasks_ignores_unblessed_tag_with_warning(caplog):  # §FLOW_TASK_UNKNOWN_WARNS_IGNORED
     cat = catalogue({"chat": {"min_context": "64k"}})
     with caplog.at_level("WARNING"):
         got = resolve_tasks(["chat", "code"], cat)
@@ -158,13 +145,11 @@ def test_resolve_tasks_ignores_unblessed_tag_with_warning(caplog):
 
 
 def test_resolve_tasks_accepts_bare_string():
-    # Validates: SPEC.md, 'Usage categories (`tasks:`)': a bare string is one tag.
     cat = catalogue({"chat": {"min_context": "64k"}})
     assert [d.id for d in resolve_tasks("chat", cat)] == ["chat"]
 
 
 def test_resolve_tasks_no_tags_means_no_demands(caplog):
-    # Validates: SPEC.md, 'Usage categories (`tasks:`)': no tags means no demands.
     cat = catalogue({"chat": {"min_context": "64k"}})
     assert resolve_tasks(None, cat) == ()
     with caplog.at_level("WARNING"):
@@ -328,13 +313,11 @@ def _id_cat() -> TaskCatalogue:
     (None, ""),
 ])
 def test_flags_label_subset_and_order(caps, expected):
-    # Validates: SPEC.md, 'Entry ids name the task, not the solve': the flag segment is the served capability set as first letters, in the fixed order t, i, v, a, s
     assert flags_label(caps) == expected
 
 
 
 def test_served_flags_drops_image_and_demoted_tools(make_model, tmp_path):
-    # Validates: SPEC.md, 'VRAM Allocation': the flag segment is what is served, not what was declared.
     (tmp_path / "vis-mmproj.gguf").write_bytes(b"x")
     m = make_model("vis", capabilities=["tools", "image", "video"],
                    mmproj={"file": "vis-mmproj.gguf", "capabilities": ["image"]})
@@ -361,7 +344,6 @@ def _profiles_with_usage() -> Profiles:
 
 
 def test_emit_id_names_heaviest_category_with_flags(make_model):
-    # Validates: SPEC.md, 'Output Format': the id names the heaviest satisfied category and the served flags.
     m = make_model("qwen38", context_length=262144,
                    capabilities=["tools", "image"])
     cat = catalogue(_profiles_with_usage().tasks_cfg)
@@ -378,7 +360,6 @@ def test_emit_id_names_heaviest_category_with_flags(make_model):
 def test_ids_stable_when_context_changes(make_model):
     # The whole point: a repack that moves the solve must not rename the id,
     # because opencode/hermes cache model ids at startup.
-    # Validates: SPEC.md, 'Output Format': the id does not move when the served context changes.
     m = make_model("qwen38", context_length=262144,
                    capabilities=["tools", "image"])
     profiles = _profiles_with_usage()
@@ -389,7 +370,7 @@ def test_ids_stable_when_context_changes(make_model):
     assert list(a["models"]) == list(b["models"]) == ["qwen38.coding.ti"]
 
 
-def test_untagged_gets_a_bare_id(make_model):
+def test_untagged_gets_a_bare_id(make_model):  # §FLOW_MODEL_FALLBACK_ENTRY
     """No category, no context segment -- just the model.
 
     Every model emits an id: an untagged one is served on the bare minimums
@@ -397,7 +378,6 @@ def test_untagged_gets_a_bare_id(make_model):
     the id; a repack that moved 182k to 180k must not rename the model out
     from under a client that cached it.
 
-    Validates: FLOW_MODEL_FALLBACK_ENTRY — SPEC.md §Tasks
     """
     m = make_model("plain", context_length=262144)
     config = emit_config([m], {"plain": [_variant(131072, ())]},
@@ -406,9 +386,8 @@ def test_untagged_gets_a_bare_id(make_model):
     assert config["models"]["plain"]["metadata"]["ctx_size"] == 131072
 
 
-def test_same_model_two_groups_disambiguated(make_model):
+def test_same_model_two_groups_disambiguated(make_model):  # §FLOW_ENTRY_ID_STABLE_ACROSS_REPACKS
     """
-    Validates: FLOW_ENTRY_ID_STABLE_ACROSS_REPACKS — SPEC.md §Output Format
     disambiguator describes the serving and never the solve.
     """
     # Two profile groups can land on the same category+flags; the first keeps
@@ -425,13 +404,12 @@ def test_same_model_two_groups_disambiguated(make_model):
                                       "qwen38.coding.ti-q8_0-vis"]
 
 
-def test_duplicate_ids_do_not_move_when_context_moves(make_model):
+def test_duplicate_ids_do_not_move_when_context_moves(make_model):  # §FLOW_ENTRY_ID_IGNORES_CONTEXT
     """The suffix must survive a repack that only changes VRAM.
 
     opencode/hermes cache ids at startup, so a context-derived suffix
     repoints a cached id at a different serving on every repack.
 
-    Validates: FLOW_ENTRY_ID_IGNORES_CONTEXT — SPEC.md §Output Format
     """
     m = make_model("qwen38", context_length=262144,
                    capabilities=["tools", "image"])
@@ -450,7 +428,6 @@ def test_duplicate_ids_do_not_move_when_context_moves(make_model):
 def test_category_slugged_for_the_id(make_model):
     # Operator category names must not leak invalid characters into the id
     # (opencode excludes '#', llama-swap needs routeable/YAML-safe keys).
-    # Validates: SPEC.md, 'Output Format': the category is slugged for the id.
     m = make_model("m", context_length=262144, capabilities=["tools"])
     profiles = Profiles({"defaults": {"cache_type": "q8_0", "parallel": 1}})
     v = _variant(80000, (Task("My Code!", CHAT, "chat"),))
@@ -458,10 +435,9 @@ def test_category_slugged_for_the_id(make_model):
     assert list(config["models"]) == ["m.my-code.t"]
 
 
-def test_unusable_category_name_falls_back_to_a_bare_id(make_model):
+def test_unusable_category_name_falls_back_to_a_bare_id(make_model):  # §FLOW_UNSLUGGABLE_NAME_DROPS_SEGMENT
     """A name that cannot survive slugging drops the segment, not the entry.
 
-    Validates: FLOW_UNSLUGGABLE_NAME_DROPS_SEGMENT — SPEC.md §Output Format
     segment, not the entry.
     """
     m = make_model("m", context_length=262144)
@@ -471,7 +447,7 @@ def test_unusable_category_name_falls_back_to_a_bare_id(make_model):
     assert list(config["models"]) == ["m"]
 
 
-def test_require_gates_existence(make_model, tmp_path):
+def test_require_gates_existence(make_model, tmp_path):  # §FLOW_REQUIRED_CAPABILITY_GATES_EXISTENCE
     """A model lacking a required capability does not satisfy the category.
 
     This is `require` and not `keep`: `keep` only forbids shedding, while a
@@ -480,7 +456,6 @@ def test_require_gates_existence(make_model, tmp_path):
     Planner.met_demands and went when that did, which briefly let a
     text-only model claim `require: [vision]`.
 
-    Validates: FLOW_REQUIRED_CAPABILITY_GATES_EXISTENCE — SPEC.md §Context Tiers
     honoured'.
     """
     from llama_packer.writer import Planner
@@ -505,13 +480,12 @@ def test_require_gates_existence(make_model, tmp_path):
     assert planner.can_meet(text_only, keeps)
 
 
-def test_shed_levels_are_prefixes_of_the_declared_order():
+def test_shed_levels_are_prefixes_of_the_declared_order():  # §FLOW_SACRIFICE_ORDER_DRIVES_LADDER
     """`sacrifice: [draft]` must try draft first, not vision.
 
     A category that would rather keep vision and give up its draft has its
     say in it.
 
-    Validates: FLOW_SACRIFICE_ORDER_DRIVES_LADDER — SPEC.md §Context Tiers
     category's own sacrifice order, not a global one.
     """
     # Cumulative along the declared order, then the default tail: a category
@@ -526,21 +500,19 @@ def test_shed_levels_are_prefixes_of_the_declared_order():
         frozenset(), frozenset({"vision"}), frozenset({"vision", "draft"}))
 
 
-def test_required_capabilities_are_never_shed():
+def test_required_capabilities_are_never_shed():  # §FLOW_REQUIRED_CAPABILITY_NEVER_SHED
     """
-    Validates: FLOW_REQUIRED_CAPABILITY_NEVER_SHED — SPEC.md §Context Tiers
     """
     order = writer.shed_levels(("vision",), required=frozenset({"vision"}))
     assert frozenset({"vision"}) not in order, order
 
 
-def test_unnamed_capabilities_come_last_not_first():
+def test_unnamed_capabilities_come_last_not_first():  # §FLOW_UNNAMED_CAPABILITIES_SHED_LAST
     """A category that names nothing still degrades, in the default order.
 
     Empty tuple is *no stated preference*, not *refuse to degrade* — the
     distinction matters.
 
-    Validates: FLOW_UNNAMED_CAPABILITIES_SHED_LAST — SPEC.md §Context Tiers
     shed last, in the order from `shed:`.
     """
     assert writer.shed_levels(()) == (
@@ -568,14 +540,13 @@ def test_fallback_is_a_bare_minimum_category():
 
 
 
-def test_keep_protects_from_shedding_without_gating_existence():
+def test_keep_protects_from_shedding_without_gating_existence():  # §FLOW_KEEP_FORBIDS_SHED_ONLY
     """`coding` refuses to drop MTP, but a model without MTP is still coding.
 
     Making this `require` would silently drop every coding model that has no
     draft companion -- a large share of the fleet -- which is why it needed
     a word of its own rather than a wider meaning for `require`.
 
-    Validates: FLOW_KEEP_FORBIDS_SHED_ONLY — SPEC.md §Context Tiers
     forbids shedding; only require gates existence.
     """
     d = Task("coding", CHAT, "chat", min_context=133120, keep=frozenset({"draft"}))
@@ -614,7 +585,6 @@ def _served_without_draft(demand):
 
 def test_keep_is_parsed_from_profiles():
     """
-    Validates: SPEC.md, `tasks:` block: `keep:` parses like `require:`.
     """
     profiles = Profiles({"defaults": {}, "tasks": {
         "coding": {"min_context": "128k", "keep": ["draft"],
@@ -628,10 +598,9 @@ def test_keep_is_parsed_from_profiles():
 
 
 
-def test_task_ids_resolve_to_declared_demands():
+def test_task_ids_resolve_to_declared_demands():  # §FLOW_TASK_DECLARED_ONLY
     """A sidecar's `tasks:` resolves to exactly what profiles.yaml declared.
 
-    Validates: FLOW_TASK_DECLARED_ONLY — SPEC.md §Tasks
     the sidecar tag; nothing infers or overrides it.
     """
     profiles = Profiles({"defaults": {}, "tasks": {
@@ -649,7 +618,6 @@ def test_task_ids_resolve_to_declared_demands():
 def test_usage_tag_not_declared_warns_and_is_ignored(caplog):
     """Only declared categories exist; an undeclared one cannot be invented.
 
-    Validates: docs/plans/requirement-trace.md #2 -- an undeclared tag
     warns and is ignored, so the categories in force are exactly the ones
     the operator wrote.
     """
@@ -664,10 +632,9 @@ def test_usage_tag_not_declared_warns_and_is_ignored(caplog):
         r.message for r in caplog.records]
 
 
-def test_usage_warnings_lead_with_the_sidecar_name(caplog):
+def test_usage_warnings_lead_with_the_sidecar_name(caplog):  # §FLOW_WARNING_NAMES_SIDECAR
     """Every `tasks:` warning is about one sidecar, so it names it first.
 
-    Validates: FLOW_WARNING_NAMES_SIDECAR — docs/development.md §Claims
     with the sidecar's name, so an operator can triage it by name.
     """
     import logging
@@ -684,8 +651,7 @@ def test_usage_warnings_lead_with_the_sidecar_name(caplog):
     assert all(m.startswith("s1:") for m in warned), warned
 
 
-def test_audio_cpp_task_must_match_the_model_task(make_model, caplog):
-    # Validates: ARCH_TASK_CATALOGUE_ONLY_VOCABULARY — SPEC.md §Tasks
+def test_audio_cpp_task_must_match_the_model_task(make_model, caplog):  # §ARCH_TASK_CATALOGUE_ONLY_VOCABULARY
     from llama_packer.discover import _warn_unsupported_values
 
     m = make_model("tts", tasks=["s2t"], audio_cpp={"family": "qwen3_tts",
@@ -697,10 +663,9 @@ def test_audio_cpp_task_must_match_the_model_task(make_model, caplog):
 
 
 
-def test_a_declared_task_id_is_arbitrary(make_model, tmp_path):
+def test_a_declared_task_id_is_arbitrary(make_model, tmp_path):  # §ARCH_TASK_ID_IS_DECLARED_DATA
     """A task id that appears nowhere in the code still serves.
 
-    Validates: ARCH_TASK_ID_IS_DECLARED_DATA — SPEC.md §Tasks
     in profiles; only the endpoint and scheduling role are checked.
     """
     arbitrary = "zq7-odd-job"
@@ -724,10 +689,9 @@ def test_a_declared_task_id_is_arbitrary(make_model, tmp_path):
     assert list(config["models"]) == [f"qwen3-8b.{arbitrary}"]
 
 
-def test_an_undeclared_task_id_fails(make_model, caplog):
+def test_an_undeclared_task_id_fails(make_model, caplog):  # §ARCH_TASK_ID_IS_DECLARED_DATA
     """The same arbitrary id, undeclared, is not a task.
 
-    Validates: ARCH_TASK_ID_IS_DECLARED_DATA — SPEC.md §Tasks
     declared catalogue warns and produces no task entry.
     """
     declared = "chat"

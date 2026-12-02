@@ -69,38 +69,32 @@ def test_value_big_stretch_beats_slots():
 
 
 def test_floor_explicit_min_context_wins():
-    # Validates: SPEC.md, 'Context Tiers': Per-model minimum useful context: the hard floor of the (ctx, slots).
     v = _view(min_context=65536, context_length=262144)
     assert resolve_min_ctx(v, pin_ctx=262144) == 65536
 
 
 def test_floor_pin_is_its_own_floor():
-    # Validates: SPEC.md, 'Context Tiers': Per-model minimum useful context: the hard floor of the (ctx, slots).
     v = _view(context_length=200000)
     assert resolve_min_ctx(v, pin_ctx=200000) == 200000
 
 
 def test_floor_pin_below_explicit_warns_and_honours_pin(caplog):
-    # Validates: SPEC.md, 'Context Tiers': Per-model minimum useful context: the hard floor of the (ctx, slots).
     v = _view(min_context=131072)
     assert resolve_min_ctx(v, pin_ctx=65536) == 131072
     assert any("floor unmet" in r.message for r in caplog.records)
 
 
 def test_floor_tools_get_agentic_floor():
-    # Validates: SPEC.md, 'Context Tiers': Per-model minimum useful context: the hard floor of the (ctx, slots).
     v = _view(capabilities=["tools"])
     assert resolve_min_ctx(v, tools_min_ctx=131072) == 131072
 
 
 def test_floor_non_tools_get_half_max():
-    # Validates: SPEC.md, 'Context Tiers': Per-model minimum useful context: the hard floor of the (ctx, slots).
     v = _view()
     assert resolve_min_ctx(v) == 131072  # 262144 // 2
 
 
 def test_floor_explicit_cli_flag_overrides_defaults():
-    # Validates: SPEC.md, 'Context Tiers': Per-model minimum useful context: the hard floor of the (ctx, slots).
     v = _view(capabilities=["tools"])
     assert resolve_min_ctx(v, fallback_min_ctx=65536,
                            fallback_explicit=True) == 65536
@@ -110,14 +104,12 @@ def test_floor_explicit_cli_flag_overrides_defaults():
 
 
 def test_floor_explicit_cli_flag_never_beats_sidecar_key():
-    # Validates: SPEC.md, 'Context Tiers': Per-model minimum useful context: the hard floor of the (ctx, slots).
     v = _view(min_context=200000, capabilities=["tools"])
     assert resolve_min_ctx(v, fallback_min_ctx=65536,
                            fallback_explicit=True) == 200000
 
 
 def test_floor_garbage_min_context_ignored(caplog):
-    # Validates: SPEC.md, 'Context Tiers': Per-model minimum useful context: the hard floor of the (ctx, slots).
     v = _view(min_context="lots", capabilities=["tools"])
     assert resolve_min_ctx(v, tools_min_ctx=65536) == 65536
     assert any("not a positive integer" in r.message for r in caplog.records)
@@ -132,7 +124,6 @@ def test_knobs_auto_parallel_defaults_on():
 
 
 def test_knobs_auto_parallel_disable():
-    # Validates: SPEC.md, 'Knobs (matrix section keys)': auto_parallel defaults to true; false turns it off fleet-wide
     assert MatrixKnobs.from_cfg({"auto_parallel": False}).auto_parallel is False
     assert MatrixKnobs.from_cfg({"auto_parallel": "off"}).auto_parallel is False
 
@@ -166,7 +157,6 @@ def _planner(model, matrix_extra=None):
 def test_plan_picks_two_slots_over_stretch(make_model):
     # floor 8k (explicit), cap = design default 32k. p1 affords 32k, p2
     # affords 32k, p3 affords 16k: 2x32k wins on score.
-    # Validates: SPEC.md, 'Context Management': Plan serving variants for every model.
     m = make_model("ap", backend="llama-server", role="chat",
                    min_context=8192)
     del m.frontmatter["context_length"]  # unpinned: no serving pin
@@ -188,7 +178,6 @@ def test_plan_stretch_wins_when_second_slot_too_thin(make_model):
 
 
 def test_task_parallel_power_overrides_the_matrix_knob(make_model):
-    # Validates: SPEC.md, 'Tasks (tasks:)': parallel_power is per task — a low B keeps the context, a high B buys slots, off the same model and VRAM
     m = make_model("ap", backend="llama-server", role="chat",
                    tasks=["coding", "describe"])
     del m.frontmatter["context_length"]
@@ -219,7 +208,6 @@ def test_task_parallel_power_overrides_the_matrix_knob(make_model):
 def test_plan_pinned_ctx_searches_slots_only(make_model):
     # Fixture default context_length=32768 is a serving pin: ctx is fixed,
     # the search runs over p alone. Both p1/p2 afford the pin → p2 wins.
-    # Validates: SPEC.md, 'Context Management': Plan serving variants for every model.
     m = make_model("ap", backend="llama-server", role="chat")
     _scripted_by_parallel(m, {1: 32768, 2: 32768, 3: 16384})
     variants = _planner(m).plan()["ap"]
@@ -227,13 +215,12 @@ def test_plan_pinned_ctx_searches_slots_only(make_model):
     assert variants[0].ctx_size == 32768
 
 
-def test_design_max_is_a_ceiling_not_a_floor(make_model):
+def test_design_max_is_a_ceiling_not_a_floor(make_model):  # §FLOW_MAX_CONTEXT_ONLY_PIN
     """context_length: is what the model was built for, not what to serve.
 
     The floor is half the design context, and with VRAM to spare the slot
     count rises while the served context holds at the design cap.
 
-    Validates: FLOW_MAX_CONTEXT_ONLY_PIN — SPEC.md §Context calculation formula
     ceiling applied when serving, never a floor.
     """
     # Plentiful VRAM: the model holds its 32768 cap at two slots as well as
@@ -250,10 +237,9 @@ def test_design_max_is_a_ceiling_not_a_floor(make_model):
     assert variants[0].ctx_size == 32768, "while holding the design cap"
 
 
-def test_explicit_max_context_still_pins_and_floors(make_model):
+def test_explicit_max_context_still_pins_and_floors(make_model):  # §FLOW_MAX_CONTEXT_ONLY_PIN
     """--max-context is a real pin, so the old behaviour survives there.
 
-    Validates: FLOW_MAX_CONTEXT_ONLY_PIN — SPEC.md §Context calculation formula
     """
     m = make_model("ap", backend="llama-server", role="chat")
     _scripted_by_parallel(m, {1: 32768, 2: 16384})
@@ -265,7 +251,6 @@ def test_explicit_max_context_still_pins_and_floors(make_model):
 
 
 def test_plan_floor_unreachable_emits_nothing(make_model):
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': a rung that does not fit is not a candidate; the next along the order is tried
     m = make_model("ap", backend="llama-server", role="chat",
                    min_context=999999)
     del m.frontmatter["context_length"]
@@ -274,7 +259,6 @@ def test_plan_floor_unreachable_emits_nothing(make_model):
 
 
 def test_plan_floor_unreachable_solves_once(make_model):
-    # Validates: SPEC.md, 'VRAM gating and reservation notes': the solve runs once per model, not once per rung
     """An unaffordable model is not emitted, and not warned about twice.
 
     The probe count moved from one to one-per-axis -- solve_rung walks the
@@ -301,7 +285,6 @@ def test_plan_floor_unreachable_solves_once(make_model):
 
 
 def test_plan_sidecar_parallel_pin_skips_solve(make_model):
-    # Validates: SPEC.md, 'Knobs (matrix section keys)': a sidecar parallel: pin opts that model out of the auto-parallel solve
     m = make_model("ap", backend="llama-server", role="chat", parallel=2)
     del m.frontmatter["context_length"]
     _scripted_by_parallel(m, {1: 32768, 2: 32768, 3: 32768})
@@ -311,7 +294,6 @@ def test_plan_sidecar_parallel_pin_skips_solve(make_model):
 
 
 def test_plan_profile_parallel_pin_skips_solve(make_model):
-    # Validates: SPEC.md, 'Knobs (matrix section keys)': a sidecar parallel: pin opts that model out of the auto-parallel solve
     m = make_model("ap", backend="llama-server", role="chat")
     del m.frontmatter["context_length"]
     # The planner now probes at the pinned slot count as well, so the fake
@@ -326,7 +308,6 @@ def test_plan_profile_parallel_pin_skips_solve(make_model):
 
 
 def test_plan_auto_parallel_off_keeps_today(make_model):
-    # Validates: SPEC.md, 'Knobs (matrix section keys)': with auto_parallel off the model keeps today's serving
     m = make_model("ap", backend="llama-server", role="chat",
                    min_context=8192)
     del m.frontmatter["context_length"]
@@ -340,7 +321,6 @@ def test_plan_auto_parallel_off_keeps_today(make_model):
 
 
 def test_plan_non_chat_backend_untouched(make_model):
-    # Validates: SPEC.md, 'Knobs (matrix section keys)': only chat models
     # without a parallel pin on llama-server and vLLM enter the
     # auto-parallel solve.
     from llama_packer import roles
@@ -356,7 +336,6 @@ def test_plan_non_chat_backend_untouched(make_model):
 
 
 def test_emit_parallel_in_cmd_and_metadata(make_model):
-    # Validates: SPEC.md, 'Output Format': the served slot count reaches the command and the entry's metadata
     m = make_model("ap", backend="llama-server", role="chat",
                    min_context=8192)
     del m.frontmatter["context_length"]
@@ -371,7 +350,6 @@ def test_emit_parallel_in_cmd_and_metadata(make_model):
 
 
 def test_emit_vllm_max_num_seqs(make_model):
-    # Validates: docs/backends/vllm.md, 'Command shape': the slot count maps to --max-num-seqs
     m = make_model("ap", backend="vllm", hf_repo="org/model", role="chat",
                    min_context=8192)
     del m.frontmatter["context_length"]
@@ -426,8 +404,7 @@ def _planner_with_pools(model, pools):
                    matrix_cfg={"auto_parallel": True})
 
 
-def test_default_pool_spare_reduces_the_emitted_pool(make_model):
-    # Validates: FLOW_POOL_SPARE_REDUCES_POOL — docs/profiles-authoring.md
+def test_default_pool_spare_reduces_the_emitted_pool(make_model):  # §FLOW_POOL_SPARE_REDUCES_POOL
     from llama_packer.writer import Planner
 
     m = make_model("ap", backend="llama-server", role="chat",
@@ -452,7 +429,6 @@ def test_plan_pools_spare_override_applies(make_model):
 
 def test_serving_pin_rejects_non_positive():
     # in parallel_value); treat it as absent instead
-    # Validates: SPEC.md, 'Context Tiers': Explicitly pinned serving ctx.
     p = Planner.__new__(Planner)
     p.max_context = None
     assert p._serving_pin(_view(context_length=0)) is None
@@ -461,12 +437,11 @@ def test_serving_pin_rejects_non_positive():
     assert p._serving_pin(_view()) is None
 
 
-def test_serving_pin_ignores_the_design_max():
+def test_serving_pin_ignores_the_design_max():  # §FLOW_MAX_CONTEXT_ONLY_PIN
     """context_length is a ceiling; --max-context is the pin.
 
     min_context: is a separate key, for expressing a serving floor.
 
-    Validates: FLOW_MAX_CONTEXT_ONLY_PIN — SPEC.md §Context calculation formula
     """
     p = Planner.__new__(Planner)
     p.max_context = 0
@@ -477,7 +452,7 @@ def test_serving_pin_ignores_the_design_max():
 
 
 
-def test_category_floor_beats_the_tools_heuristic():
+def test_category_floor_beats_the_tools_heuristic():  # §FLOW_CATEGORY_BEATS_TOOLS_HEURISTIC
     """Declaring the work must not make the model less satisfiable.
 
     `resolve_min_ctx` fell back to tools_min_ctx (131072) for any model
@@ -487,17 +462,15 @@ def test_category_floor_beats_the_tools_heuristic():
     its own category's min_parallel of 2 -- declaring it aux made it strictly
     harder to serve.
 
-    # Validates: FLOW_CATEGORY_BEATS_TOOLS_HEURISTIC — SPEC.md §Context calculation formula
     """
     view = _view(capabilities=["tools", "image"])
     assert resolve_min_ctx(view) == 131072          # untagged: unchanged
     assert resolve_min_ctx(view, category_floor=81920) == 81920
 
 
-def test_category_floor_never_overrides_the_operator():
+def test_category_floor_never_overrides_the_operator():  # §FLOW_OPERATOR_FLOORS_OUTRANK_CATEGORY
     """`min_context:` and --max-context are the operator's, not a guess.
 
-    Validates: FLOW_OPERATOR_FLOORS_OUTRANK_CATEGORY — SPEC.md §Context calculation formula
     """
     view = _view(capabilities=["tools"], min_context=200000)
     assert resolve_min_ctx(view, category_floor=81920) == 200000
@@ -509,14 +482,12 @@ def test_category_floor_never_overrides_the_operator():
 def test_multi_category_takes_the_heaviest():
     """`usage: [coding, chat]` serves at coding's window, not chat's.
 
-    Validates: SPEC.md, `usage:`: each satisfiable category emits its own entry.
     """
     view = _view(capabilities=["tools"])
     assert resolve_min_ctx(view, category_floor=133120) == 133120
 
 
-def test_cpu_served_chat_prices_slots_in_its_host_allocation(make_model):
-    # Validates: FLOW_CPU_CHAT_SLOTS_USE_HOST_BUDGET — SPEC.md §VRAM Allocation
+def test_cpu_served_chat_prices_slots_in_its_host_allocation(make_model):  # §FLOW_CPU_CHAT_SLOTS_USE_HOST_BUDGET
     # context and parallel inside its role's allocation in its pool.
     from llama_packer.profiles import Profiles as _P
     model = make_model("cpu-chat", role="chat", device="cpu",

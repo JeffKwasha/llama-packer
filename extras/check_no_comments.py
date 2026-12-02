@@ -37,14 +37,16 @@ DIRECTIVE = re.compile(
 )
 TAXID = re.compile(r"\b(?:USER|ARCH|FLOW|DEPLOY)_[A-Z0-9_]+\b")
 CITATION = re.compile(
-    r"Validates\s*:|SPEC\s*§|SPEC\.md\s*§|docs/\S*\s*§|SPEC\.md\s*,|"
+    r"SPEC\s*§|SPEC\.md\s*§|docs/\S*\s*§|SPEC\.md\s*,|"
     r"docs/\S+\s*,|SPEC\s+§|SPEC\.md\b|docs/",
     re.IGNORECASE,
 )
 
 
 def allowed(text: str) -> bool:
-    """Tool directive or required taxonomy-citation comment."""
+    """Tool directive, taxonomy citation, or `comment-lint: allow`."""
+    if re.search(r"\bValidates\s*:", text, re.IGNORECASE):
+        return False  # `Validates:` removed; use `§ID`.
     return bool(
         SHEBANG.match(text)
         or DIRECTIVE.match(text)

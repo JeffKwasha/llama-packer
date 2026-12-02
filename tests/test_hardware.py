@@ -47,8 +47,7 @@ def _proc_fixture(monkeypatch, tmp_path, *, zoneinfo=_ZONEINFO,
     monkeypatch.setattr(hardware, "_find_llama_swap_pid", lambda: None)
 
 
-def test_pressure_zone_from_zoneinfo(monkeypatch, tmp_path, caplog):
-    # Validates: FLOW_PRESSURE_ZONE_SOURCE_PRECEDENCE — SPEC.md §Host pool
+def test_pressure_zone_from_zoneinfo(monkeypatch, tmp_path, caplog):  # §FLOW_PRESSURE_ZONE_SOURCE_PRECEDENCE
     """The zone `high` sum feeds the sysctl arm, raised to the
     min_free_kbytes floor when the watermark sum is lower."""
     # 300 kB of high-watermarks < the 1024 kB floor → the floor wins.
@@ -66,8 +65,7 @@ def test_pressure_zone_from_zoneinfo(monkeypatch, tmp_path, caplog):
     assert hp.pressure_zone_mb == 4000000 // 1024
 
 
-def test_pressure_zone_fallback_is_logged(monkeypatch, tmp_path, caplog):
-    # Validates: FLOW_PRESSURE_ZONE_SOURCE_PRECEDENCE — SPEC.md §Host pool
+def test_pressure_zone_fallback_is_logged(monkeypatch, tmp_path, caplog):  # §FLOW_PRESSURE_ZONE_SOURCE_PRECEDENCE
     """unreadable zoneinfo is the declared fallback trigger: 25% of total,
     and the log names the arm — a silent fallback is a bug."""
     _proc_fixture(monkeypatch, tmp_path, zoneinfo="no zones here\n")
@@ -78,8 +76,7 @@ def test_pressure_zone_fallback_is_logged(monkeypatch, tmp_path, caplog):
     assert any("fallback-25" in r.message for r in caplog.records)
 
 
-def test_pressure_zone_override_asserted(monkeypatch, tmp_path):
-    # Validates: FLOW_PRESSURE_ZONE_SOURCE_PRECEDENCE — SPEC.md §Host pool
+def test_pressure_zone_override_asserted(monkeypatch, tmp_path):  # §FLOW_PRESSURE_ZONE_SOURCE_PRECEDENCE
     _proc_fixture(monkeypatch, tmp_path)
     hp = HostProfile.detect(yaml_hw={"host_pressure": "4G"})
     assert hp.pressure_zone_mb == 4096
@@ -90,8 +87,7 @@ def test_pressure_zone_override_asserted(monkeypatch, tmp_path):
     assert hp.provenance["pressure"] == "fallback-25%"
 
 
-def test_host_pool_mixed_terms(monkeypatch, tmp_path):
-    # Validates: FLOW_HOST_POOL_MIXED_TERMS — SPEC.md §Host pool
+def test_host_pool_mixed_terms(monkeypatch, tmp_path):  # §FLOW_HOST_POOL_MIXED_TERMS
     """Both terms bind: the pool is the smaller of sys_free and the
     service cgroup headroom."""
     _proc_fixture(monkeypatch, tmp_path)
@@ -109,8 +105,7 @@ def test_host_pool_mixed_terms(monkeypatch, tmp_path):
     assert hp.provenance["cgroup"] == "detected"
 
 
-def test_host_pool_overrides_arm(monkeypatch, tmp_path):
-    # Validates: FLOW_HOST_POOL_MIXED_TERMS — SPEC.md §Host pool
+def test_host_pool_overrides_arm(monkeypatch, tmp_path):  # §FLOW_HOST_POOL_MIXED_TERMS
     _proc_fixture(monkeypatch, tmp_path)
     hp = HostProfile.detect(yaml_hw={"host_pool": "16G"})
     assert hp.pool_mb == 16 * 1024
@@ -121,8 +116,7 @@ def test_host_pool_overrides_arm(monkeypatch, tmp_path):
     assert hp.provenance["pool"] == "sys_free"
 
 
-def test_cgroup_missing_service_skips_term(monkeypatch, tmp_path, caplog):
-    # Validates: FLOW_SERVICE_CGROUP_CAPS_HOST_POOL — SPEC.md §Host pool
+def test_cgroup_missing_service_skips_term(monkeypatch, tmp_path, caplog):  # §FLOW_SERVICE_CGROUP_CAPS_HOST_POOL
     _proc_fixture(monkeypatch, tmp_path)
     with caplog.at_level("WARNING"):
         hp = HostProfile.detect(stable=False)
@@ -132,8 +126,7 @@ def test_cgroup_missing_service_skips_term(monkeypatch, tmp_path, caplog):
     assert any("skipped-cgroup" in r.message for r in caplog.records)
 
 
-def test_host_pool_clamps_to_zero(monkeypatch, tmp_path):
-    # Validates: FLOW_HOST_POOL_CLAMPS_TO_ZERO — SPEC.md §Host pool
+def test_host_pool_clamps_to_zero(monkeypatch, tmp_path):  # §FLOW_HOST_POOL_CLAMPS_TO_ZERO
     """sys_free may go negative (requirement 8); the POOL is where the
     floor lives — a squeezed box plans no CPU models rather than a
     negative budget."""
@@ -175,14 +168,12 @@ def boom(*_a, **_k):
 
 
 def test_vendor_prefers_amd_smi(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect the GPU vendor: ``"amd"``.
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(0, "{}"))))
     assert hardware.detect_gpu_vendor() == "amd"
 
 
 def test_vendor_falls_back_to_rocminfo(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect the GPU vendor: ``"amd"``.
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                rocm=Completed(0))))
@@ -190,7 +181,6 @@ def test_vendor_falls_back_to_rocminfo(monkeypatch):
 
 
 def test_vendor_falls_back_to_nvidia(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect the GPU vendor: ``"amd"``.
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                rocm=Completed(1),
@@ -199,7 +189,6 @@ def test_vendor_falls_back_to_nvidia(monkeypatch):
 
 
 def test_vendor_nvidia_without_output_is_cpu(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect the GPU vendor: ``"amd"``.
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                rocm=Completed(1),
@@ -208,21 +197,18 @@ def test_vendor_nvidia_without_output_is_cpu(monkeypatch):
 
 
 def test_vendor_nothing_available_is_cpu(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect the GPU vendor: ``"amd"``.
     monkeypatch.setattr(hardware.subprocess, "run", stub_run(tool_dispatch()))
     assert hardware.detect_gpu_vendor() == "cpu"
 
 
 
 def test_env_var_amd(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Return the vendor env var used to pin a process to a GPU device. ROCm uses ROCR_VISIBLE_DEVICES; NVIDIA uses CUDA_VISIBLE_DEVICES.
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(0, "{}"))))
     assert hardware.detect_gpu_env_var() == "ROCR_VISIBLE_DEVICES"
 
 
 def test_env_var_nvidia(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Return the vendor env var used to pin a process to a GPU device. ROCm uses ROCR_VISIBLE_DEVICES; NVIDIA uses CUDA_VISIBLE_DEVICES.
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                nvidia=Completed(0, "8192"))))
@@ -230,7 +216,6 @@ def test_env_var_nvidia(monkeypatch):
 
 
 def test_env_var_inconclusive_defaults_to_rocm(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Return the vendor env var used to pin a process to a GPU device. ROCm uses ROCR_VISIBLE_DEVICES; NVIDIA uses CUDA_VISIBLE_DEVICES.
     monkeypatch.setattr(hardware.subprocess, "run", stub_run(tool_dispatch()))
     assert hardware.detect_gpu_env_var() == "ROCR_VISIBLE_DEVICES"
 
@@ -250,7 +235,6 @@ def test_nvidia_vram_sentinels(monkeypatch, out, expected):
 
 
 def test_amd_vram_from_amd_smi_json(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect VRAM via AMD tools. Returns MiB or None.
     payload = '{"gpu_data":[{"mem_usage":{"total_vram":{"value":24576}}}]}'
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(0, payload))))
@@ -259,7 +243,6 @@ def test_amd_vram_from_amd_smi_json(monkeypatch):
 
 
 def test_baseline_from_amd_smi(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect baseline VRAM in MiB already consumed by the driver/compositor. This is the VRAM *used* before any model is loaded (kernel driver,.
     payload = '{"gpu_data":[{"mem_usage":{"used_vram":{"value":1234}}}]}'
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(0, payload))))
@@ -267,7 +250,6 @@ def test_baseline_from_amd_smi(monkeypatch):
 
 
 def test_baseline_from_nvidia(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect baseline VRAM in MiB already consumed by the driver/compositor. This is the VRAM *used* before any model is loaded (kernel driver,.
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                nvidia=Completed(0, "512"))))
@@ -275,7 +257,6 @@ def test_baseline_from_nvidia(monkeypatch):
 
 
 def test_baseline_nvidia_not_supported_is_zero(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect baseline VRAM in MiB already consumed by the driver/compositor. This is the VRAM *used* before any model is loaded (kernel driver,.
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                nvidia=Completed(0, "Not Supported"))))
@@ -283,14 +264,12 @@ def test_baseline_nvidia_not_supported_is_zero(monkeypatch):
 
 
 def test_baseline_no_tools_is_zero(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect baseline VRAM in MiB already consumed by the driver/compositor. This is the VRAM *used* before any model is loaded (kernel driver,.
     monkeypatch.setattr(hardware.subprocess, "run", stub_run(tool_dispatch()))
     assert hardware.detect_vram_baseline_mb() == 0
 
 
 
 def test_system_ram_parsed_from_free(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Get total system RAM in MiB (for unified memory fallback).
     out = ("              total        used        free\n"
            "Mem:          131072       1000       90000\n")
     monkeypatch.setattr(hardware.subprocess, "run",
@@ -299,21 +278,18 @@ def test_system_ram_parsed_from_free(monkeypatch):
 
 
 def test_pool_prefers_discrete_amd(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect the memory pool available to models. Returns ``(pool_mb.
     monkeypatch.setattr(hardware, "_detect_vram_amd", lambda: 24576)
     monkeypatch.setattr(hardware, "_detect_vram_nvidia", lambda: 8192)
     assert hardware._detect_pool_mb() == (24576, False)
 
 
 def test_pool_uses_discrete_nvidia(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect the memory pool available to models. Returns ``(pool_mb.
     monkeypatch.setattr(hardware, "_detect_vram_amd", lambda: None)
     monkeypatch.setattr(hardware, "_detect_vram_nvidia", lambda: 8192)
     assert hardware._detect_pool_mb() == (8192, False)
 
 
 def test_pool_unified_when_nvidia_reports_na(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect the memory pool available to models. Returns ``(pool_mb.
     monkeypatch.setattr(hardware, "_detect_vram_amd", lambda: None)
     monkeypatch.setattr(hardware, "_detect_vram_nvidia", lambda: None)
     monkeypatch.setattr(hardware, "_detect_system_ram_mb", lambda: 122880)
@@ -323,7 +299,6 @@ def test_pool_unified_when_nvidia_reports_na(monkeypatch):
 
 
 def test_pool_falls_back_to_system_ram_without_tools(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect the memory pool available to models. Returns ``(pool_mb.
     monkeypatch.setattr(hardware, "_detect_vram_amd", lambda: None)
     monkeypatch.setattr(hardware, "_detect_vram_nvidia", lambda: None)
     monkeypatch.setattr(hardware, "_detect_system_ram_mb", lambda: 65536)
@@ -332,7 +307,6 @@ def test_pool_falls_back_to_system_ram_without_tools(monkeypatch):
 
 
 def test_pool_raises_clean_systemexit_when_undetectable(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect the memory pool available to models. Returns ``(pool_mb.
     monkeypatch.setattr(hardware, "_detect_vram_amd", lambda: None)
     monkeypatch.setattr(hardware, "_detect_vram_nvidia", lambda: None)
     monkeypatch.setattr(hardware.subprocess, "run", stub_run(tool_dispatch()))
@@ -343,26 +317,22 @@ def test_pool_raises_clean_systemexit_when_undetectable(monkeypatch):
 
 
 def test_detect_vram_mb_returns_pool_total(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Detect VRAM budget in MiB (pool total, reserve folded by caller).
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (12345, True))
     assert hardware.detect_vram_mb() == 12345
 
 
 
 def test_from_args_explicit_vram_skips_detection(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Construct profile with precedence: explicit args > YAML > auto-detect.
     monkeypatch.setattr(hardware, "_detect_pool_mb", boom)
     assert GpuProfile.from_args(vram="32G").vram_mb == 32 * 1024
 
 
 def test_from_args_yaml_vram_used_when_no_cli(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Construct profile with precedence: explicit args > YAML > auto-detect.
     monkeypatch.setattr(hardware, "_detect_pool_mb", boom)
     assert GpuProfile.from_args(yaml_hw={"vram": "16G"}).vram_mb == 16 * 1024
 
 
 def test_from_args_autodetects_when_unset(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Construct profile with precedence: explicit args > YAML > auto-detect.
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (24576, False))
     p = GpuProfile.from_args()
     assert p.vram_mb == 24576
@@ -370,7 +340,6 @@ def test_from_args_autodetects_when_unset(monkeypatch):
 
 
 def test_from_args_family_precedence():
-    # Validates: SPEC.md, 'Hardware Detection': Construct profile with precedence: explicit args > YAML > auto-detect.
     assert GpuProfile.from_args(vram="1G", gpu_family="rocm7",
                                 yaml_hw={"gpu_family": "cuda12"}).family == "rocm7"
     assert GpuProfile.from_args(vram="1G",
@@ -379,28 +348,24 @@ def test_from_args_family_precedence():
 
 
 def test_from_args_yaml_baseline_when_no_cli():
-    # Validates: SPEC.md, 'Hardware Detection': Construct profile with precedence: explicit args > YAML > auto-detect.
     p = GpuProfile.from_args(vram="1G", yaml_hw={"baseline_mb": "4G"})
     assert p.baseline_mb == 4 * 1024
 
 
 def test_from_args_cli_baseline_beats_yaml():
     # Documented contract: explicit args > YAML > auto-detect.
-    # Validates: SPEC.md, 'Hardware Detection': Construct profile with precedence: explicit args > YAML > auto-detect.
     p = GpuProfile.from_args(vram="1G", baseline="2G",
                              yaml_hw={"baseline_mb": "4G"})
     assert p.baseline_mb == 2 * 1024
 
 
 def test_from_args_unified_folds_default_system_reserve(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Construct profile with precedence: explicit args > YAML > auto-detect.
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
     p = GpuProfile.from_args()
     assert p.baseline_mb == max(0, _UNIFIED_SYSTEM_RESERVE_DEFAULT - _RESERVE_SYSTEM)
 
 
 def test_from_args_unified_system_knob_cli_beats_yaml(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Construct profile with precedence: explicit args > YAML > auto-detect.
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
     p = GpuProfile.from_args(unified_system_mb="16G",
                              yaml_hw={"unified_system_mb": "32G"})
@@ -408,7 +373,6 @@ def test_from_args_unified_system_knob_cli_beats_yaml(monkeypatch):
 
 
 def test_from_args_explicit_baseline_disables_unified_folding(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Construct profile with precedence: explicit args > YAML > auto-detect.
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
     p = GpuProfile.from_args(baseline="2G")
     assert p.baseline_mb == 2 * 1024
@@ -416,7 +380,6 @@ def test_from_args_explicit_baseline_disables_unified_folding(monkeypatch):
 
 
 def test_detect_discrete_keeps_measured_baseline(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Auto-detect local GPU hardware.
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (24576, False))
     monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: 777)
     p = GpuProfile.detect()
@@ -424,7 +387,6 @@ def test_detect_discrete_keeps_measured_baseline(monkeypatch):
 
 
 def test_detect_unified_folds_system_reserve(monkeypatch):
-    # Validates: SPEC.md, 'Hardware Detection': Auto-detect local GPU hardware.
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
     monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: 0)
     p = GpuProfile.detect()

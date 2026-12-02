@@ -32,7 +32,7 @@ non-obvious decisions go in `docs/adr/`. Enforced by ratchet
    `# ruff`, `# flake8`, `# coding`, `# isort`, `# nocover`, `# pyright`);
    taxonomy citations (`# Validates: ID`, `(USER|ARCH|FLOW|DEPLOY)_...`,
    `SPEC §…`, `SPEC.md`, `docs/…`, `SPEC.md, 'Section'`, `docs/…, 'Section'`);
-   required test `# Validates:` (`extras/check_trace.py`).
+   name-line `§ID` (`extras/check_trace.py`); `Validates:`→error.
 4. Provide **taxonomy citations** for code lacking them (one-line docstring
    or allowlisted comment; ID or `SPEC §section`/`docs/… §section`; glue
    code may cite a broad requirement; don't invent registry IDs —

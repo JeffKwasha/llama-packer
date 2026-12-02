@@ -20,8 +20,13 @@ ROW_RE = re.compile(
 TEST_RE = re.compile(r"`(test_[A-Za-z0-9_]+)`")
 
 
+CITE_RE = re.compile(
+    r"§\s*\b((?:USER|ARCH|FLOW|DEPLOY)_[A-Z0-9_]+)\b")
+VALIDATES_RE = re.compile(r"Validates\s*:", re.IGNORECASE)
+
+
 def scan_tests() -> tuple[set[str], dict[str, set[str]]]:
-    """Defined tests and the IDs each one cites in its own source segment."""
+    """Defined tests and IDs each cites (`§ID`, anywhere incl. the name line)."""
     defined: set[str] = set()
     cited: dict[str, set[str]] = {}
     for path in (ROOT / "tests").rglob("*.py"):
@@ -32,9 +37,9 @@ def scan_tests() -> tuple[set[str], dict[str, set[str]]]:
                 continue
             defined.add(node.name)
             source = ast.get_source_segment(text, node) or ""
-            ids = set(re.findall(
-                r"Validates:[^\n]*?\b((?:USER|ARCH|FLOW|DEPLOY)_[A-Z0-9_]+)",
-                source))
+            ids = set(CITE_RE.findall(source))
+            if VALIDATES_RE.search(source):
+                ids.add('Validates')
             cited[node.name] = ids
     return defined, cited
 
