@@ -17,6 +17,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+NONCANONICAL = {"todo.md", "todo", "history", "histories", "log", "status"}
+GENERATED = {"docs/requirement-index.md"}
+
+
+def canonical(f: str) -> bool:
+    if not (f == "SPEC.md" or f.startswith("docs/")):
+        return False
+    if f.startswith("docs/plans/") or f == "docs/plans":
+        return False
+    if f in GENERATED or f in NONCANONICAL:
+        return False
+    name = f.rsplit("/", 1)[-1]
+    if name in NONCANONICAL or name.rsplit(".", 1)[0] in NONCANONICAL:
+        return False
+    return True
+
 
 def slug(s: str) -> str:
     s = re.sub(r"[`*_~]", "", s).strip()
@@ -62,9 +78,7 @@ def main() -> int:
     errors: list[str] = []
     allids: list[tuple[str, str, int, int, str]] = []
     for f in files:
-        if not (f == "SPEC.md" or f.startswith("docs/")):
-            continue
-        if f == "docs/requirement-index.md":
+        if not canonical(f):
             continue
         hs = derive(f)
         for ident, path, ln, lvl, title in hs:

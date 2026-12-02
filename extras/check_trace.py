@@ -16,7 +16,7 @@ EXTRAS = ROOT / "extras"
 if str(EXTRAS) not in sys.path:
     sys.path.insert(0, str(EXTRAS))
 
-from check_taxonomy_headings import derive, slug  # noqa: E402
+from check_taxonomy_headings import canonical, derive, slug  # noqa: E402
 
 INDEX = ROOT / "docs/requirement-index.md"
 GENERATED = {"docs/requirement-index.md"}
@@ -48,9 +48,7 @@ def tracked_docs() -> list[str]:
     files = subprocess.run(
         ["git", "-C", str(ROOT), "ls-files", "*.md"],
         capture_output=True, text=True, check=True).stdout.split()
-    return [f for f in files
-            if (f == "SPEC.md" or f.startswith("docs/"))
-            and f not in GENERATED]
+    return [f for f in files if canonical(f) and f not in GENERATED]
 
 
 def doc_nodes() -> list[Node]:
