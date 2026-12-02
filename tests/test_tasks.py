@@ -25,12 +25,12 @@ from llama_packer.writer import KNOWN_CAPABILITIES, fallback_task
     (" 64k ", 65536),
     (65536.0, 65536),
 ])
-def test_parse_ctx_size_accepts_ints_and_suffixes(raw, expected):
+def test_parse_ctx_size_accepts_ints_and_suffixes(raw, expected):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     assert _parse_ctx_size(raw) == expected
 
 
 @pytest.mark.parametrize("raw", [0, -1, "abc", "", None, True, [], {}])
-def test_parse_ctx_size_rejects_junk(raw):
+def test_parse_ctx_size_rejects_junk(raw):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     assert _parse_ctx_size(raw) is None
 
 
@@ -47,7 +47,7 @@ def test_task_declares_device_and_max_context():  # §PROFILES_AUTHORING_PROFILE
 
 
 
-def test_catalogue_parses_full_spec():
+def test_catalogue_parses_full_spec():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     cat = catalogue({
         "coding": {"min_context": "128k", "min_parallel": 1,
                    "sacrifice": ["vision", "draft"]},
@@ -64,13 +64,13 @@ def test_catalogue_parses_full_spec():
     assert cat.get("qa").require == frozenset({"vision"})
 
 
-def test_catalogue_int_shorthand_is_min_context():
+def test_catalogue_int_shorthand_is_min_context():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     cat = catalogue({"coding": 65536})
     assert cat.get("coding").min_context == 65536
     assert cat.get("coding").min_parallel == 1
 
 
-def test_catalogue_warns_and_drops_malformed_categories(caplog):
+def test_catalogue_warns_and_drops_malformed_categories(caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     with caplog.at_level("WARNING"):
         cat = catalogue({
             "chat": {"min_context": "32k"},
@@ -85,13 +85,13 @@ def test_catalogue_warns_and_drops_malformed_categories(caplog):
     assert cat.get("aux").min_parallel == 1
 
 
-def test_catalogue_task_parallel_power():
+def test_catalogue_task_parallel_power():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     cat = catalogue({"coding": {"parallel_power": 1.2}})
     assert cat.get("coding").parallel_power == 1.2
     assert cat.get("chat").parallel_power is None
 
 
-def test_catalogue_rejects_bad_parallel_power(caplog):
+def test_catalogue_rejects_bad_parallel_power(caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     with caplog.at_level("WARNING"):
         cat = catalogue({"coding": {"parallel_power": -1},
                          "qa": {"parallel_power": "lots"},
@@ -102,7 +102,7 @@ def test_catalogue_rejects_bad_parallel_power(caplog):
     assert caplog.text.count("parallel_power") == 3
 
 
-def test_catalogue_warns_on_unknown_capability(caplog):
+def test_catalogue_warns_on_unknown_capability(caplog):  # §SPEC_SPECIFICATION_TIERS
     with caplog.at_level("WARNING"):
         cat = catalogue(
             {"qa": {"require": ["vision", "telepathy"]}})
@@ -111,24 +111,24 @@ def test_catalogue_warns_on_unknown_capability(caplog):
     assert cat.get("qa").require == frozenset({"vision"})
 
 
-def test_catalogue_empty_config_keeps_the_defaults():
+def test_catalogue_empty_config_keeps_the_defaults():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     assert not TaskCatalogue.from_cfg(None)
 
 
-def test_known_capabilities_are_the_ladder_axes():
+def test_known_capabilities_are_the_ladder_axes():  # §GLOSSARY_GLOSSARY_LADDER
     assert KNOWN_CAPABILITIES == frozenset({"vision", "draft"})
 
 
 
 
-def test_resolve_tasks_accepts_blessed_tags():
+def test_resolve_tasks_accepts_blessed_tags():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     cat = catalogue({"coding": {"min_context": "128k"},
                                    "chat": {"min_context": "64k"}})
     got = resolve_tasks(["coding", "chat"], cat)
     assert [d.id for d in got] == ["coding", "chat"]
 
 
-def test_resolve_tasks_dedupes_repeats():
+def test_resolve_tasks_dedupes_repeats():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     cat = catalogue({"chat": {"min_context": "64k"}})
     assert [d.id for d in resolve_tasks(["chat", "chat"], cat)] == ["chat"]
 
@@ -144,12 +144,12 @@ def test_resolve_tasks_ignores_unblessed_tag_with_warning(caplog):  # §SPEC_SPE
     assert "chat" in caplog.text
 
 
-def test_resolve_tasks_accepts_bare_string():
+def test_resolve_tasks_accepts_bare_string():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     cat = catalogue({"chat": {"min_context": "64k"}})
     assert [d.id for d in resolve_tasks("chat", cat)] == ["chat"]
 
 
-def test_resolve_tasks_no_tags_means_no_demands(caplog):
+def test_resolve_tasks_no_tags_means_no_demands(caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     cat = catalogue({"chat": {"min_context": "64k"}})
     assert resolve_tasks(None, cat) == ()
     with caplog.at_level("WARNING"):
@@ -180,7 +180,7 @@ from llama_packer.writer import (  # noqa: E402
 )
 
 
-def test_split_top_respects_parentheses():
+def test_split_top_respects_parentheses():  # §SPEC_SPECIFICATION_ALLOCATION_KEYS
     assert _split_top("a & b & c", "&") == ["a", "b", "c"]
     assert _split_top("a | b & c", "|") == ["a", "b & c"]
     # a term fully wrapped in parens yields the bare term
@@ -206,18 +206,18 @@ from llama_packer.writer import ctx_label  # noqa: E402
     (1048576, "1M"),
     (2097152, "2M"),
 ])
-def test_ctx_label(ctx, expected):
+def test_ctx_label(ctx, expected):  # §SPEC_SPECIFICATION_FORMAT
     assert ctx_label(ctx) == expected
 
 
-def test_ctx_label_never_exceeds_four_characters():
+def test_ctx_label_never_exceeds_four_characters():  # §SPEC_SPECIFICATION_FORMAT
     # A client scans the id list; an id that wanders past four characters
     # stops being comparable at a glance.
     for ctx in range(0, 4 * 1024 * 1024, 4096):
         assert len(ctx_label(ctx)) <= 4, ctx
 
 
-def test_ctx_labels_below_the_mega_threshold_are_unique():
+def test_ctx_labels_below_the_mega_threshold_are_unique():  # §SPEC_SPECIFICATION_FORMAT
     # Exact contexts must not collide, or two entries would share an id.
     seen = {}
     for ctx in range(0, 1000 * 1024, 1024):
@@ -251,7 +251,7 @@ def _auto_par(table, **kw):
         cap_ctx=262144, pin_ctx=None, group_parallel=1, **kw)
 
 
-def test_min_parallel_is_honoured_when_a_candidate_qualifies():
+def test_min_parallel_is_honoured_when_a_candidate_qualifies():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     # Every slot count clears the 64k chat floor, so a demand for 4 slots
     # must not be quietly served with fewer.
     table = {p: 262144 for p in range(1, 9)}
@@ -260,7 +260,7 @@ def test_min_parallel_is_honoured_when_a_candidate_qualifies():
     assert ctx >= 65536
 
 
-def test_min_parallel_is_hard_when_no_candidate_meets_it():
+def test_min_parallel_is_hard_when_no_candidate_meets_it():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     # Two slots would drop under the demand's 64k floor, so there is no
     # serving that meets both floors: no entry, rather than one below the
     # declared slot count. parallel_power is the knob for making the solver
@@ -269,7 +269,7 @@ def test_min_parallel_is_hard_when_no_candidate_meets_it():
     assert _auto_par(table, floor=65536, min_parallel=2) is None
 
 
-def test_demand_never_trades_below_its_context_floor():
+def test_demand_never_trades_below_its_context_floor():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     # The budget only reaches ~96k however few slots are used, so a 128k
     # coding demand is unreachable: no candidate qualifies, and the task
     # emits nothing rather than inventing a context.
@@ -312,12 +312,12 @@ def _id_cat() -> TaskCatalogue:
     ([], ""),
     (None, ""),
 ])
-def test_flags_label_subset_and_order(caps, expected):
+def test_flags_label_subset_and_order(caps, expected):  # §SPEC_SPECIFICATION_FORMAT
     assert flags_label(caps) == expected
 
 
 
-def test_served_flags_drops_image_and_demoted_tools(make_model, tmp_path):
+def test_served_flags_drops_image_and_demoted_tools(make_model, tmp_path):  # §SPEC_SPECIFICATION_ALLOCATION_DEMOTION
     (tmp_path / "vis-mmproj.gguf").write_bytes(b"x")
     m = make_model("vis", capabilities=["tools", "image", "video"],
                    mmproj={"file": "vis-mmproj.gguf", "capabilities": ["image"]})
@@ -343,7 +343,7 @@ def _profiles_with_usage() -> Profiles:
     })
 
 
-def test_emit_id_names_heaviest_category_with_flags(make_model):
+def test_emit_id_names_heaviest_category_with_flags(make_model):  # §SPEC_SPECIFICATION_FORMAT
     m = make_model("qwen38", context_length=262144,
                    capabilities=["tools", "image"])
     cat = catalogue(_profiles_with_usage().tasks_cfg)
@@ -357,7 +357,7 @@ def test_emit_id_names_heaviest_category_with_flags(make_model):
     assert "coding" in entry["name"] and "156k" in entry["name"]
 
 
-def test_ids_stable_when_context_changes(make_model):
+def test_ids_stable_when_context_changes(make_model):  # §SPEC_SPECIFICATION_FORMAT
     # The whole point: a repack that moves the solve must not rename the id,
     # because opencode/hermes cache model ids at startup.
     m = make_model("qwen38", context_length=262144,
@@ -425,7 +425,7 @@ def test_duplicate_ids_do_not_move_when_context_moves(make_model):  # §SPEC_SPE
     assert list(first["models"]) == list(second["models"])
 
 
-def test_category_slugged_for_the_id(make_model):
+def test_category_slugged_for_the_id(make_model):  # §SPEC_SPECIFICATION_FORMAT
     # Operator category names must not leak invalid characters into the id
     # (opencode excludes '#', llama-swap needs routeable/YAML-safe keys).
     m = make_model("m", context_length=262144, capabilities=["tools"])
@@ -519,13 +519,13 @@ def test_unnamed_capabilities_come_last_not_first():  # §SPEC_SPECIFICATION_TIE
         frozenset(), frozenset({"vision"}), frozenset({"vision", "draft"}))
 
 
-def test_none_sacrifice_means_never_degrade():
+def test_none_sacrifice_means_never_degrade():  # §SPEC_SPECIFICATION_TIERS
     """
     """
     assert writer.shed_levels(None) == (frozenset(),)
 
 
-def test_fallback_is_a_bare_minimum_category():
+def test_fallback_is_a_bare_minimum_category():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """Every model emits this; it has no name and never degrades.
     """
     from types import SimpleNamespace
@@ -583,7 +583,7 @@ def _served_without_draft(demand):
     return demand.satisfied_by(133120, 1)
 
 
-def test_keep_is_parsed_from_profiles():
+def test_keep_is_parsed_from_profiles():  # §SPEC_SPECIFICATION_TIERS
     """
     """
     profiles = Profiles({"defaults": {}, "tasks": {
@@ -615,7 +615,7 @@ def test_task_ids_resolve_to_declared_demands():  # §SPEC_SPECIFICATION_MANAGEM
         ["aux", "coding"]
 
 
-def test_usage_tag_not_declared_warns_and_is_ignored(caplog):
+def test_usage_tag_not_declared_warns_and_is_ignored(caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """Only declared categories exist; an undeclared one cannot be invented.
 
     warns and is ignored, so the categories in force are exactly the ones
