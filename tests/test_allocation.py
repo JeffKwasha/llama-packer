@@ -23,7 +23,7 @@ def pct(value):
     return Share("percent", float(value))
 
 
-def test_the_pool_tuple_starts_with_cpu():
+def test_the_pool_tuple_starts_with_cpu():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     # the host, cpu first, and names every field.
     with pytest.raises(ValueError, match="starts with cpu"):
         PoolSchema(["gpu0", "cpu"])
@@ -31,7 +31,7 @@ def test_the_pool_tuple_starts_with_cpu():
     assert schema(0, 3).gpu0 == 3
 
 
-def test_set_floor_is_sum_and_max():
+def test_set_floor_is_sum_and_max():  # §SPEC_SPECIFICATION_ALLOCATION_SETS
     floors = {"a": 4, "b": 6, "c": 5}
     assert floor_of(parse("a & b"), floors) == 10
     assert floor_of(parse("a | b"), floors) == 6
@@ -89,7 +89,7 @@ def test_two_fills_split_the_remainder():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     assert left == {"s": 0}
 
 
-def test_overclaimed_fill_weighs_zero():
+def test_overclaimed_fill_weighs_zero():  # §ALLOCATION_ALLOCATION_AUCTION
     # the weighted roles already claim the whole auction.
     alloc, left = auction(10, {"s": parse("a & b")}, {"a": 0, "b": 0},
                           {"a": w(100), "b": FILL})
@@ -97,7 +97,7 @@ def test_overclaimed_fill_weighs_zero():
     assert left == {"s": 0}
 
 
-def test_percentage_claims_are_weights_in_the_same_space():
+def test_percentage_claims_are_weights_in_the_same_space():  # §ALLOCATION_ALLOCATION_AUCTION
     # a raw weight and a claim of the same number contribute equally.
     floors = {"a": 0, "b": 0}
     claim, left = auction(100, {"s": parse("a & b")}, floors,
@@ -109,7 +109,7 @@ def test_percentage_claims_are_weights_in_the_same_space():
     assert raw == claim
 
 
-def test_fill_weight_is_the_residual_after_percentage_claims():
+def test_fill_weight_is_the_residual_after_percentage_claims():  # §ALLOCATION_ALLOCATION_AUCTION
     # unclaimed part of the 100-point space, whatever the other kind is.
     alloc, left = auction(10, {"s": parse("a & b")}, {"a": 0, "b": 0},
                           {"a": pct(60), "b": FILL})
@@ -130,7 +130,7 @@ def test_fill_mixed_with_a_raw_weight_warns(caplog):  # §ALLOCATION_ALLOCATION_
         "use '%' shares with fill")
 
 
-def test_percent_and_fill_split_the_whole_space(caplog):
+def test_percent_and_fill_split_the_whole_space(caplog):  # §ALLOCATION_ALLOCATION_AUCTION
     # a real residual for fill, with no mixed-weight warning.
     shares = {"A": pct(66), "B": FILL}
     with caplog.at_level(logging.WARNING, logger="llama_packer.allocation"):
@@ -158,13 +158,13 @@ def test_fill_is_the_last_acceptor_of_unclaimed_memory():  # §ALLOCATION_ALLOCA
     assert left == {"s": 0}
 
 
-def test_infeasible_floor_is_an_error():
+def test_infeasible_floor_is_an_error():  # §SPEC_SPECIFICATION_ALLOCATION_SETS
     with pytest.raises(ValueError, match="exceeds available"):
         auction(8, {"s": parse("a & b")}, {"a": 5, "b": 5},
                 {"a": w(50), "b": w(50)})
 
 
-def test_floor_mb_from_the_quad():
+def test_floor_mb_from_the_quad():  # §ALLOCATION_ALLOCATION_FLOOR
     # token per slot + slot overhead.
     quad = (1000, 0.1, 50, 100)
     assert floor_mb(quad, 1000, 1) == 1250
