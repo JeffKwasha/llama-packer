@@ -1784,7 +1784,7 @@ def build_parser() -> argparse.ArgumentParser:  # §INSTALL_SYSTEMD_LINE
         "--keep-engine-versions",
         metavar="N",
         type=positive_int,
-        default=None,   # None so KEEP_ENGINE_VERSIONS below can still apply
+        default=None,
         help="How many old versions of each audio engine to keep "
         f"(default {DEFAULT_KEEP_ENGINE_VERSIONS}). Or KEEP_ENGINE_VERSIONS.",
     )

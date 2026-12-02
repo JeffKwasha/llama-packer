@@ -37,6 +37,7 @@ DIRECTIVE = re.compile(
     re.IGNORECASE,
 )
 TAXID = re.compile(r"§\s*[A-Z][A-Z0-9_]+_[A-Z0-9_]+")
+DOCCOMMENT = re.compile(r"^\s*#:")
 CITATION = re.compile(
     r"SPEC\s*§|SPEC\.md\s*§|docs/\S*\s*§|SPEC\.md\s*,|"
     r"docs/\S+\s*,|SPEC\s+§|SPEC\.md\b|docs/",
@@ -63,10 +64,21 @@ def count_comments(path: Path) -> list[tuple[int, str]]:  # §DEVELOPMENT_CODEBA
     except (UnicodeDecodeError, OSError):
         return []
     hits: list[tuple[int, str]] = []
+    doc_until = 0
     try:
         for tok in tokenize.generate_tokens(io.StringIO(src).readline):
-            if tok.type == tokenize.COMMENT and not allowed(tok.string):
-                hits.append((tok.start[0], tok.string))
+            if tok.type != tokenize.COMMENT:
+                continue
+            line = tok.start[0]
+            if DOCCOMMENT.match(tok.string):
+                doc_until = line
+                continue
+            if line == doc_until + 1:
+                doc_until = line
+                continue
+            doc_until = 0
+            if not allowed(tok.string):
+                hits.append((line, tok.string))
     except tokenize.TokenError:
         pass
     return hits

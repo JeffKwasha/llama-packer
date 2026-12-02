@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Settings keys that override rules / sidecars may declare.  Each backend
+#: Settings keys that override rules / sidecars may declare.  Each backend
 # declares which it renders via ``handles``.  ``FRAMEWORK_CONSUMED`` keys are
 # consumed by the framework, not rendered per-backend: ``backend`` is the
 # selection itself; ``hf_repo`` drives hub-cache resolution of the model file

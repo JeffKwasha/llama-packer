@@ -312,7 +312,7 @@ class Macros:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
         self._build()
 
     def _build(self) -> None:
-        # 1. PROFILE_DEFAULTS
+        # 1. profile defaults
         if self.profiles is not None:
             dflags = _flags_from_cache_parallel(self.profiles.defaults)
             if dflags:

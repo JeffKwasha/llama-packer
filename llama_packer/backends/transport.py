@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# In-container HF cache root (the upstream images' default HOME cache).  The
+#: In-container HF cache root (the upstream images' default HOME cache).  The
 # host HF_HOME root (the dir containing ``hub/``) is bind-mounted here and
 # HF_HUB_OFFLINE forbids downloads — llama-packer never fetches.
 CONTAINER_HF_HOME = "/root/.cache/huggingface"

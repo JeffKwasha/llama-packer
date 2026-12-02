@@ -587,8 +587,7 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
         for d in models_dirs:
             write_agents_md(d)
 
-    # HF cache root: CLI > profiles.yaml > env (used for hub snapshot
-    # resolution and ${HF_HOME} path grouping).
+    # HF cache root: CLI > profiles.yaml > environment; §SPEC_SPECIFICATION_HFHOME.
     hf_home = args.hf_home or profiles_cfg.get("hf_home")
 
     if profiles_cfg.get("dirs") is not None:
@@ -646,10 +645,9 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
     vllm_image = str(args.vllm_image or vllm_cfg.get("image") or VLLM_DEFAULT_IMAGE)
     vllm_bin = str(args.vllm_server or vllm_cfg.get("bin") or VLLM_DEFAULT_BIN)
 
-    # Host binaries. All four resolve by the same chain (see
-    # resolve_host_binary): CLI > profiles.yaml > $<ENV_VAR> > run directory >
-    # PATH.  Resolved before discovery so backend inference knows whether a
-    # backend can actually run.
+    # Host binaries: CLI > profiles.yaml > vendor env > run directory > PATH,
+    # resolved before discovery so inference knows what can run;
+    # §SPEC_SPECIFICATION_RESOLUTION.
     vllm_cfg = profiles_cfg.get("vllm") or {}
     vllm_image = str(args.vllm_image or vllm_cfg.get("image") or VLLM_DEFAULT_IMAGE)
     vllm_bin = str(resolve_host_binary(
@@ -830,10 +828,9 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
     template_vars["container_vendor"] = str(
         vllm_cfg.get("container_vendor") or detect_gpu_vendor())
     template_vars["container_port"] = str(vllm_cfg.get("container_port") or VLLM_DEFAULT_CONTAINER_PORT)
-    # Host HF_HOME root bind-mounted into vllm-docker containers
-    # (/root/.cache/huggingface).  HF_HUB_OFFLINE forbids downloads, so this
-    # must cover every repo-id model served via docker.  Falls back to the
-    # top-level `hf_home:`.
+    # Host HF cache root bind-mounted into vllm-docker containers; it must
+    # cover every repo-id model because offline mode forbids downloads. Falls
+    # back to the top-level `hf_home:`; §SPEC_SPECIFICATION_VLLM_VLLM_DOCKER.
     template_vars["hf_cache"] = str(vllm_cfg.get("hf_cache")
                                     or profiles_cfg.get("hf_home") or "")
     template_vars["vllm_args"] = backend_args(vllm_cfg, "vllm")
@@ -962,9 +959,9 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
     # Resolve ${VAR} macros to absolute paths in the config itself so that
     # -watch-config reloads pick up new paths (e.g. a new llama-server version)
     # without requiring a llama-swap service restart. Merge path + flag macros.
-    # Preserve creation order so a flag macro that references a path macro
-    # (e.g. MODELS_CHAT_QWEN3 → ${MODELS_DIR}/...) is defined after its
-    # dependency — alphabetical sorting breaks nested substitution in llama-swap.
+    # Preserve creation order so a flag macro that references a path macro is
+    # defined after its dependency — alphabetical sorting breaks nested
+    # substitution in llama-swap; §SPEC_SPECIFICATION_CONFIG_ENV.
     merged_macros: dict[str, str] = dict(var_to_value)
     # Flag macros may collide with path macros — new replaces old with warning
     for k, v in flag_macros.items():

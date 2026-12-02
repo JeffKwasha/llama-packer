@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 # what the model *is*); fleet layers are for how it *behaves*.  Setting one
 # in a scope's ``defaults:`` is legal but questionable — it papers over an
 # incomplete sidecar — so it warns.  (Rules cannot set most of these at all;
-# see ``overrides.OVERRIDE_KEYS``.)
+# see the override rule key set in ``overrides``.)
 INTRINSIC_KEYS = frozenset({
     "capabilities", "parameters", "quantization", "architecture",
     "base_model", "family", "finetune", "type",

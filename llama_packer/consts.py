@@ -59,13 +59,9 @@ ESTIMATE_ERROR_REASON = (
 # VRAM reservation (MB)
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-# Fixed base the OS/driver/compositor holds before any model loads.
-# Observed on the reference AMD R9700 (ROCm, KDE Wayland, two outputs):
-# idle USED_VRAM 1665-1796 MiB, of which display scanout is only ~101 MiB —
-# the rest is compositor textures + driver overhead.  The 2048 total is the
-# base; variable tenants (immich, browsers) are the *slack* the operator
-# covers with ``--spare`` / ``profiles.yaml hardware.spare``.  See
-# docs/plans/phase0-vram-baseline.md.
+# Fixed base the OS/driver/compositor holds before any model loads: 2048 MiB.
+# Variable tenants are the *slack* the operator covers with ``--spare`` /
+# ``profiles.yaml hardware.spare``.
 _RESERVE_SYSTEM = 1024
 _RESERVE_VIDEO = 1024
 
@@ -144,7 +140,7 @@ _SAFETENSORS_DTYPE_BYTES = {
     "F6E2M1FN": 0.5, "F3": 0.375, "F2": 0.25, "F1": 0.125,
     # Real safetensors header dtype names (the safetensors spec, not torch
     # enum spellings): fp8 and the sub-byte MX family.  FP8 checkpoints
-    # store ~1 B/elem — the same density as a Q8_0 GGUF.
+    # store ~1 B/elem — the same density as a q8_0 GGUF.
     "F8_E4M3": 1, "F8_E5M2": 1, "F8_E8M0": 1,
     "F6_E2M3": 0.75, "F6_E3M2": 0.75, "F4_E2M1": 0.5, "F4_BNN": 0.125,
 }

@@ -187,7 +187,7 @@ def test_host_binary_precedence_cli_then_profiles_then_env_then_run_dir(  # §SP
 
 
 def test_host_binary_env_var_may_name_a_directory(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_SELECTION
-    # Mirrors LLAMA_BIN_DIR: a directory expands to <dir>/<name>.
+    """A directory-valued env var expands to <dir>/<name>."""
     monkeypatch.setenv("WHISPER_BIN_DIR", str(tmp_path))
     monkeypatch.setattr(shutil, "which", lambda n: None)
     _bin(tmp_path / "whisper-server")

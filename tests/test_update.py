@@ -1579,7 +1579,7 @@ def test_dir_override_beats_everything(tmp_path, monkeypatch):  # §INSTALL_SYST
 
 
 def test_bin_dir_env_is_shared_with_llama_packer(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_DIRECTORY
-    # The packer resolves $AUDIOCPP_BIN_DIR too; one variable, both tools.
+    """The packer resolves the same audio bin-dir variable."""
     _clean_env(monkeypatch)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("AUDIOCPP_BIN_DIR", str(tmp_path / "engines"))

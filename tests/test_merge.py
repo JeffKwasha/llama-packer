@@ -121,7 +121,7 @@ def test_scope_rules_append_and_delete(make_model):  # §SPEC_SPECIFICATION_RULE
 
 
 def test_sidecar_mode_inherits_profile_keys(make_model):  # §SPEC_SPECIFICATION_MODES
-    # (Single declared mode becomes the default → bare ${MODEL_ID} key.)
+    """A single declared mode is the default, keyed by the bare model id."""
     m = make_model("m", modes={"coding": {"temperature": 0.2}})
     group = [("coding", {"temperature": 0.5, "top_p": 0.9, "min_p": 0.05})]
     params = _build_mode_params(m, group, {})

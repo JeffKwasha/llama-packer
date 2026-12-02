@@ -520,6 +520,12 @@ def generate_config(r: Runner, user: str, dir_: Path, args: argparse.Namespace, 
     from the repo produces a config that points back at the repo, and
     everything installed under *dir_* is ignored. Generating from *dir_*
     makes the config self-referential: it names the build it will run.
+
+    *HF_HOME* is passed through, never synthesized: llama-packer already
+    resolves ``--hf-home`` > profiles.yaml ``hf_home`` > the environment >
+    ``~/.cache/huggingface``. Under sudo the environment is stripped, and
+    inventing ``Path.home()/".cache"`` would resolve to root's cache and
+    orphan every ``hf_repo`` model.
     """
     cmd = [packer, "--models-dir", *args.models_dir,
            "--profiles", str(profiles or args.profiles),
@@ -542,13 +548,6 @@ def generate_config(r: Runner, user: str, dir_: Path, args: argparse.Namespace, 
         return
     backup(dir_ / "config.yaml", r.dry_run)
     env = dict(os.environ)
-    # HF_HOME is deliberately NOT synthesized here. llama-packer resolves it
-    # itself (`--hf-home` > profiles.yaml `hf_home` > `$HF_HOME` >
-    # `~/.cache/huggingface`); inventing a value would be a fourth mechanism
-    # over a chain that already exists, and under `sudo` — which strips the
-    # environment — the obvious invention (Path.home()/".cache") resolves to
-    # *root's* cache, quietly orphaning every hf_repo model. Pass --hf-home,
-    # or run with `sudo -E`, and check the value reported below.
     res = r.run(["runuser", "-u", user, "--", *cmd], cwd=dir_, env=env,
                 capture=True)
     for path in ("config.yaml", "config.env"):
@@ -598,16 +597,15 @@ def render_unit(args: argparse.Namespace, dir_: Path) -> str:  # §INSTALL_SYSTE
     The hardening block comes from the template verbatim; what is
     substituted is only what cannot be known before the install: the
     account, the directory, the listen address, the GPU nodes that exist,
-    and the vendor's device-selection variables.
+    and the vendor's device-selection variables. On CUDA it also disables
+    CUDA graphs, which a hot-swap unload can trip over; the switch is
+    CUDA-only, so ROCm does not get it.
     """
     vendor = gpu_vendor()
     if vendor == "amd":
         gpu_env = ["Environment=HIP_VISIBLE_DEVICES=0",
                    "Environment=ROCBLAS_USE_HIPBLASLT=1"]
     elif vendor == "nvidia":
-        # GGML_CUDA_DISABLE_GRAPHS: the CUDA path builds CUDA graphs that
-        # a hot-swap unload can trip over. Harmless elsewhere, but it is a
-        # CUDA-backend switch, so it is not set on ROCm.
         gpu_env = ["Environment=CUDA_VISIBLE_DEVICES=0",
                    "Environment=GGML_CUDA_DISABLE_GRAPHS=1"]
     else:

@@ -403,9 +403,7 @@ def test_backup_noop_without_file(tmp_path):  # §INSTALL_SYSTEMD
 
 
 def test_config_is_generated_from_the_run_directory(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_LOAD_BEARING
-    # LLAMA_DIR is derived from wherever find_bin_dir located the binary,
-    # so generating from the repo would emit a config pointing back at the
-    # repo and leave everything in the run directory unused.
+    """LLAMA_DIR follows find_bin_dir, so generate from the run directory."""
     seen = {}
     monkeypatch.setattr(ins, "REPO", tmp_path / "repo")
     monkeypatch.setattr(ins, "find_packer", lambda e, d=None: "llama-packer")
@@ -431,10 +429,11 @@ def test_config_is_generated_from_the_run_directory(tmp_path, monkeypatch):  # �
 
 
 def test_install_does_not_invent_hf_home(monkeypatch, tmp_path):  # §INSTALL_SYSTEMD_CACHE
-    # Under sudo the environment is stripped, so the obvious invention
-    # (Path.home()/".cache") resolves to *root's* cache and every hf_repo
-    # model silently stops resolving. llama-packer already has a chain for
-    # this; install.py must not add a fourth mechanism over it.
+    """An inherited value reaches the subprocess; no fourth resolution step.
+
+    Under sudo the environment is stripped, so inventing Path.home()/".cache"
+    would resolve to root's cache and orphan every hf_repo model.
+    """
     monkeypatch.setenv("HF_HOME", "/should/not/be/used")
     seen = {}
     monkeypatch.setattr(ins, "REPO", Path("/repo"))
@@ -456,8 +455,7 @@ def test_install_does_not_invent_hf_home(monkeypatch, tmp_path):  # §INSTALL_SY
     args = _args(models_dir=["/models"], profiles=Path("/p.yaml"), spare=None,
                  vram=None, hf_home=None)
     ins.generate_config(_R(), "svc", d, args, "llama-packer")
-    # HF_HOME is neither pinned nor injected into the pack-time environment.
-    assert seen["env"]["HF_HOME"] == "/should/not/be/used"  # inherited, not set
+    assert seen["env"]["HF_HOME"] == "/should/not/be/used"
     assert "--hf-home" not in seen["argv"]
 
 

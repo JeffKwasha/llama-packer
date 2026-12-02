@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 # Settings keys an override *rule* may set: everything a sidecar/backend can
 # declare plus the serving/companion choices that are pure frontmatter data.
-# (Deliberately separate from backends.SETTING_KEYS, which drives the
+# (Deliberately separate from the backend setting-key set, which drives the
 # backends' own "unhandled setting" warnings.)
 OVERRIDE_KEYS = frozenset({
     *SETTING_KEYS,
