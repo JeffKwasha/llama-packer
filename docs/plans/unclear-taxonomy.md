@@ -38,3 +38,4 @@ Tests with unclear/borderline/no appropriate `§ID`. No invented names.
 - tests/test_install.py::(systemd install specifics) -> §INSTALL_SYSTEMD (canonical `docs/install.md` `## systemd` broad; test-specific assertions not explicitly named)
 - tests/test_fit_params.py::test_vram_mib_affine_prediction -> §SPEC_SPECIFICATION_MANAGEMENT_FORMULA (affine law canonical `SPEC ### llama-fit-params`, formula node chosen)
 - tests/test_hardware.py::test_baseline_* + unified -> §SPEC_SPECIFICATION_ALLOCATION (baseline/reserve canonical `SPEC ## Detection` + `## VRAM Allocation`, allocation node chosen)
+- tests/test_vram_budget.py::test_vram_mb_pin* + test_whisper_fixed_compute_is_small + test_design_context_sub4k_text_warns -> §SPEC_SPECIFICATION_MANAGEMENT (canonical `### Context Management`, test-specific not explicit)
