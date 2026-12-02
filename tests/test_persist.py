@@ -9,7 +9,7 @@ from __future__ import annotations
 from llama_packer.vram import FitParams
 
 
-def test_persist_preserves_comments_and_body(make_model, tmp_path):
+def test_persist_preserves_comments_and_body(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model = make_model("p", context_length=32768)
     md = tmp_path / "p.md"
     md.write_text(
@@ -34,7 +34,7 @@ def test_persist_preserves_comments_and_body(make_model, tmp_path):
     assert "model_mib: 1000" in content
 
 
-def test_persist_migrates_legacy_fit_params_block(make_model, tmp_path):
+def test_persist_migrates_legacy_fit_params_block(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model = make_model("p", context_length=32768)
     md = tmp_path / "p.md"
     md.write_text(
