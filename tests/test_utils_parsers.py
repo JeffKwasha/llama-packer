@@ -18,43 +18,43 @@ from _gguf import write_gguf
 from llama_packer.utils import parse_context_length, parse_mem_mb
 
 
-def test_resolve_spare_suffixed_gigabytes():
+def test_resolve_spare_suffixed_gigabytes():  # §SPEC_SPECIFICATION_MANAGEMENT
     assert parse_mem_mb("2G", 32768) == 2048
 
 
-def test_resolve_spare_suffixed_megabytes():
+def test_resolve_spare_suffixed_megabytes():  # §SPEC_SPECIFICATION_MANAGEMENT
     assert parse_mem_mb("512m", 32768) == 512
 
 
-def test_resolve_spare_bare_gb_hint():
+def test_resolve_spare_bare_gb_hint():  # §SPEC_SPECIFICATION_MANAGEMENT
     # bare number < 3 * VRAM(GB) -> treated as GB
     assert parse_mem_mb("2", 32768) == 2048
 
 
-def test_resolve_spare_bare_mb_hint():
+def test_resolve_spare_bare_mb_hint():  # §SPEC_SPECIFICATION_MANAGEMENT
     # bare number >= 3 * VRAM(GB) -> treated as MB
     assert parse_mem_mb("512", 32768) == 512
 
 
-def test_resolve_spare_invalid_returns_zero():
+def test_resolve_spare_invalid_returns_zero():  # §SPEC_SPECIFICATION_MANAGEMENT
     assert parse_mem_mb("nonsense", 32768) == 0
 
 
-def test_parse_context_length_k():
+def test_parse_context_length_k():  # §SPEC_SPECIFICATION_MANAGEMENT
     assert parse_context_length("128k") == 131072
 
 
-def test_parse_context_length_m():
+def test_parse_context_length_m():  # §SPEC_SPECIFICATION_MANAGEMENT
     assert parse_context_length("1m") == 1048576
 
 
-def test_parse_context_length_bare():
+def test_parse_context_length_bare():  # §SPEC_SPECIFICATION_MANAGEMENT
     assert parse_context_length("65536") == 65536
 
 
 
 
-def test_compute_env_prefixes_hf_grouping(tmp_path, monkeypatch):
+def test_compute_env_prefixes_hf_grouping(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_HFHOME
     from llama_packer.utils import compute_env_prefixes, hf_cache_root
     models = tmp_path / "models"
     hf = tmp_path / "hf"
@@ -73,7 +73,7 @@ def test_compute_env_prefixes_hf_grouping(tmp_path, monkeypatch):
     assert v2v["MODELS_DIR"] == str(models)
 
 
-def test_compute_env_prefixes_hf_home_override(tmp_path, monkeypatch):
+def test_compute_env_prefixes_hf_home_override(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_HFHOME
     from llama_packer.utils import compute_env_prefixes
     monkeypatch.delenv("HF_HOME", raising=False)
     monkeypatch.delenv("HUGGINGFACE_HUB_CACHE", raising=False)
@@ -89,7 +89,7 @@ def test_compute_env_prefixes_hf_home_override(tmp_path, monkeypatch):
     assert v2v["MODELS_DIR"] == str(models)
 
 
-def test_hf_home_override_is_root_not_hub(tmp_path):
+def test_hf_home_override_is_root_not_hub(tmp_path):  # §SPEC_SPECIFICATION_HFHOME
     # hf_home / --hf-home name the HF_HOME root (the dir containing hub/);
     # the hub is always <root>/hub.
     # name the HF_HOME root (the dir containing hub/); the hub is always
@@ -103,7 +103,7 @@ def test_hf_home_override_is_root_not_hub(tmp_path):
     assert hf_hub_cache(str(root)) == root / "hub"
 
 
-def test_hf_home_hub_dir_is_not_guessed(tmp_path, monkeypatch):
+def test_hf_home_hub_dir_is_not_guessed(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_HFHOME
     # Per the HF_HOME invariant that is wrong: the override is the root, so
     # the hub is <override>/hub and does not resolve.
     # root, so the hub is <override>/hub and does not resolve.
@@ -116,7 +116,7 @@ def test_hf_home_hub_dir_is_not_guessed(tmp_path, monkeypatch):
     assert hf_snapshot_dir("org/repo", str(hub)) is None
 
 
-def test_hf_hub_cache_honours_huggingface_hub_cache(tmp_path, monkeypatch):
+def test_hf_hub_cache_honours_huggingface_hub_cache(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_HFHOME
     # $HUGGINGFACE_HUB_CACHE is HF's own *hub* variable (not a root).
     from llama_packer.utils import hf_hub_cache
     monkeypatch.delenv("HF_HOME", raising=False)
@@ -126,7 +126,7 @@ def test_hf_hub_cache_honours_huggingface_hub_cache(tmp_path, monkeypatch):
 
 
 
-def test_classify_gguf_text_architecture(tmp_path):
+def test_classify_gguf_text_architecture(tmp_path):  # §SPEC_SPECIFICATION_METADATA
     from llama_packer.utils import classify_file, gguf_header_probe
     p = write_gguf(tmp_path / "m.gguf", arch="qwen3vl",
                    context_length=262144)
@@ -134,7 +134,7 @@ def test_classify_gguf_text_architecture(tmp_path):
     assert classify_file(p) == "text"
 
 
-def test_classify_gguf_diffusion_architecture(tmp_path):
+def test_classify_gguf_diffusion_architecture(tmp_path):  # §SPEC_SPECIFICATION_METADATA
     from llama_packer.utils import classify_file, gguf_header_probe
     p = write_gguf(tmp_path / "flux.gguf", arch="flux1",
                context_length=None)
@@ -142,7 +142,7 @@ def test_classify_gguf_diffusion_architecture(tmp_path):
     assert classify_file(p) == "image"
 
 
-def test_classify_ignores_filename_llm_named_like_media(tmp_path):
+def test_classify_ignores_filename_llm_named_like_media(tmp_path):  # §SPEC_SPECIFICATION_METADATA
     # MiniMax H3-style case: a text model whose *filename* looks media-ish is
     # still classified by its header architecture, never the name.
     # whose *filename* looks media-ish is still classified by its header
@@ -153,7 +153,7 @@ def test_classify_ignores_filename_llm_named_like_media(tmp_path):
     assert classify_file(p) == "text"
 
 
-def test_classify_gguf_unknown(tmp_path):
+def test_classify_gguf_unknown(tmp_path):  # §SPEC_SPECIFICATION_METADATA
     from llama_packer.utils import classify_file
     p = tmp_path / "x.gguf"
     p.write_bytes(b"x")  # not GGUF at all
@@ -169,7 +169,7 @@ def _safetensors_bytes(names: list[str]) -> bytes:
     return struct.pack("<Q", len(hb)) + hb
 
 
-def test_sniff_safetensors_diffusion_blocks(tmp_path):
+def test_sniff_safetensors_diffusion_blocks(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     from llama_packer.utils import classify_file, sniff_safetensors
     p = tmp_path / "flux.safetensors"
     p.write_bytes(_safetensors_bytes([
@@ -180,7 +180,7 @@ def test_sniff_safetensors_diffusion_blocks(tmp_path):
     assert classify_file(p) == "image"
 
 
-def test_sniff_safetensors_text_transformer(tmp_path):
+def test_sniff_safetensors_text_transformer(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     from llama_packer.utils import sniff_safetensors
     p = tmp_path / "llm.safetensors"
     p.write_bytes(_safetensors_bytes([
@@ -191,14 +191,14 @@ def test_sniff_safetensors_text_transformer(tmp_path):
     assert sniff_safetensors(p) == "text"
 
 
-def test_sniff_safetensors_unknown(tmp_path):
+def test_sniff_safetensors_unknown(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     from llama_packer.utils import sniff_safetensors
     p = tmp_path / "odd.safetensors"
     p.write_bytes(_safetensors_bytes(["some.random.tensor.weight"]))
     assert sniff_safetensors(p) == "unknown"
 
 
-def test_hf_readme_kind_from_cached_card(tmp_path, monkeypatch):
+def test_hf_readme_kind_from_cached_card(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_METADATA
     # Offline signal: pipeline_tag in the snapshot README.md frontmatter.
     # card's pipeline_tag is the offline fallback signal.
     from llama_packer.utils import hf_readme_kind
@@ -211,7 +211,7 @@ def test_hf_readme_kind_from_cached_card(tmp_path, monkeypatch):
     assert hf_readme_kind("org/repo", str(tmp_path)) == "image"
 
 
-def test_hf_readme_kind_text_tag_returns_none(tmp_path):
+def test_hf_readme_kind_text_tag_returns_none(tmp_path):  # §SPEC_SPECIFICATION_METADATA
     from llama_packer.utils import hf_readme_kind
     hub = tmp_path / "hub"
     snap = hub / "models--org--text" / "snapshots" / "abc123"
@@ -221,7 +221,7 @@ def test_hf_readme_kind_text_tag_returns_none(tmp_path):
     assert hf_readme_kind("org/text", str(tmp_path)) is None
 
 
-def test_make_fast_storage_predicate(tmp_path):
+def test_make_fast_storage_predicate(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     from llama_packer.utils import make_fast_storage_predicate
 
     # a merged view (/ai) over two branches; mergerfs keeps directory
@@ -284,7 +284,7 @@ def _safetensors_file(tmp_path, dtype: str):
     return p
 
 
-def test_estimate_safetensors_fp8_dtype_names(tmp_path):
+def test_estimate_safetensors_fp8_dtype_names(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # FP8 checkpoints carry F8_E4M3 in the header (the safetensors spec
     # spelling) — 1 B/elem, the same density as a Q8_0 GGUF.
     from llama_packer.utils import estimate_safetensors
@@ -299,7 +299,7 @@ def test_estimate_safetensors_fp8_dtype_names(tmp_path):
     assert model_mib == 1
 
 
-def test_estimate_safetensors_bf16_control(tmp_path):
+def test_estimate_safetensors_bf16_control(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     from llama_packer.utils import estimate_safetensors
 
     p = _safetensors_file(tmp_path, "BF16")

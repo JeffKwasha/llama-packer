@@ -55,3 +55,4 @@ Tests with unclear/borderline/no appropriate `§ID`. No invented names.
 - tests/test_build_engine.py::* -> §BUILD_ENGINE_SOURCE* (docs/build-engine `## source`, not explicitly named per test)
 - tests/test_macros.py::(macro matching/ordering/idempotent/builtin specifics) -> §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS (canonical `### macros`, not explicitly named per test)
 - tests/test_roles.py::* -> §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES (not explicitly named per test)
+- tests/test_utils_parsers.py::* -> §SPEC_SPECIFICATION_MANAGEMENT / §SPEC_SPECIFICATION_HFHOME / §SPEC_SPECIFICATION_METADATA / §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS (not explicitly named per test)
