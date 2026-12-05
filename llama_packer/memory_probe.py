@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from llama_packer import gpu_state
 from llama_packer.consts import _MEASURE_CTX_CAP, _MIN_CTX_SIZE
+from llama_packer.endpoints import EMBEDDINGS, RERANK
 from llama_packer.profiles import Profiles
 from llama_packer.vram import (
     FitParams,
@@ -328,8 +329,16 @@ def run_probe(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     ``VramBudget._run_measure_server``.  Each witness measures (and stamps
     its correction row) under its resolved measurement shape
     (:func:`writer.measurement_args`); *profiles* supplies the fleet tier.
+    Pooling witnesses are excluded: their serving shape follows the RAG
+    window, not the chat grid this calibration fits.
     """
     from llama_packer.writer import measurement_args
+
+    def pooling(m) -> bool:
+        serves = getattr(m, "serves_endpoint", None)
+        return bool(serves and (serves(EMBEDDINGS) or serves(RERANK)))
+
+    models = [m for m in models if not pooling(m)]
     running = gpu_state.llama_processes()
     if running:
         return ("probe: refusing to measure — llama processes already "

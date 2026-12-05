@@ -565,7 +565,8 @@ decision quality (`docs/plans/cpu-residency-budget.md`):
 - **detection** finds the pool at pack time: `MemAvailable` minus a sysctl
   pressure zone (per-zone high-watermark sum; declared fallback 25% of
   total), capped by the llama-swap service cgroup headroom
-  (`memory.high`/`memory.max` − `memory.current`). Every term is
+  (`memory.high`/`memory.max` − non-reclaimable usage: anon, shmem, kernel
+  and socket memory; page cache is reclaimable and excluded). Every term is
   overridable from `profiles.yaml hardware:`; each chosen value is logged
   with the arm that picked it.
 - **the charge** is the serving's own measured quad at its served context,
@@ -1554,7 +1555,8 @@ sources overwrite earlier values). The same order applies to every backend:
    sidecar `cli_args` is warned about: it wins in the rendered command but
    the VRAM estimate never sees it (the estimate uses `args` plus the named
    `ubatch:` key), so the served and measured flag shapes can diverge. `-b`
-   is not part of the measured shape and is not warned about.
+   is not part of the measured shape, but on pooling endpoints it caps the
+   input too, so it is warned about there.
 4. per-model sidecar `cli_args:`
 
 **A batch key that is unset anywhere in the cascade renders no flag at all**
@@ -1573,10 +1575,11 @@ render explicitly. Explicit values are kept as written (a lower tier is
 never overridden) and warned about when `-b != -ub`, when `min(-b, -ub)` is
 below the served context (longer inputs are refused by the server with HTTP
 500), or when `max(-b, -ub)` exceeds it (memory reserved for input the
-endpoint cannot receive). The estimate for a pooling entry assumes
-`max(context, -b, -ub)` for all three, with llama.cpp's builtins standing in
-for unset halves, so a misconfigured serving is charged conservatively
-rather than optimistically.
+endpoint cannot receive). The estimate for a pooling entry stamps its
+compute shape with the widest of context, `-b` and `-ub` (the KV pool stays
+`context × slots`), with llama.cpp's builtins standing in for unset halves,
+so a misconfigured serving is charged conservatively rather than
+optimistically.
 
 Note that the map keys on exact flag spelling: `-fa` and `--flash-attn` are
 distinct keys — use the spelling you want in the final command.

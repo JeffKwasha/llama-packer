@@ -79,8 +79,8 @@ MUTATIONS = {
         '                else:\n                    outcome = "spill"'),
     "test_parse_fit_log_host_row_fallback": (
         "llama_packer/vram.py",
-        "    row = device_row or next(\n        (m for m in rows if _is_host_report_name(m.group(1))), None)",
-        "    row = device_row"),
+        "    row = ((host_row or device_row) if prefer_host",
+        "    row = ((device_row or host_row) if prefer_host"),
     "test_measure_affine_trio_cpu_shape_persists_host_quad": (
         "llama_packer/vram.py",
         '        kv_per_token = (r1["kv"] - r3["kv"]) / (design - r3_ctx)'),
@@ -135,7 +135,8 @@ MUTATIONS = {
     "test_cpu_solve_measures_through_allow_cpu": (
         "llama_packer/writer.py",
         ("                llama_args=measurement_args(self.profiles, view,\n"
-         "                                            self.llama_args),\n"
+         "                                            self.llama_args,\n"
+         "                                            ctx_size=served_ctx(m, self.tasks)),\n"
          "                allow_cpu=True)"),
         ("                llama_args=measurement_args(self.profiles, view,\n"
          "                                            self.llama_args),\n"

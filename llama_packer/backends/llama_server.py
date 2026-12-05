@@ -111,7 +111,7 @@ class LlamaServerBackend(BaseBackend):  # §LLAMA_SERVER_BACKEND
         # Each half renders independently and only when set: an unset key
         # means "use llama.cpp's own default", so the flag is left off the
         # command entirely. A cli_args -ub override is warned about because
-        # the VRAM estimate never sees it; -b has no effect on the estimate.
+        # the estimate never sees it; -b for pooling endpoints too.
         role_flags = " ".join(
             flag for ep, flag in self._ENDPOINT_FLAGS.items()
             if model.serves_endpoint(ep))
@@ -120,11 +120,21 @@ class LlamaServerBackend(BaseBackend):  # §LLAMA_SERVER_BACKEND
         if ubatch is not None:
             role_flags += f" -ub {ubatch}"
         cli = (model.frontmatter.get("cli_args") or "").strip()
-        if "-ub" in cli.split():
+        cli_flags = {tok.split("=", 1)[0] for tok in cli.split()}
+        if cli_flags & {"-ub", "--ubatch-size"}:
             msg = (f"{model.stem}: cli_args contains -ub, but the VRAM probe "
                    f"uses the sidecar 'ubatch:' key; move -ub to "
                    f"'ubatch: N' in the sidecar frontmatter (and -b to "
                    f"'batch: N' if present)")
+            if msg not in _warned_cli_batch:
+                _warned_cli_batch.add(msg)
+                logger.warning(msg)
+        if (cli_flags & {"-b", "--batch-size"}
+                and (model.serves_endpoint(eps.EMBEDDINGS)
+                     or model.serves_endpoint(eps.RERANK))):
+            msg = (f"{model.stem}: cli_args contains -b, but the pooling "
+                   f"estimate uses the sidecar 'batch:' key; move -b to "
+                   f"'batch: N' in the sidecar frontmatter")
             if msg not in _warned_cli_batch:
                 _warned_cli_batch.add(msg)
                 logger.warning(msg)

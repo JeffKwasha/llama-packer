@@ -1139,8 +1139,15 @@ def resolve_batch_ubatch(  # §LLAMA_SERVER_BACKEND_SHAPE
 
 
 def _pooling_endpoint(model: Model) -> bool:
-    """True when *model* serves a pooling endpoint (embeddings or rerank)."""
-    return model.serves_endpoint(EMBEDDINGS) or model.serves_endpoint(RERANK)
+    """True when *model* is a llama-server pooling serving.
+
+    ``-b``/``-ub`` are llama.cpp input caps; other backends that serve these
+    endpoints (vLLM) map ``batch`` to a scheduler budget with different
+    semantics, so the pooling rule must not reach them.
+    """
+    return (model.backend == "llama-server"
+            and (model.serves_endpoint(EMBEDDINGS)
+                 or model.serves_endpoint(RERANK)))
 
 
 _warned_pooling_batch: set[tuple[str, int, int, int]] = set()
@@ -1164,20 +1171,21 @@ def pooling_batch_ubatch(  # §LLAMA_SERVER_BACKEND_SHAPE
     key = (model.stem, ctx_size, b, u)
     if key not in _warned_pooling_batch:
         _warned_pooling_batch.add(key)
+        problems = []
         if b != u:
-            logger.warning(
-                "%s: pooling endpoint -b %d != -ub %d; llama-server caps each "
-                "input at min = %d tokens", model.stem, b, u, min(b, u))
+            problems.append(f"-b {b} != -ub {u} (llama-server caps each "
+                            f"input at min = {min(b, u)} tokens)")
         if min(b, u) < ctx_size:
-            logger.warning(
-                "%s: pooling endpoint input cap %d is below the served context "
-                "%d; longer inputs fail with HTTP 500", model.stem,
-                min(b, u), ctx_size)
+            problems.append(f"input cap {min(b, u)} is below the served "
+                            f"context {ctx_size}; longer inputs fail with "
+                            f"HTTP 500")
         if max(b, u) > ctx_size:
-            logger.warning(
-                "%s: pooling endpoint -b/-ub %d exceeds the served context %d; "
-                "memory is reserved for input the endpoint cannot receive",
-                model.stem, max(b, u), ctx_size)
+            problems.append(f"-b/-ub {max(b, u)} exceeds the served context "
+                            f"{ctx_size}; memory is reserved for input the "
+                            f"endpoint cannot receive")
+        if problems:
+            logger.warning("%s: pooling endpoint: %s", model.stem,
+                           "; ".join(problems))
     return b, u
 
 
@@ -1347,7 +1355,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             memory_margin=self.memory_margin,
             llama_args=measurement_args(self.profiles, model,
                                         self.llama_args, profile,
-                                        ctx_size=context_length),
+                                        ctx_size=served_ctx(model, self.tasks)),
         )
         if context_length is not None:
             ctx = min(ctx, context_length)
@@ -1907,22 +1915,15 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             include_mmproj=include_mmproj,
             llama_args=measurement_args(self.profiles, view,
                                         self.llama_args, profile,
-                                        ctx_size=ctx_size),
+                                        ctx_size=served_ctx(view, self.tasks)),
             allow_cpu=True,
         )
         if quad is None:
             return (None, None, None)
         model_mib, kv_factor, slot_mib, compute_mib = quad
         p = parallel if parallel > 0 else 1
-        charged_ctx = ctx_size
-        if _pooling_endpoint(view):
-            b, u = resolve_batch_ubatch(self.profiles, view, profile)
-            charged_ctx = max(
-                ctx_size,
-                b if b is not None else _LLAMA_CPP_DEFAULT_BATCH,
-                u if u is not None else _LLAMA_CPP_DEFAULT_UBATCH)
         total = (model_mib + compute_mib
-                 + kv_factor * charged_ctx * p + slot_mib * p)
+                 + kv_factor * ctx_size * p + slot_mib * p)
         if view.on_cpu:
             return (None, float(total), float(kv_factor))
         files_mb = view.size_mb
@@ -2467,7 +2468,7 @@ def _verify_no_overallocation(config: EmittedConfig, plan: dict,
             quad = _static_params(
                 model, planner.fit_bin, variant.cache_type,
                 measurement_args(planner.profiles, model, planner.llama_args,
-                                 profile, ctx_size=variant.ctx_size))
+                                 profile, ctx_size=served_ctx(model, planner.tasks)))
             if quad is None:
                 break
             model_mib, kv, slot_mib, compute_mib = quad

@@ -508,6 +508,20 @@ def test_llama_server_cli_args_ub_warning_names_the_fix(make_model, caplog):  # 
         "frontmatter (and -b to 'batch: N' if present)")
 
 
+def test_llama_server_cli_args_b_warns_only_for_pooling(make_model, caplog):  # §LLAMA_SERVER_BACKEND
+    be = LlamaServerBackend()
+    with caplog.at_level(logging.WARNING,
+                         logger="llama_packer.backends.llama_server"):
+        be.build_cmd(make_model("pool-b", role="embeddings", cli_args="-b 512"),
+                     32768, 1, "q8_0", _tvars())
+        be.build_cmd(make_model("chat-b", role="chat", cli_args="-b 512"),
+                     32768, 1, "q8_0", _tvars())
+    msgs = [r.message for r in caplog.records
+            if "cli_args contains -b" in r.message]
+    assert len(msgs) == 1
+    assert "pool-b" in msgs[0]
+
+
 def test_llama_server_unset_batch_ubatch_renders_no_flag(make_model):  # §LLAMA_SERVER_BACKEND
     # The whole point of the None tier: with nothing configured the command
     # carries no -b/-ub at all, so llama.cpp's own defaults (-b 2048,
@@ -585,6 +599,9 @@ def test_pooling_serve_defaults_batch_ubatch_to_ctx(make_model):  # §LLAMA_SERV
         make_model("r", role="rerank"), 4096, None, None) == (4096, 4096)
     assert pooling_batch_ubatch(
         make_model("c", role="chat"), 4096, None, None) == (None, None)
+    assert pooling_batch_ubatch(
+        make_model("v", role="embeddings", backend="vllm"),
+        4096, None, None) == (None, None)
 
 
 def test_pooling_serve_explicit_values_kept_and_warned(make_model, caplog):  # §LLAMA_SERVER_BACKEND_SHAPE
