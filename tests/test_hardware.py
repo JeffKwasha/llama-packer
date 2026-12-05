@@ -105,6 +105,24 @@ def test_host_pool_mixed_terms(monkeypatch, tmp_path):  # §SPEC_SPECIFICATION_A
     assert hp.provenance["cgroup"] == "detected"
 
 
+def test_host_pool_ignores_reclaimable_page_cache(monkeypatch, tmp_path):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
+    """A warm cache is not memory pressure: the cgroup term counts only
+    what cannot be reclaimed."""
+    _proc_fixture(monkeypatch, tmp_path)
+    cgroup = tmp_path / "cgroup"
+    cgroup.mkdir()
+    (cgroup / "memory.high").write_text(f"{32 * 1024**3}")
+    (cgroup / "memory.current").write_text(f"{29 * 1024**3}")
+    (cgroup / "memory.stat").write_text(
+        f"anon {1 * 1024**3}\nfile {28 * 1024**3}\nshmem 0\n"
+        f"kernel {64 * 1024**2}\nsock 0\n")
+    monkeypatch.setattr(hardware, "_find_llama_swap_pid", lambda: 77)
+    monkeypatch.setattr(hardware, "_service_cgroup_path", lambda pid: cgroup)
+    hp = HostProfile.detect(stable=False)
+    assert hp.cgroup_free_mb == 32 * 1024 - 1088
+    assert hp.pool_mb == 32 * 1024 - 1088
+
+
 def test_host_pool_overrides_arm(monkeypatch, tmp_path):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     _proc_fixture(monkeypatch, tmp_path)
     hp = HostProfile.detect(yaml_hw={"host_pool": "16G"})

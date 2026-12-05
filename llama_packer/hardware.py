@@ -395,13 +395,30 @@ def _zone_high_sum_kb(text: str) -> int | None:
     return total if total > 0 else None
 
 
-def _cgroup_free_kb(caps: dict[str, str], current_kb: int) -> int | None:
-    """`min(present caps − current)` over memory.high/memory.max.
+def _cgroup_used_kb(current_kb: int, stats: dict[str, int] | None) -> int:
+    """Memory a cgroup cannot give back: anon, shmem, kernel and sockets.
+
+    ``memory.current`` also counts page cache, which the kernel evicts
+    instead of refusing an allocation, so charging it would make the pool
+    depend on cache warmth.  *stats* is ``memory.stat``; when it is missing
+    or lacks the two base counters, the raw current is the fallback.
+    """
+    if stats and "anon" in stats and "file" in stats:
+        return (stats["anon"] + stats.get("shmem", 0)
+                + stats.get("kernel", 0) + stats.get("sock", 0)) // 1024
+    return current_kb
+
+
+def _cgroup_free_kb(caps: dict[str, str], current_kb: int,
+                    stats: dict[str, int] | None = None) -> int | None:
+    """`min(present caps − used)` over memory.high/memory.max.
 
     cgroup v2 cap files count bytes; they arrive converted to kB.
     `max`/absent caps skip their term; no readable cap at all → None
-    (the cgroup does not bind).
+    (the cgroup does not bind).  *stats* (``memory.stat``) excludes
+    reclaimable page cache from the used term; see :func:`_cgroup_used_kb`.
     """
+    used_kb = _cgroup_used_kb(current_kb, stats)
     frees = []
     for key in ("high", "max"):
         raw = caps.get(key)
@@ -413,7 +430,7 @@ def _cgroup_free_kb(caps: dict[str, str], current_kb: int) -> int | None:
             continue
         if cap_kb == 0:
             continue
-        frees.append(max(0, cap_kb - current_kb))
+        frees.append(max(0, cap_kb - used_kb))
     return min(frees) if frees else None
 
 
@@ -581,9 +598,17 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
                         caps[key] = (path / f"memory.{key}").read_text().strip()
                     except OSError:
                         pass
+                stats: dict[str, int] = {}
+                try:
+                    for line in (path / "memory.stat").read_text().splitlines():
+                        parts = line.split()
+                        if len(parts) == 2:
+                            stats[parts[0]] = int(parts[1])
+                except (OSError, ValueError):
+                    stats = {}
                 if "current" in caps:
                     cgroup_free_kb = _cgroup_free_kb(
-                        caps, int(caps["current"]) // 1024)
+                        caps, int(caps["current"]) // 1024, stats)
                     cgroup_free_mb = (cgroup_free_kb // 1024
                                       if cgroup_free_kb is not None else None)
                 if cgroup_free_mb is None:

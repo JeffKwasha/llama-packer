@@ -28,7 +28,7 @@ The default engine: GGUF chat, embeddings and rerank via llama.cpp's
   --n-gpu-layers 0                  # only when the model is CPU-placed;
                                     # otherwise omitted (llama-server "auto"
                                     # offloads all layers on a GPU build)
-  [-b <batch> -ub <ubatch>]         # role-aware defaults
+  [-b <batch> -ub <ubatch>]         # pooling entries always render both
   [--mmproj <file>] [--image-min-tokens/--image-max-tokens]
   [--spec-type ... --spec-draft-model ...]   # MTP / speculative
   [--jinja --chat-template-file <tpl>] [--lora a,b]
@@ -48,10 +48,14 @@ byte-identical to a `-c parallel*X` pool (validated against `llama-fit-params`).
 
 - `embeddings` → `--embedding --embd-normalize 2`.
 - `rerank` → `--rerank --pooling rank`.
-- No role declares a batch default: an unset `batch:`/`ubatch:` renders no
-  flag, so llama.cpp's builtin (`-b` 2048, `-ub` 512) applies. The old
-  embed/rerank `4096` was never in effect — llama-server forces
-  `n_batch = n_ubatch` when embeddings are enabled.
+- Chat entries with an unset `batch:`/`ubatch:` render no flag, so
+  llama.cpp's builtin (`-b 2048, -ub 512`) applies. Pooling endpoints are
+  different: `--embedding`/`--rerank` cannot split an input across
+  ubatches, and llama.cpp caps each input at `min(-b, -ub)`. An unset half
+  therefore defaults to the served context for these entries, and explicit
+  values are kept but warned about when they disagree, cap inputs below the
+  served context, or reserve more than it. The estimate measures compute at
+  their maximum; the KV pool stays sized by context.
 - Reasoning flags and image-token flags are chat/vision-only and skipped
   elsewhere (with warnings when a declaration cannot apply).
 - A `draft-dflash`/`draft-dspark` draft is emitted at any slot count. Those
@@ -67,7 +71,8 @@ byte-identical to a `-c parallel*X` pool (validated against `llama-fit-params`).
   sidecar cli_args`; the named `-b`/`-ub` win over conflicting `args`. Put
   `-ub` in `ubatch:` (or `args`), not sidecar `cli_args`: the VRAM estimate
   reads the named key and `args`, so a `cli_args` override makes the served
-  flags disagree with the measured shape. `-b` has no effect on the estimate.
+  flags disagree with the measured shape. `-b` has no VRAM effect, but on
+  pooling entries it caps the input, so keep it equal to `-ub`.
   Logging flags (`-lv 5`, `-v`, `--log-*`) are the exception: they are
   stripped from the shape stamp by `vram.shape_key()`, so enabling verbose
   server logs fleet-wide in `args` does not invalidate `derived:` blocks or

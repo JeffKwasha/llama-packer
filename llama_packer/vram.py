@@ -226,14 +226,18 @@ _FIT_RS_RE = re.compile(
     r"llama_memory_recurrent:\s+size =\s*([\d.]+) MiB \( *(\d+) cells")
 
 
-def parse_fit_log(log_text: str) -> dict[str, float] | None:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+def parse_fit_log(log_text: str,  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+                  prefer_host: bool = False) -> dict[str, float] | None:
     """Parse a llama-fit-params ``--fit-print on --fit off -lv 5`` run.
 
     Returns ``{model, context, compute, kv, rs, rs_cells}`` (MiB; the
-    device report row when one exists — a CPU-shaped run reports only a
+    device report row when one exists and *prefer_host* is false, else the
     ``Host`` row, whose ``model``/``compute`` columns are the host quads
     the device ones are otherwise: docs/plans/cpu-residency-budget.md,
-    requirement 5), or None when no report row exists.  ``kv`` sums
+    requirement 5), or None when no report row exists.  A CPU-placed
+    serving is budgeted against host RAM, so its caller passes
+    ``prefer_host=True``: the device row of such a run prices buffers the
+    serving is not charged for.  ``kv`` sums
     *every* KV pool the context creates — for SWA architectures that is
     the C-scaling full-attention pool plus the fixed-size per-slot
     sliding ring — and ``rs`` sums the recurrent-state caches
@@ -243,8 +247,10 @@ def parse_fit_log(log_text: str) -> dict[str, float] | None:  # §SPEC_SPECIFICA
     rows = list(_FIT_REPORT_RE.finditer(log_text))
     device_row = next(
         (m for m in rows if not _is_host_report_name(m.group(1))), None)
-    row = device_row or next(
+    host_row = next(
         (m for m in rows if _is_host_report_name(m.group(1))), None)
+    row = ((host_row or device_row) if prefer_host
+           else (device_row or host_row))
     if row is None:
         return None
     kv = sum(float(x.group(1)) for x in _FIT_KV_RE.finditer(log_text))
@@ -742,7 +748,8 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
             failed("launch-failed", detail=traceback.format_exc())
             return None
 
-        parsed = parse_fit_log(out.stdout + "\n" + out.stderr)
+        parsed = parse_fit_log(out.stdout + "\n" + out.stderr,
+                               prefer_host=self.model.on_cpu)
         if parsed is not None:
             self._cache[cache_key] = parsed
             return parsed

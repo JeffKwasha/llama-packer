@@ -508,6 +508,20 @@ def test_llama_server_cli_args_ub_warning_names_the_fix(make_model, caplog):  # 
         "frontmatter (and -b to 'batch: N' if present)")
 
 
+def test_llama_server_cli_args_b_warns_only_for_pooling(make_model, caplog):  # §LLAMA_SERVER_BACKEND
+    be = LlamaServerBackend()
+    with caplog.at_level(logging.WARNING,
+                         logger="llama_packer.backends.llama_server"):
+        be.build_cmd(make_model("pool-b", role="embeddings", cli_args="-b 512"),
+                     32768, 1, "q8_0", _tvars())
+        be.build_cmd(make_model("chat-b", role="chat", cli_args="-b 512"),
+                     32768, 1, "q8_0", _tvars())
+    msgs = [r.message for r in caplog.records
+            if "cli_args contains -b" in r.message]
+    assert len(msgs) == 1
+    assert "pool-b" in msgs[0]
+
+
 def test_llama_server_unset_batch_ubatch_renders_no_flag(make_model):  # §LLAMA_SERVER_BACKEND
     # The whole point of the None tier: with nothing configured the command
     # carries no -b/-ub at all, so llama.cpp's own defaults (-b 2048,
@@ -575,6 +589,48 @@ def test_measurement_shape_stamps_cpu_device(make_model):  # §SPEC_SPECIFICATIO
     m2 = make_model("e2", role="rerank")
     assert measurement_args(profiles, m2, "--flash-attn on") == \
         "--flash-attn on -ub 512"
+
+
+def test_pooling_serve_defaults_batch_ubatch_to_ctx(make_model):  # §LLAMA_SERVER_BACKEND_SHAPE
+    from llama_packer.writer import pooling_batch_ubatch
+    assert pooling_batch_ubatch(
+        make_model("e", role="embeddings"), 4096, None, None) == (4096, 4096)
+    assert pooling_batch_ubatch(
+        make_model("r", role="rerank"), 4096, None, None) == (4096, 4096)
+    assert pooling_batch_ubatch(
+        make_model("c", role="chat"), 4096, None, None) == (None, None)
+    assert pooling_batch_ubatch(
+        make_model("v", role="embeddings", backend="vllm"),
+        4096, None, None) == (None, None)
+
+
+def test_pooling_serve_explicit_values_kept_and_warned(make_model, caplog):  # §LLAMA_SERVER_BACKEND_SHAPE
+    from llama_packer.writer import pooling_batch_ubatch
+    m = make_model("pool-warn", role="embeddings")
+    with caplog.at_level(logging.WARNING, logger="llama_packer.writer"):
+        assert pooling_batch_ubatch(m, 4096, 8192, 512) == (8192, 512)
+        assert pooling_batch_ubatch(m, 4096, None, 512) == (4096, 512)
+    text = " ".join(r.message for r in caplog.records)
+    assert "-b 8192 != -ub 512" in text
+    assert "below the served context 4096" in text
+    assert "exceeds the served context 4096" in text
+
+
+def test_pooling_estimation_uses_widest_shape(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    from llama_packer.profiles import Profiles
+    from llama_packer.writer import measurement_args
+    profiles = Profiles({"defaults": {"cache_type": "q8_0"}})
+    m = make_model("pool-est", role="embeddings", device="cpu")
+    assert measurement_args(profiles, m, "--flash-attn on",
+                            ctx_size=4096) == \
+        "--flash-attn on --n-gpu-layers 0 -ub 4096"
+    wide = make_model("pool-est-wide", role="embeddings",
+                      batch=8192, ubatch=512)
+    assert measurement_args(profiles, wide, "--flash-attn on",
+                            ctx_size=4096) == "--flash-attn on -ub 8192"
+    chat = make_model("chat-ctx", role="chat")
+    assert measurement_args(profiles, chat, "--flash-attn on",
+                            ctx_size=4096) == "--flash-attn on -ub 512"
 
 
 def test_batch_ubatch_malformed_falls_through_to_builtin(make_model, caplog):  # §LLAMA_SERVER_BACKEND
