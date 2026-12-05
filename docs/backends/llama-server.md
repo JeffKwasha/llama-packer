@@ -48,10 +48,14 @@ byte-identical to a `-c parallel*X` pool (validated against `llama-fit-params`).
 
 - `embeddings` → `--embedding --embd-normalize 2`.
 - `rerank` → `--rerank --pooling rank`.
-- No role declares a batch default: an unset `batch:`/`ubatch:` renders no
-  flag, so llama.cpp's builtin (`-b` 2048, `-ub` 512) applies. The old
-  embed/rerank `4096` was never in effect — llama-server forces
-  `n_batch = n_ubatch` when embeddings are enabled.
+- Chat entries with an unset `batch:`/`ubatch:` render no flag, so
+  llama.cpp's builtin (`-b 2048, -ub 512`) applies. Pooling endpoints are
+  different: `--embedding`/`--rerank` cannot split an input across
+  ubatches, and llama.cpp caps each input at `min(-b, -ub)`. An unset half
+  therefore defaults to the served context for these entries, and explicit
+  values are kept but warned about when they disagree, cap inputs below the
+  served context, or reserve more than it. The estimate assumes their
+  maximum.
 - Reasoning flags and image-token flags are chat/vision-only and skipped
   elsewhere (with warnings when a declaration cannot apply).
 - A `draft-dflash`/`draft-dspark` draft is emitted at any slot count. Those

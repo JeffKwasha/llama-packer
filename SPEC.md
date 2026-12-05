@@ -1557,17 +1557,26 @@ sources overwrite earlier values). The same order applies to every backend:
    is not part of the measured shape and is not warned about.
 4. per-model sidecar `cli_args:`
 
-**A batch key that is unset anywhere in the cascade renders no flag at all**,
-so llama.cpp's own builtin applies (`-b` 2048, `-ub` 512) — the defaults are
-not copied into the command, which would pin them against upstream. No
-llama-server role declares a default: the old embed/rerank `batch` of 4096
-was never in effect (llama-server forces `n_batch = n_ubatch` when
-embeddings are enabled), so it was removed instead of copied. A malformed
-value is warned about and falls through to the next tier. `ubatch` is the
-one half that reaches the VRAM measurement shape, and it is stamped with its
-**effective** value: an unset
-key still serves at the builtin, so `measurement_args()` substitutes it and
-`derived: shape` keys stay stable across an upstream default change.
+**A batch key that is unset anywhere in the cascade renders no flag at all**
+for chat entries, so llama.cpp's own builtin applies (`-b` 2048, `-ub` 512) —
+the defaults are not copied into the command, which would pin them against
+upstream. A malformed value is warned about and falls through to the next
+tier. `ubatch` is the one half that reaches the VRAM measurement shape, and
+it is stamped with its **effective** value: an unset key still serves at the
+builtin, so `measurement_args()` substitutes it and `derived: shape` keys
+stay stable across an upstream default change.
+
+Pooling endpoints (embeddings, rerank) are the exception: their whole input
+must fit in one physical batch, and llama.cpp uses `min(-b, -ub)` as that
+batch. An unset half therefore defaults to the served context and both
+render explicitly. Explicit values are kept as written (a lower tier is
+never overridden) and warned about when `-b != -ub`, when `min(-b, -ub)` is
+below the served context (longer inputs are refused by the server with HTTP
+500), or when `max(-b, -ub)` exceeds it (memory reserved for input the
+endpoint cannot receive). The estimate for a pooling entry assumes
+`max(context, -b, -ub)` for all three, with llama.cpp's builtins standing in
+for unset halves, so a misconfigured serving is charged conservatively
+rather than optimistically.
 
 Note that the map keys on exact flag spelling: `-fa` and `--flash-attn` are
 distinct keys — use the spelling you want in the final command.

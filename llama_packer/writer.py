@@ -32,6 +32,7 @@ from llama_packer.consts import (
     _DIFFUSION_ARCH_RES,
     _CTX_ROUND_TO,
     _KV_CACHE_BYTES,
+    _LLAMA_CPP_DEFAULT_BATCH,
     _LLAMA_CPP_DEFAULT_UBATCH,
     _MEMORY_MARGIN,
     _MIN_AGENTIC_CTX,
@@ -1137,14 +1138,77 @@ def resolve_batch_ubatch(  # §LLAMA_SERVER_BACKEND_SHAPE
         profile, profiles.llama_server_cfg if profiles else {})
 
 
+def _pooling_endpoint(model: Model) -> bool:
+    """True when *model* serves a pooling endpoint (embeddings or rerank)."""
+    return model.serves_endpoint(EMBEDDINGS) or model.serves_endpoint(RERANK)
+
+
+_warned_pooling_batch: set[tuple[str, int, int, int]] = set()
+
+
+def pooling_batch_ubatch(  # §LLAMA_SERVER_BACKEND_SHAPE
+    model: Model, ctx_size: int, batch: int | None, ubatch: int | None,
+) -> tuple[int | None, int | None]:
+    """Resolved ``-b``/``-ub`` for one serving.
+
+    On pooling endpoints an unset half defaults to the served context: the
+    whole input must fit in one physical batch, so the context is the only
+    coherent default.  Explicit values are kept as written and warned about
+    when they disagree, cap inputs below the served context, or reserve more
+    than it.  Other endpoints pass through untouched.
+    """
+    if not _pooling_endpoint(model):
+        return batch, ubatch
+    b = ctx_size if batch is None else batch
+    u = ctx_size if ubatch is None else ubatch
+    key = (model.stem, ctx_size, b, u)
+    if key not in _warned_pooling_batch:
+        _warned_pooling_batch.add(key)
+        if b != u:
+            logger.warning(
+                "%s: pooling endpoint -b %d != -ub %d; llama-server caps each "
+                "input at min = %d tokens", model.stem, b, u, min(b, u))
+        if min(b, u) < ctx_size:
+            logger.warning(
+                "%s: pooling endpoint input cap %d is below the served context "
+                "%d; longer inputs fail with HTTP 500", model.stem,
+                min(b, u), ctx_size)
+        if max(b, u) > ctx_size:
+            logger.warning(
+                "%s: pooling endpoint -b/-ub %d exceeds the served context %d; "
+                "memory is reserved for input the endpoint cannot receive",
+                model.stem, max(b, u), ctx_size)
+    return b, u
+
+
+def estimation_ubatch(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    model: Model, ctx_size: int | None, batch: int | None, ubatch: int | None,
+) -> int:
+    """The ``-ub`` the estimate must assume.
+
+    Pooling endpoints are charged the widest of served context, ``-b`` and
+    ``-ub`` (llama.cpp caps at their minimum, so the widest is the
+    conservative shape); elsewhere the resolved value or llama.cpp's builtin.
+    """
+    if ctx_size is not None and _pooling_endpoint(model):
+        return max(ctx_size,
+                   batch if batch is not None else _LLAMA_CPP_DEFAULT_BATCH,
+                   ubatch if ubatch is not None else _LLAMA_CPP_DEFAULT_UBATCH)
+    return ubatch if ubatch is not None else _LLAMA_CPP_DEFAULT_UBATCH
+
+
 def measurement_args(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     profiles: Profiles, model: Model, global_args: str = "",
-    profile: dict | None = None,
+    profile: dict | None = None, ctx_size: int | None = None,
 ) -> str:
-    """Shape-stamped measurement flags; SPEC §Measurement via `llama-fit-params`."""
-    _, ubatch = resolve_batch_ubatch(profiles, model, profile)
-    if ubatch is None:
-        ubatch = _LLAMA_CPP_DEFAULT_UBATCH
+    """Shape-stamped measurement flags; SPEC §Measurement via `llama-fit-params`.
+
+    *ctx_size* is the served context when the caller knows it: pooling
+    endpoints are then estimated at the widest of context, ``-b`` and
+    ``-ub`` (see :func:`estimation_ubatch`).
+    """
+    batch, ubatch = resolve_batch_ubatch(profiles, model, profile)
+    ubatch = estimation_ubatch(model, ctx_size, batch, ubatch)
     base = (global_args or "").strip()
     if model.on_cpu:
         base = f"{base} --n-gpu-layers 0".strip()
@@ -1282,7 +1346,8 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             design_ctx=design_ctx,
             memory_margin=self.memory_margin,
             llama_args=measurement_args(self.profiles, model,
-                                        self.llama_args, profile),
+                                        self.llama_args, profile,
+                                        ctx_size=context_length),
         )
         if context_length is not None:
             ctx = min(ctx, context_length)
@@ -1568,7 +1633,8 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 self.fit_bin, cache_type=self.profiles.default_cache_type,
                 include_mmproj=True,
                 llama_args=measurement_args(self.profiles, view,
-                                            self.llama_args),
+                                            self.llama_args,
+                                            ctx_size=served_ctx(m, self.tasks)),
                 allow_cpu=True)
             if quad is None:
                 tasks = m.tasks_resolved or ()
@@ -1833,21 +1899,30 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         (host-RAM constants via ``allow_cpu`` — never used for VRAM sizing).
         ``(None, None, None)`` when undecidable (no estimate source worked).
         ``parallel <= 0`` (uncapped vLLM) is priced single-seq, matching its
-        ctx solve.
+        ctx solve.  A pooling serving is charged the widest of context,
+        ``-b`` and ``-ub`` (see :func:`estimation_ubatch`).
         """
         quad = view.vram.effective_static(
             self.fit_bin, cache_type=cache_type,
             include_mmproj=include_mmproj,
             llama_args=measurement_args(self.profiles, view,
-                                        self.llama_args, profile),
+                                        self.llama_args, profile,
+                                        ctx_size=ctx_size),
             allow_cpu=True,
         )
         if quad is None:
             return (None, None, None)
         model_mib, kv_factor, slot_mib, compute_mib = quad
         p = parallel if parallel > 0 else 1
+        charged_ctx = ctx_size
+        if _pooling_endpoint(view):
+            b, u = resolve_batch_ubatch(self.profiles, view, profile)
+            charged_ctx = max(
+                ctx_size,
+                b if b is not None else _LLAMA_CPP_DEFAULT_BATCH,
+                u if u is not None else _LLAMA_CPP_DEFAULT_UBATCH)
         total = (model_mib + compute_mib
-                 + kv_factor * ctx_size * p + slot_mib * p)
+                 + kv_factor * charged_ctx * p + slot_mib * p)
         if view.on_cpu:
             return (None, float(total), float(kv_factor))
         files_mb = view.size_mb
@@ -2098,12 +2173,14 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                             serve_view.stem, demand.id or "fallback",
                             int(mem[1]), host_free)
                         continue
+                    v_batch, v_ubatch = pooling_batch_ubatch(
+                        serve_view, serve_ctx, batch, ubatch)
                     variants.append(Variant(
                         parallel=(0 if uncapped else serve_par),
                         cache_type=cache_type, spare_mb=spare_mb,
                         profiles_group=group, ctx_size=serve_ctx,
                         include_mmproj=not shed_vision,
-                        batch=batch, ubatch=ubatch,
+                        batch=v_batch, ubatch=v_ubatch,
                         tools_demoted=demoted, task_demands=task_demands,
                         category=demand,
                         estimate_error=est_error,
@@ -2390,7 +2467,7 @@ def _verify_no_overallocation(config: EmittedConfig, plan: dict,
             quad = _static_params(
                 model, planner.fit_bin, variant.cache_type,
                 measurement_args(planner.profiles, model, planner.llama_args,
-                                 profile))
+                                 profile, ctx_size=variant.ctx_size))
             if quad is None:
                 break
             model_mib, kv, slot_mib, compute_mib = quad
