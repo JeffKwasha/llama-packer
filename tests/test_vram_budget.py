@@ -176,6 +176,17 @@ Host 466 476 316
     assert (parsed["context"], parsed["compute"]) == (8704, 1552)
 
 
+def test_parse_fit_log_prefers_host_when_asked():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
+    text = """\
+Vulkan0 18904 8704 1552
+Host 466 476 316
+"""
+    parsed = parse_fit_log(text, prefer_host=True)
+    assert parsed is not None
+    assert parsed["model"] == 466
+    assert (parsed["context"], parsed["compute"]) == (476, 316)
+
+
 def test_measure_affine_trio_cpu_shape_persists_host_quad(  # §SPEC_SPECIFICATION_ALLOCATION_CPU
         make_model, tmp_path):
     """Stub fit-params replays the three captured CPU-shaped runs
