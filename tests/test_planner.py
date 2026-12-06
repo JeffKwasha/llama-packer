@@ -789,14 +789,17 @@ def test_every_category_gets_an_entry(make_model, profiles):  # §SPEC_SPECIFICA
     profs = Profiles({"defaults": {"cache_type": "q8_0"},
                       "profiles": {"default": {}},
                       "tasks": tasks_section(
-                          {"coding": {"min_context": "4k"},
-                           "chat": {"min_context": "4k"}})})
+                          {"coding": {"min_context": "4k", "short": "c"},
+                           "chat": {"min_context": "4k", "short": "k"}})})
     planner = Planner([m], profs, fit_bin="unused", vram_total=48 * 1024,
                       min_context=4096)
     planner._bounded_ctx = lambda *a, **k: 131072
     planner._auto_parallel = lambda *a, **k: (1, 131072)
-    cats = {v.category.id for v in planner.plan()["multi"] if v.category}
+    variants = planner.plan()["multi"]
+    cats = {v.category.id for v in variants if v.category}
     assert cats == {"coding", "chat", ""}, cats
+    segs = {v.category.id_segment for v in variants if v.category}
+    assert segs == {"c", "k"}, segs
     ids = list(emit_config([m], planner.plan(), profs, TVARS)["models"])
     assert {"multi.coding", "multi.chat", "multi"} <= set(ids), ids
 

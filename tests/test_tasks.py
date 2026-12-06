@@ -709,3 +709,38 @@ def test_an_undeclared_task_id_fails(make_model, caplog):  # §SPEC_SPECIFICATIO
     config = emit_config([m], {"qwen3-8b": [_variant(16000, ())]},
                          profiles, TVARS)
     assert list(config["models"]) == ["qwen3-8b"]
+
+
+def test_task_short_is_the_id_segment():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    cat = TaskCatalogue.from_cfg({"spot": {"endpoint": CHAT, "short": "s"}})
+    task = cat.get("spot")
+    assert task.short == "s"
+    assert task.id_segment == "s"
+
+
+def test_task_id_segment_defaults_to_the_slugged_id():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    cat = TaskCatalogue.from_cfg({"spot": {"endpoint": CHAT}})
+    assert cat.get("spot").id_segment == "spot"
+
+
+def test_task_short_invalid_warns_and_is_ignored(caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    with caplog.at_level("WARNING"):
+        cat = TaskCatalogue.from_cfg({"spot": {"endpoint": CHAT,
+                                               "short": "Bad.Dot"}})
+    assert cat.get("spot").short is None
+    assert cat.get("spot").id_segment == "spot"
+    assert "short" in caplog.text
+
+
+def test_validate_short_ids_names_charset_duplicates_and_full_id_clash():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    problems = tasks.validate_short_ids({
+        "chat": {"endpoint": CHAT, "short": "c"},
+        "coding": {"endpoint": CHAT, "short": "c"},
+        "qa": {"endpoint": CHAT, "short": "chat"},
+        "aux": {"endpoint": CHAT, "short": "Bad"},
+    })
+    text = "\n".join(problems)
+    assert "Bad" in text
+    assert "chat" in text and "coding" in text
+    assert "chat" in text and "qa" in text
+    assert len(problems) == 3

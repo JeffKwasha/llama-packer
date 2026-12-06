@@ -645,3 +645,99 @@ def test_a_plain_text_entry_carries_no_tail(make_model):  # §SPEC_SPECIFICATION
         entry_id_tail="",
     )
     assert entry["cmd"].startswith("/opt/llama/tools/llama-server")
+
+
+def _legacy_entry(make_model, stem, entry_tail, legacy_tail, **frontmatter):
+    m = make_model(stem, **frontmatter)
+    return _build_entry(
+        m, parallel=1, cache_type="q8_0",
+        profiles_group=[("default", {})], profiles_defaults={},
+        template_vars={"llama_bin": "/opt/llama-server"},
+        context_length=32768, ctx_size=32768,
+        entry_id_tail=entry_tail, legacy_entry_id_tail=legacy_tail)
+
+
+def test_legacy_aliases_off_emits_no_aliases(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+    from llama_packer import ids
+    ids.configure({"short": {"mcpv": ["minicpm-v"]}})
+    eid, entry = _legacy_entry(make_model, "MiniCPM-V-4.7-35B-A3B",
+                              "d", "describe")
+    assert eid == "mcpv-47-35b-a3b.d"
+    assert "aliases" not in entry
+
+
+def test_legacy_alias_is_the_full_old_entry_id(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+    from llama_packer import ids
+    ids.configure({"short": {"mcpv": ["minicpm-v"]},
+                   "legacy_aliases": True})
+    eid, entry = _legacy_entry(make_model, "MiniCPM-V-4.7-35B-A3B",
+                              "d", "describe")
+    assert eid == "mcpv-47-35b-a3b.d"
+    assert entry["aliases"] == ["minicpm-v-47-35b-a3b.describe"]
+
+
+def test_legacy_alias_absent_when_the_id_did_not_change(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+    from llama_packer import ids
+    ids.configure({"legacy_aliases": True})
+    eid, entry = _legacy_entry(make_model, "plain", "", "")
+    assert eid == "plain"
+    assert "aliases" not in entry
+
+
+def _variant(ctx, usage=(), group=(("default", {}),)):
+    from llama_packer.writer import Variant
+    return Variant(parallel=1, cache_type="q8_0", spare_mb=0,
+                   profiles_group=list(group), ctx_size=ctx,
+                   include_mmproj=True, task_demands=usage)
+
+
+def _emit(models, plan):
+    from llama_packer.profiles import Profiles
+    from llama_packer.writer import emit_config
+    return emit_config(models, plan,
+                       Profiles({"defaults": {"cache_type": "q8_0",
+                                              "parallel": 1,
+                                              "temperature": 0.5}}),
+                       {"llama_bin": "/opt/llama-server"})
+
+
+def test_legacy_alias_equal_to_an_entry_key_raises(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+    import pytest
+    from llama_packer import ids
+    ids.configure({"short": {"z": ["a"]}, "legacy_aliases": True})
+    a = make_model("a")
+    b = make_model("b", model_id="a")
+    with pytest.raises(ValueError, match="'a'"):
+        _emit([a, b], {"a": [_variant(8000)], "b": [_variant(8000)]})
+
+
+def test_legacy_alias_equal_to_a_setparams_alias_raises(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+    import pytest
+    from llama_packer import ids
+    ids.configure({"short": {"z": ["a-b"]}, "legacy_aliases": True})
+    a = make_model("a-b")
+    b = make_model("b", model_id="a-b.x",
+                   modes={"t": {"temperature": 0.9},
+                          "n": {"temperature": 0.7}},
+                   default_mode="n")
+    with pytest.raises(ValueError, match="a-b.x:t"):
+        _emit([a, b], {"a-b": [_variant(8000, group=(("x:t", {}),))],
+                       "b": [_variant(8000)]})
+
+
+def test_two_entries_emitting_the_same_legacy_alias_raise(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+    import pytest
+    from llama_packer import ids
+    from llama_packer.endpoints import CHAT
+    from llama_packer.tasks import Task
+    ids.configure({"short": {"z": ["a"]}, "legacy_aliases": True})
+    a = make_model("a")
+    b = make_model("b", model_id="a.b")
+    old_task = Task("ab", CHAT, "chat")
+    new_task = Task("ab", CHAT, "chat", short="y")
+    with pytest.raises(ValueError, match="a.b.c.ab"):
+        _emit([a, b],
+              {"a": [_variant(8000, usage=(old_task,),
+                              group=(("b.c", {}),))],
+               "b": [_variant(8000, usage=(new_task,),
+                              group=(("c", {}),))]})

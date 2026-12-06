@@ -80,6 +80,14 @@ def _isolated_cache(tmp_path, monkeypatch):
                        str(tmp_path / "cache" / "serve-corrections.yaml"))
 
 
+@pytest.fixture(autouse=True)
+def _empty_id_registry():
+    from llama_packer import ids
+    ids.reset()
+    yield
+    ids.reset()
+
+
 def _hf_tree(tmp_path, repo="org/repo", revs=("abc123",),
              files=("model.gguf",), ref: str | None = "first", contents=None):
     """Fake HF hub cache: every rev in *revs* holds *files*, plus an

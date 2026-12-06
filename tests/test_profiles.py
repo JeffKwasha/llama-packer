@@ -145,3 +145,30 @@ def test_task_device_is_validated():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
                            "device": "gpu"}},
     })
     assert any("tasks.chat.device" in p for p in problems)
+
+
+def test_check_profiles_accepts_short_and_id_tokens():  # §PROFILES_AUTHORING_PROFILES_YAML
+    problems = check_profiles({
+        "profiles": {"default": {}},
+        "tasks": {"chat": {"endpoint": "openai.chat.completions",
+                           "short": "c"}},
+        "id_tokens": {"short": {"hh": ["huihui"]}, "drop": ["gguf"],
+                      "legacy_aliases": False},
+    })
+    assert problems == []
+
+
+def test_check_profiles_reports_bad_short_and_id_tokens():  # §PROFILES_AUTHORING_PROFILES_YAML
+    problems = check_profiles({
+        "profiles": {"default": {}},
+        "tasks": {"chat": {"endpoint": "openai.chat.completions",
+                           "short": "c"},
+                  "coding": {"endpoint": "openai.chat.completions",
+                             "short": "c"}},
+        "id_tokens": {"short": {"a": ["foo"], "b": ["foo"]},
+                      "legacy_aliases": "yes"},
+    })
+    text = "\n".join(problems)
+    assert "short" in text and "'c'" in text
+    assert "foo" in text
+    assert "legacy_aliases" in text

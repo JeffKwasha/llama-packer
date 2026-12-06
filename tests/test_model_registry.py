@@ -338,3 +338,51 @@ def test_mtp_draft_p_min_consumed(make_model, caplog):  # §SPEC_SPECIFICATION_M
         meta = m.pass_through_metadata()
     assert "mtp_draft_p_min" not in meta
     assert not [r for r in caplog.records if "unhandled frontmatter" in r.message]
+
+
+def test_template_id_applies_the_registry_and_source_id_is_pre_shorten(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+    from llama_packer import ids
+    ids.configure({"short": {"mcpv": ["minicpm-v"]}})
+    m = make_model("MiniCPM-V-4.7-35B-A3B")
+    assert m.source_id == "minicpm-v-47-35b-a3b"
+    assert m.template_id == "mcpv-47-35b-a3b"
+
+
+def test_explicit_model_id_is_never_shortened(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+    from llama_packer import ids
+    ids.configure({"short": {"mcpv": ["minicpm-v"]}})
+    m = make_model("whatever", model_id="mcpv-47")
+    assert m.explicit_id
+    assert m.source_id == m.template_id == "mcpv-47"
+
+
+def test_discovery_names_both_sources_on_a_shortened_collision(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+    from llama_packer import ids
+    from llama_packer.discover import DiscoveryError, discover
+    ids.configure({"short": {"mcpv": ["minicpm-v"]}})
+    root = tmp_path / "models"
+    (root / "chat").mkdir(parents=True)
+    (root / "chat" / "a.gguf").write_bytes(b"x")
+    (root / "chat" / "a.md").write_text(
+        "---\nname: A\nmodel_id: mcpv-47\n---\n")
+    (root / "chat" / "minicpm-v-47.gguf").write_bytes(b"x")
+    (root / "chat" / "minicpm-v-47.md").write_text("---\nname: B\n---\n")
+    with pytest.raises(DiscoveryError) as exc:
+        discover([root], generate_stubs=False)
+    text = str(exc.value)
+    assert "mcpv-47" in text
+    assert "minicpm-v-47" in text
+    assert "mcpv" in text
+    assert "a.md" in text and "minicpm-v-47.md" in text
+
+
+def test_discovery_surfaces_an_empty_id_as_a_named_fatal(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+    from llama_packer import ids
+    from llama_packer.discover import DiscoveryError, discover
+    ids.configure({"drop": ["gguf"]})
+    root = tmp_path / "models"
+    (root / "chat").mkdir(parents=True)
+    (root / "chat" / "gguf.gguf").write_bytes(b"x")
+    (root / "chat" / "gguf.md").write_text("---\nname: G\n---\n")
+    with pytest.raises(DiscoveryError, match="shortens to empty"):
+        discover([root], generate_stubs=False)
