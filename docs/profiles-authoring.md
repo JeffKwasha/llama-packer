@@ -114,6 +114,7 @@ set it.
 | `defaults` | Baseline sampling values plus `cache_type`, `parallel`, `spare` | [SPEC §profiles.yaml](../SPEC.md#profilesyaml) |
 | `profiles` | Named sampling overlays; **required** | [SPEC §Sampling Modes](../SPEC.md#sampling-modes) |
 | `tasks` | Named kinds of work and their floors | [SPEC §profiles.yaml](../SPEC.md#profilesyaml) |
+| `id_tokens` | Fleet token registry that shortens stem-derived model ids | [id_tokens](#id_tokens-id_tokens) |
 | `models_dirs` | Model root directories | [SPEC §Model Discovery](../SPEC.md#model-discovery-and-stub-sidecars) |
 | `hf_home` | Hugging Face cache root | [SPEC §Path Macros](../SPEC.md#path-macros-macros-block-and-configenv) |
 | `backends` | Ordered enable/prefer list | [SPEC §Backend Selection](../SPEC.md#backend-selection) |
@@ -186,12 +187,47 @@ tasks:
 - `sacrifice` — what to give up first; a preference, not a cost order.
 - `parallel_power` — per-task override of `matrix.parallel_power`.
 - `ttl` — idle unload for models serving this task.
+- `short` — the id segment used in entry ids instead of the slugged task id
+  (`Task.id_segment`). Lowercase letters, digits, `-`, `_`; it must be unique
+  across the catalogue's effective segments and may not equal another task's
+  full slug. Invalid or duplicate is a `profiles.yaml` error and the run
+  exits.
 
 Tasks that share an endpoint (chat, coding, qa, aux, describe) are aliases
 of one serving. Tasks on different endpoints cannot share a serving — the
 engine flag differs (`--embeddings` vs chat) — so a model's tasks must name
 one endpoint.
 `role:` is retired inside a task; the model declares it.
+
+### id_tokens: `id_tokens`
+
+The fleet token registry shortens stem-derived model ids before llama-swap
+sees them. It is operator vocabulary, not per-model knowledge: the packer
+ships an empty table.
+
+```yaml
+id_tokens:
+  short:                     # code -> the long phrases it replaces
+    hh: [huihui]
+    q3v: [qwen3-vl]
+  drop: [gguf]               # explicit removal; never implicit
+  legacy_aliases: false      # opt-in routability bridge
+```
+
+- `short:` maps a code to one or more phrase synonyms. Tokenization splits on
+  `-`, `_` and `.`; the longest phrase wins; unmatched text passes through
+  verbatim. A code is `[a-z0-9][a-z0-9_-]*` (no dot or colon: those are id and
+  alias separators).
+- `drop:` removes listed phrases.
+- A phrase may appear under one code only, a code may not also be a phrase,
+  and a phrase may not be both shortened and dropped. Violations are errors.
+- `legacy_aliases:` (default false) also emits each entry's full pre-shorten
+  id as a native llama-swap alias. It is a routability bridge, not a
+  parameter-identical one: the alias is a separate picker row, it does not
+  receive `${MODEL_ID}` sampling, and `<old-id>:<mode>` is 404. The default
+  rollout leaves it off and updates clients instead.
+- An explicit sidecar `model_id:` is never shortened; that is the per-model
+  override.
 
 ### sources: Model sources
 

@@ -88,6 +88,7 @@ The input config, resolved from `--profiles` (default `./profiles.yaml`, falling
 | `models_dirs` | Model root directories (CLI `--models-dir` wins) | [Model Discovery and Stub Sidecars](#model-discovery-and-stub-sidecars) |
 | `hf_home` | HF_HOME root (the dir containing `hub/`) for hub snapshot resolution (CLI `--hf-home` wins) | [Model Discovery and Stub Sidecars](#model-discovery-and-stub-sidecars), [Path Macros](#path-macros-macros-block-and-configenv) |
 | `tasks` | Named kinds of work, their endpoint/role and demand floors | [Tasks](#tasks-tasks) |
+| `id_tokens` | Fleet token registry that shortens stem-derived model ids, plus the opt-in legacy alias flag | [Token registry](docs/profiles-authoring.md#reference-key-reference) |
 | `roles` | Operator-defined purposes, owned trees, placement and allocation policy | [Roles](#roles-roles) |
 | `pools` | Per-pool solve spare, unmodelled reservations, pins | [Capacity routing](#capacity-routing) |
 | `capacity` | `pp_tps` / `drive_mbps` inputs to eviction cost | [Capacity routing](#capacity-routing) |
@@ -342,10 +343,14 @@ An id is `<template_id>.<category>.<flags>` and is **stable across repacks**:
 
 - **`<category>`** is the category the entry serves, read straight off the
   variant — a rung answers exactly one category, so there is no "heaviest
-  satisfied" search to run. A category that cannot be met emits **nothing**
+  satisfied" search to run. The segment is `Task.id_segment`: the task's
+  `short:` when declared, else `slugify(task id)`. A category that cannot be
+  met emits **nothing**
   rather than a weaker name, so an id never under-claims. A name with nothing
   left after slugging drops the segment rather than the entry. The **fallback**
-  entry carries no category segment at all: the bare stem.
+  entry carries no category segment at all: the bare stem. The full task id is
+  always in `metadata.tasks`, so the id may be abbreviated without losing
+  meaning.
 - **`<flags>`** is the *served* capability set as first letters, in fixed order `t`,`i`,`v`,`a`,`s` (tools, image input, video input, audio input, speech output). It is omitted entirely for a plain text-in/text-out serving. A demoted serving (context below `tools_min_ctx`) drops `t`; a no-mmproj serving drops `i`/`v`. So a vision-less variant is simply the same id without `i`.
 
 A model with several profile groups can land two servings on the same category+flags; the first keeps the stable name and later duplicates append their context label (`…coding.ti-136k`), so ids stay unique without making the common case churn.
@@ -353,6 +358,8 @@ A model with several profile groups can land two servings on the same category+f
 Why not put the context in the id? Because opencode/hermes resolve and cache model ids at startup and do not re-pull them per request — an id that tracks the solve would force a restart on every repack. The context is still exact and client-visible in `metadata.ctx_size`, in `metadata.tasks` (the satisfied tasks), and in the display `name` (e.g. `qwen38-27B-Dirk · coding 156k [ti]`); only the id is frozen. This is a deliberate priority order: **task > stability > fine-grained accuracy**, and a task dropping off under memory pressure is correct — that serving genuinely cannot meet the task.
 
 Anything that *references* an entry must resolve through `entry_ids_by_stem` (stem → emitted ids) rather than `Model.template_id`. A reference pointing at an unemitted id makes llama-swap reject the whole config. Validate with `llama-swap -config <file> -validate`.
+
+`id_tokens.legacy_aliases` is off by default. When on, a shortened entry also carries its full pre-shorten entry id in llama-swap's native `aliases:` list. It is a routability bridge only: under `includeAliasesInList` the alias is a separate picker row, `${MODEL_ID}` sampling is not applied on it, and `:mode`-suffixed old ids are 404.
 
 ### notes: VRAM gating and reservation notes
 
@@ -388,6 +395,8 @@ tasks:
 ```
 
 A sidecar claims its tasks with `tasks: [coding, chat]`. The id is an operator-chosen name (lowercase, dots/dashes allowed), never a code symbol: `tasks: [zq7-odd-job]` is a task if `profiles.yaml` declares it, and is not one if it does not. **The claim is the operator's declaration, not an inference** — nothing about the model or the GPU chooses it or overrides it, exactly as `hf_url` and `context_length` are declarations. An id not in the catalog is warned about and ignored, so the tasks in force are exactly the ones the operator wrote. That warning **names its sidecar** — and so does every log line about one sidecar: a diagnostic leads with the sidecar's name, so an operator can triage it by name without cross-referencing. Each satisfiable task emits its **own** entry; two entries for one model is therefore just two tasks in the sidecar, not a separate mechanism. Every model additionally gets a **fallback** entry with bare minimums and no task name in the id, so a model that declares nothing still reaches clients.
+
+A task may also declare `short:`: the segment used in entry ids in place of the slugged task id. It is matched with `re.fullmatch(r"^[a-z0-9][a-z0-9_-]*$")` (no dot: a dot would add an id segment) and must be unique across the catalogue's effective segments, including no clash with another task's full slug. An invalid or duplicate `short` is a `profiles.yaml` error and the run exits; there is no fallback to the full slug. The full task id stays in `metadata.tasks`.
 
 Tasks that share an endpoint are aliases of one serving: one process covers them, and they evict each other by request rather than loading twice.
 
@@ -934,11 +943,17 @@ modes:
   name) with the [single merge rule](#layer-merge-rule) — unspecified keys inherit
   from below instead of being dropped, so `modes: {coding: {temperature: 0.2}}`
   keeps the profile's `top_p`/`min_p`. The layered modes replace the global profile
-  sampling overrides for this model. Models may declare any number of modes
-  (commonly 1–3).
+  sampling overrides for this model when at least one mode produces a numeric
+  override; a model with modes but no numeric overrides keeps the profile keys.
+  Models may declare any number of modes (commonly 1–3).
 - **`default_mode`**: which mode is the model's default. It is emitted under the bare
   `${MODEL_ID}` `setParamsByID` key; every other mode under `${MODEL_ID}:<mode>`. Falls back to
   the first declared mode.
+- **Alias names**: mode and profile names are the alias suffix verbatim
+  (`${MODEL_ID}:<name>`); the bare id is the `default_mode` key. Short names are
+  recommended. A `t` after `:` is a mode name; a `t` after `.` in the entry id is
+  the tools flag. A model with modes and numeric overrides has no
+  `${MODEL_ID}:tool` alias unless a mode is named `tool`.
 - **Keys**: llama.cpp parameter names — `temperature`, `top_p`, `top_k`, `min_p`, `pres_pen`,
   `repeat_penalty`, `freq_pen` (see `SAMPLING_KEYS`). Unknown or non-numeric values are
   ignored with a warning. Emission translates to the request-body JSON names llama-server

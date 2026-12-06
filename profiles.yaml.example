@@ -80,6 +80,7 @@ tasks:
     min_parallel: 1
     sacrifice: [vision]
     keep: [draft]
+    short: c               # id segment; default is the slugged task id
   qa:
     endpoint: openai.chat.completions
     min_context: 32k
@@ -107,6 +108,19 @@ tasks:
     # CPU default is 3600 s; set ttl: 0 to keep it warm.
   t2s:
     endpoint: openai.audio.speech
+
+# ── ID tokens (optional) ─────────────────────────────
+# The fleet token registry shortens stem-derived model ids. Codes are your
+# vocabulary; the packer ships none. A phrase may belong to one code only,
+# a code may not also be a phrase, and `drop` is explicit removal. Legacy
+# aliases (default false) keep the full old id routable, but the old id is a
+# separate picker row and loses the mode sampling; prefer updating clients.
+# id_tokens:
+#   short:
+#     hh: [huihui]
+#     q3v: [qwen3-vl]
+#   drop: [gguf]
+#   legacy_aliases: false
 
 # ── Roles (required) ───────────────────────────────────
 # A role is an operator-defined purpose and allocation policy. The code ships

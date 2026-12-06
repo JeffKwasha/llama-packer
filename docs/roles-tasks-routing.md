@@ -85,6 +85,7 @@ tasks:
     sacrifice: [draft]
     parallel_power: 0.75
     ttl: 0
+    short: spot             # id segment; default is the slugged task id
 ```
 
 - `endpoint` (required) — from the fixed endpoint set.
@@ -99,6 +100,9 @@ tasks:
 - `require` / `keep` / `sacrifice` — capability policy.
 - `parallel_power` — per-task slot exponent.
 - `ttl` — idle lifetime. `0` disables idle unload.
+- `short` — the id segment used in entry ids instead of the slugged task id.
+  Lowercase letters, digits, `-`, `_`; unique across the catalogue's effective
+  segments. Invalid or duplicate is an error and the run exits.
 
 A task does not name a role. The model's role is the model's.
 
