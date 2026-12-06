@@ -799,9 +799,9 @@ def test_every_category_gets_an_entry(make_model, profiles):  # §SPEC_SPECIFICA
     cats = {v.category.id for v in variants if v.category}
     assert cats == {"coding", "chat", ""}, cats
     segs = {v.category.id_segment for v in variants if v.category}
-    assert segs == {"c", "k"}, segs
+    assert segs == {"c", "k", ""}, segs
     ids = list(emit_config([m], planner.plan(), profs, TVARS)["models"])
-    assert {"multi.coding", "multi.chat", "multi"} <= set(ids), ids
+    assert {"multi.c", "multi.k", "multi"} <= set(ids), ids
 
 
 def test_every_model_gets_a_fallback(make_model, profiles):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS

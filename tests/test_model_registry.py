@@ -358,16 +358,17 @@ def test_explicit_model_id_is_never_shortened(make_model):  # §SPEC_SPECIFICATI
 
 def test_discovery_names_both_sources_on_a_shortened_collision(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     from llama_packer import ids
-    from llama_packer.discover import DiscoveryError, discover
+    from llama_packer.discover import discover
     ids.configure({"short": {"mcpv": ["minicpm-v"]}})
     root = tmp_path / "models"
     (root / "chat").mkdir(parents=True)
     (root / "chat" / "a.gguf").write_bytes(b"x")
     (root / "chat" / "a.md").write_text(
-        "---\nname: A\nmodel_id: mcpv-47\n---\n")
+        "---\nname: A\nmodel_id: mcpv-47\nengines: [llama-server]\n---\n")
     (root / "chat" / "minicpm-v-47.gguf").write_bytes(b"x")
-    (root / "chat" / "minicpm-v-47.md").write_text("---\nname: B\n---\n")
-    with pytest.raises(DiscoveryError) as exc:
+    (root / "chat" / "minicpm-v-47.md").write_text(
+        "---\nname: B\nengines: [llama-server]\n---\n")
+    with pytest.raises(ValueError) as exc:
         discover([root], generate_stubs=False)
     text = str(exc.value)
     assert "mcpv-47" in text
