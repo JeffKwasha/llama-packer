@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 import yaml
 
-from llama_packer import ggufmeta, utils
+from llama_packer import ggufmeta, ids, utils
 from llama_packer.endpoints import CHAT
 from llama_packer.consts import (
     _DEFAULT_CONTEXT_LENGTH,
@@ -1644,14 +1644,14 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
         return self.frontmatter.get("description")
 
     @property
-    def template_id(self) -> str:
-        """The id used as the llama-swap model key.
+    def explicit_id(self) -> bool:
+        """True when the sidecar pins the id with ``model_id``/``id``."""
+        return (self.frontmatter.get("model_id")
+                or self.frontmatter.get("id")) is not None
 
-        Defaults to ``slugify(sidecar stem)``; an explicit ``model_id`` (or
-        ``id``) frontmatter field overrides it verbatim and is validated to
-        ``^[A-Za-z0-9._-]+$`` (error on invalid). ``name`` is display-only
-        and does not affect the id.
-        """
+    @property
+    def source_id(self) -> str:
+        """The pre-shorten id: the explicit pin, else the slugged stem."""
         raw = self.frontmatter.get("model_id") or self.frontmatter.get("id")
         if raw is not None:
             raw_str = str(raw).strip()
@@ -1662,6 +1662,26 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
                 )
             return raw_str
         return utils.slugify(str(self.stem))
+
+    @property
+    def template_id(self) -> str:
+        """The id used as the llama-swap model key.
+
+        Defaults to ``slugify(sidecar stem)`` shortened by the fleet token
+        registry; an explicit ``model_id`` (or ``id``) frontmatter field
+        overrides it verbatim and is validated to ``^[A-Za-z0-9._-]+$``
+        (error on invalid). ``name`` is display-only and does not affect the id.
+        """
+        source = self.source_id
+        if self.explicit_id:
+            return source
+        short = ids.shorten(source)
+        if not short:
+            raise ValueError(
+                f"model id for {self.stem!r} shortens to empty; "
+                f"check id_tokens.drop"
+            )
+        return short
 
     @property
     def capabilities(self) -> list[str]:

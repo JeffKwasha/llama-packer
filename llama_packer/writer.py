@@ -40,7 +40,7 @@ from llama_packer.consts import (
     _RESERVE_SYSTEM,
     _RESERVE_VIDEO,
 )
-from llama_packer import allocation, roles
+from llama_packer import allocation, ids, roles
 from llama_packer.profiles import Profiles
 from llama_packer.backends import (
     SETTING_KEYS,
@@ -351,6 +351,7 @@ def _build_entry(
     include_mmproj: bool = True,
     name_suffix: str = "",
     entry_id_tail: str = "",
+    legacy_entry_id_tail: str = "",
     tools_demoted: bool = False,
     task_demands: tuple["Task", ...] = (),
     estimate_error: str | None = None,
@@ -404,6 +405,15 @@ def _build_entry(
     entry_id = base_id if (has_default or len(profiles_group) > 1) else f"{base_id}.{names[0]}"
     if entry_id_tail:
         entry_id = f"{entry_id}.{entry_id_tail}"
+    legacy_alias = None
+    if ids.legacy_aliases():
+        old_base = model.source_id
+        old_id = (old_base if (has_default or len(profiles_group) > 1)
+                  else f"{old_base}.{names[0]}")
+        if legacy_entry_id_tail:
+            old_id = f"{old_id}.{legacy_entry_id_tail}"
+        if old_id != entry_id:
+            legacy_alias = old_id
 
     # Build the launch command via the model's backend.  The backend is chosen
     # by override rules (model.backend), and validation/skip of unsupported
@@ -553,6 +563,8 @@ def _build_entry(
         metadata["default_mode"] = model.default_mode
 
     entry: dict = {"cmd": cmd_str}
+    if legacy_alias is not None:
+        entry["aliases"] = [legacy_alias]
     if set_params:
         # setParamsByID is a llama-swap *filter* and must be nested under
         # `filters:` — a top-level key is silently ignored.
@@ -2307,9 +2319,12 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
     # distinct ids.  The first keeps the stable name; later duplicates append
     # their context label (deterministic given the plan's iteration order).
     used_tails: dict[str, set[str]] = {}
+    used_legacy_tails: dict[str, set[str]] = {}
 
-    def unique_tail(stem: str, tail: str, key: str) -> str:
-        taken = used_tails.setdefault(stem, set())
+    def unique_tail(stem: str, tail: str, key: str,
+                    taken_map: dict[str, set[str]] | None = None) -> str:
+        taken = (taken_map if taken_map is not None
+                 else used_tails).setdefault(stem, set())
         cand = tail
         n = 1
         while cand in taken:
@@ -2318,8 +2333,9 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
         taken.add(cand)
         return cand
 
-    def id_and_suffix(v: Variant, ctx: int, flags: str) -> tuple[str, str]:
-        """The ``.<category>.<flags>`` id tail and the display suffix.
+    def id_and_suffix(v: Variant, ctx: int, flags: str) -> tuple[str, str, str]:
+        """The ``.<category>.<flags>`` id tail, its pre-shorten form, and the
+        display suffix.
 
         *flags* is the served capability segment (:func:`served_flags`).
         """
@@ -2331,7 +2347,8 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
         # The category is operator-chosen; a name that does not survive id
         # slugging (or slugs empty) falls back to the context label so the id
         # stays within the model_id charset (opencode/llama-swap/shell-safe).
-        cat_id = utils.slugify(cat) if cat is not None else ""
+        cat_id = cats[0].id_segment if cat is not None else ""
+        old_cat_id = utils.slugify(cat) if cat is not None else ""
         if not cat_id:
             cat = None
         # The id never carries the solved context. A client that cached
@@ -2342,21 +2359,27 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
         # `metadata.ctx_size`, both of which a client re-reads.
         tail = "" if not cats else ".".join(
             x for x in (cat_id, flags) if x)
+        old_tail = "" if not cats else ".".join(
+            x for x in (old_cat_id, flags) if x)
         disp = f" · {cat}" if cat is not None else ""
         disp += f" {ctx_label(ctx)}"          # display only, never the id
         if flags:
             disp += f" [{flags}]"
-        return tail, disp
+        return tail, old_tail, disp
 
     for model in models:
         for v in plan.get(model.stem, []):
             view = model.view_for(v.include_mmproj)
             context_length = view.design_context
             flags = served_flags(view, v.include_mmproj, v.tools_demoted)
-            tail, disp = id_and_suffix(v, v.ctx_size, flags)
+            tail, old_tail, disp = id_and_suffix(v, v.ctx_size, flags)
             tail = unique_tail(model.stem, tail,
                                 f"{v.cache_type}"
                                 f"{'-vis' if v.include_mmproj else ''}")
+            old_tail = unique_tail(
+                model.stem, old_tail,
+                f"{v.cache_type}{'-vis' if v.include_mmproj else ''}",
+                used_legacy_tails)
             demand = v.task_demands[0] if v.task_demands else None
             entry_id, entry = _build_entry(
                 view, v.parallel, v.cache_type, v.profiles_group,
@@ -2364,6 +2387,7 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
                 include_mmproj=v.include_mmproj,
                 name_suffix=disp,
                 entry_id_tail=tail,
+                legacy_entry_id_tail=old_tail,
                 tools_demoted=v.tools_demoted,
                 task_demands=v.task_demands,
                 estimate_error=v.estimate_error,
@@ -2386,6 +2410,33 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
             entries[entry_id] = entry
             owner[entry_id] = model.stem
             ids_by_stem.setdefault(model.stem, []).append(entry_id)
+
+    set_param_aliases: dict[str, str] = {}
+    for eid, entry in entries.items():
+        for key in ((entry.get("filters") or {}).get("setParamsByID") or {}):
+            resolved = (eid + key[len("${MODEL_ID}"):]
+                        if key.startswith("${MODEL_ID}") else key)
+            set_param_aliases.setdefault(resolved, eid)
+    legacy_owners: dict[str, str] = {}
+    for eid, entry in entries.items():
+        for alias in entry.get("aliases") or ():
+            if alias in entries:
+                raise ValueError(
+                    f"legacy alias {alias!r} for model {owner[eid]!r} "
+                    f"collides with entry id {alias!r} of model "
+                    f"{owner[alias]!r}")
+            other = set_param_aliases.get(alias)
+            if other is not None:
+                raise ValueError(
+                    f"legacy alias {alias!r} for model {owner[eid]!r} "
+                    f"collides with a setParamsByID alias of model "
+                    f"{owner[other]!r}")
+            prev = legacy_owners.get(alias)
+            if prev is not None:
+                raise ValueError(
+                    f"duplicate legacy alias {alias!r}: models "
+                    f"{owner[prev]!r} and {owner[eid]!r}")
+            legacy_owners[alias] = eid
 
     config = EmittedConfig(entry_ids_by_stem=ids_by_stem,
                            capacity_pools=dict(capacity_pools or {}),

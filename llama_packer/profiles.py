@@ -13,9 +13,10 @@ from __future__ import annotations
 import logging
 import re
 
-from llama_packer import roles, utils
+from llama_packer import ids, roles, utils
 from llama_packer.endpoints import EMBEDDINGS, RERANK
 from llama_packer.consts import DEFAULT_SACRIFICE_ORDER, _MIN_AGENTIC_CTX
+from llama_packer.tasks import validate_short_ids
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +26,7 @@ PROFILES_KEYS: frozenset[str] = frozenset({
     "defaults", "tasks", "models_dirs", "hf_home", "backends",
     "profiles", "llama_server", "vllm", "sd", "whisper", "audio_cpp",
     "hardware", "overrides", "matrix", "pools", "macros",
-    "shed", "capacity", "roles", "ttl", "min_context",
+    "shed", "capacity", "roles", "ttl", "min_context", "id_tokens",
 })
 
 
@@ -54,6 +55,7 @@ _TASK_KEYS = {
     "endpoint", "intent", "device", "min_context", "max_context",
     "min_parallel", "parallel_power", "ttl", "require", "keep", "sacrifice",
     "role",  # retired; accepted with a warning for old files
+    "short",
 }
 _MATRIX_KEYS = {
     "tools_min_ctx", "auto_parallel_max",
@@ -149,6 +151,11 @@ def check_profiles(cfg: dict) -> list[str]:  # §PROFILES_AUTHORING_PROFILES_YAM
         if device_problem:
             problems.append(f"tasks.{name}.device: {spec.get('device')!r} "
                             f"is {device_problem}")
+    problems.extend(validate_short_ids(cfg.get("tasks")))
+
+    id_tokens = cfg.get("id_tokens")
+    if id_tokens is not None:
+        problems.extend(ids.validate(id_tokens))
 
     if cfg.get("models_dirs") is not None:
         roots = cfg["models_dirs"]

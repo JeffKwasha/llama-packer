@@ -40,7 +40,7 @@ import logging
 import os
 from pathlib import Path
 
-from llama_packer import roles, tasks, utils
+from llama_packer import ids, roles, tasks, utils
 from llama_packer.endpoints import IMAGES
 from llama_packer.endpoints import validate_engines_value
 from llama_packer.model import Model
@@ -135,9 +135,16 @@ def discover(  # §SPEC_SPECIFICATION_SIDECARS
     # Duplicates of the same physical file are deduplicated (first wins).
     id_to_sidecar: dict[str, str] = {}
     id_to_stat: dict[str, tuple[int, int]] = {}
+    id_to_source: dict[str, str] = {}
+    id_to_explicit: dict[str, bool] = {}
     filtered: list[Model] = []
     for model in deduped:
-        mid = model.template_id
+        try:
+            mid = model.template_id
+        except ValueError as exc:
+            raise DiscoveryError(f"{model.md_path}: {exc}") from exc
+        source = model.source_id
+        explicit = model.explicit_id
         sidecar_abs = str(model.md_path.resolve())
         try:
             st = os.stat(model.md_path)
@@ -147,6 +154,8 @@ def discover(  # §SPEC_SPECIFICATION_SIDECARS
         prev_path = id_to_sidecar.get(mid)
         if prev_path is None:
             id_to_sidecar[mid] = sidecar_abs
+            id_to_source[mid] = source
+            id_to_explicit[mid] = explicit
             if cur_stat is not None:
                 id_to_stat[mid] = cur_stat
             filtered.append(model)
@@ -160,9 +169,15 @@ def discover(  # §SPEC_SPECIFICATION_SIDECARS
         if sidecar_abs == prev_path:
             logger.info("duplicate model_id %r same sidecar path %s, deduped", mid, sidecar_abs)
             continue
+        codes = ids.collapsing_codes(
+            id_to_source[mid], source,
+            left_shortenable=not id_to_explicit[mid],
+            right_shortenable=not explicit)
         raise ValueError(
-            f"duplicate model_id {mid!r}: sidecar {prev_path!r} collides with "
-            f"{sidecar_abs!r} — sidecar stems must be unique (model_id is slug of stem)"
+            f"duplicate model_id {mid!r}: sidecar {prev_path!r} "
+            f"(source id {id_to_source[mid]!r}) collides with "
+            f"{sidecar_abs!r} (source id {source!r}) - collapsing codes: "
+            f"{', '.join(codes) if codes else '(none)'}"
         )
     return filtered
 

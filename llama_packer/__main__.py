@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from llama_packer import Model, __version__, find_bin_dir, utils
+from llama_packer import Model, __version__, find_bin_dir, ids, utils
 from llama_packer import model as _modelmod
 from llama_packer.hardware import GpuProfile, HostProfile, detect_gpu_vendor
 from llama_packer.profiles import (Profiles, check_profiles,
@@ -568,6 +568,7 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
         logger.info("profiles.yaml: OK (%s)", profiles_path)
         return
     roles.configure(profiles_cfg)
+    ids.configure(profiles_cfg.get("id_tokens"))
     validate_profiles_keys(profiles_cfg)
     if not Profiles(profiles_cfg).profile_list:
         fatal("no profiles defined in profiles.yaml")
