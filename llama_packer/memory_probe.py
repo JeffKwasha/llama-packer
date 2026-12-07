@@ -199,10 +199,15 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
         buf = bufs[key]
         return buf["kv"] + buf["rs"]
 
-    c = 2.0 * (pool((big, 1)) - pool((big // 2, 1))) / big
-    d = pool((small, 2)) - pool((small, 1))
-    if c <= 0:
-        return None
+    pools = {key: pool(key) for key in bufs}
+    if all(value == 0 for value in pools.values()):
+        c = 0.0
+        d = 0.0
+    else:
+        c = 2.0 * (pools[(big, 1)] - pools[(big // 2, 1)]) / big
+        d = pools[(small, 2)] - pools[(small, 1)]
+        if c <= 0:
+            return None
     fixed = bufs[(big, 1)]["weights"] + bufs[(big, 1)]["compute"] \
         + max(0.0, bufs[(big, 1)]["output"])
 
@@ -214,12 +219,14 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     for key, buf in bufs.items():
         ctx, parallel = key
         err = pool(key) - (c * ctx + d * parallel)
-        residuals[f"{ctx}/{parallel}"] = abs(err) / pool(key)
+        denom = pool(key)
+        residuals[f"{ctx}/{parallel}"] = abs(err) / denom if denom else 0.0
         max_abs = max(max_abs, abs(err))
         predicted_total = fixed + c * ctx + d * parallel
         total = sum(buf.values())
         max_total_abs = max(max_total_abs,
-                            abs(predicted_total - total) / total)
+                            abs(predicted_total - total) / total
+                            if total else 0.0)
     max_residual = max(residuals.values(), default=0.0)
     ok = (max_residual <= tolerance
           or max_abs <= AFFINE_ABS_TOLERANCE_MIB)

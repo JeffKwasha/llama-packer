@@ -222,6 +222,48 @@ def test_affine_report_without_estimate_still_reports_residuals(tmp_path):  # §
     assert rep["ok"] is True
 
 
+def test_affine_report_zero_pool_grid_is_a_perfect_fit(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    class FakeVram:
+        def _run_measure_server(self, server_bin, cache_type, ctx, parallel,
+                                llama_args):
+            return {"weights": 1000.0, "kv": 0.0, "rs": 0.0,
+                    "compute": 200.0, "output": 0.0}
+
+        def _fit_params_serve(self, *a, **k):
+            return None
+
+    m = _fake("zk", tmp=tmp_path)
+    m.design_context = 32768
+    m._mtp_info = lambda: (False, 0)
+    m.vram = FakeVram()
+    grid = [(32768, 1), (16384, 1), (8192, 2), (8192, 1)]
+    rep = affine_report(m, "/bin/fit", "/bin/llama-server", "q8_0", grid=grid)
+    assert rep is not None
+    assert rep["kv_per_token_mib"] == 0.0
+    assert rep["slot_mib"] == 0.0
+    assert rep["ok"] is True
+
+
+def test_affine_report_mixed_pool_with_nonpositive_c_is_none(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    class FakeVram:
+        def _run_measure_server(self, server_bin, cache_type, ctx, parallel,
+                                llama_args):
+            kv = 100.0 if (ctx, parallel) == (16384, 1) else 0.0
+            return {"weights": 1000.0, "kv": kv, "rs": 0.0,
+                    "compute": 200.0, "output": 0.0}
+
+        def _fit_params_serve(self, *a, **k):
+            return None
+
+    m = _fake("mix", tmp=tmp_path)
+    m.design_context = 32768
+    m._mtp_info = lambda: (False, 0)
+    m.vram = FakeVram()
+    grid = [(32768, 1), (16384, 1), (8192, 2), (8192, 1)]
+    assert affine_report(m, "/bin/fit", "/bin/llama-server", "q8_0",
+                         grid=grid) is None
+
+
 def test_affine_report_persists_without_an_estimate(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     saved: list[dict] = []
 
