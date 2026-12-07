@@ -317,8 +317,8 @@ tenants), from the first available source:
 | buckets | driver 256 + compositor 512 + detected scanout | no explicit baseline and no measurement |
 
 The measured sum counts `packing.vram_mib` over `/v1/models` rows that are
-`loaded` and of `meta.llamaswap.type == model`, deduping aliases by canonical
-id; CPU models contribute 0. It is read once at pack start, before any
+`loaded` and of `meta.llamaswap.type == model`; CPU models contribute 0.
+It is read once at pack start, before any
 measurement server starts. An unreachable llama-swap assumes 0 loaded models
 with a warning naming the endpoint; `LLAMA_SWAP_URL` overrides
 `http://127.0.0.1:8123`. Scanout is triple-buffered
@@ -341,17 +341,19 @@ scaled to fit the card. A card too small for reserve + spare fails at pack
 time by design (the degenerate-budget guard).
 
 `baseline_mb` is the operator's total non-model VRAM. It is set via
-`--baseline` or `profiles.yaml` `hardware.baseline_mb`, and defaults to
-**0**, which keeps the measured or bucket estimate. It is for known
+`--baseline` or `profiles.yaml` `hardware.baseline_mb`; when absent the
+measured or bucket estimate applies. It is for known
 allocations by non-model tenants (another application permanently holding X
 MiB); variable desktop tenants (compositor growth, browser GPU processes)
 are covered by `spare` or an updated baseline, not by the fixed buckets.
+`hardware.baseline_measure: false` skips the pack-start read.
 Measuring `used_vram` at pack start is safe because the loaded model servers
 are subtracted from it; counting them would make the budget assume a blank
 GPU and collapse every context to the minimum. `--spare` is subtracted on top
 of the reserve. On a unified host reserve = `unified_system_mb` + `margin_mib`
 (the knob bundles driver, scanout and compositor RAM by definition), and
-used-vs-free cannot attribute slices there. CPU-placed models
+used-vs-free cannot attribute slices there; an explicit baseline wins over
+the unified knob. CPU-placed models
 (`device: cpu`) are excluded from VRAM budgeting entirely: they charge `ram`
 and solve inside the role's host allocation (§Host pool).
 
@@ -689,7 +691,7 @@ The router follows from the input, not from a key:
 ### Remainder: Remainder
 
 ```
-reserve   = 1024 + max(1024, baseline_mb)
+reserve   = other_use_mib + margin_mib
 available = vram_total - reserve - spare
 ```
 

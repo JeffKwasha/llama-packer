@@ -31,7 +31,7 @@ def _variant(**kw):
 def test_capacity_pools_are_gpu_budget_host_pool_and_role_singletons():  # §SPEC_SPECIFICATION_ALLOCATION_ROUTING
     # available GPU budget, the detected host pool, and one size-1 pool per
     # scheduling role.
-    p = Planner([], Profiles({}), "fit", 32768, baseline_mb=4096,
+    p = Planner([], Profiles({}), "fit", 32768, other_use_mib=4096,
                 host_pool_mb=50000)
     assert p.capacity_pools["default"] == 32768 - 4352
     assert p.capacity_pools["ram"] == 50000
@@ -41,7 +41,7 @@ def test_capacity_pools_are_gpu_budget_host_pool_and_role_singletons():  # §SPE
 
 def test_pools_ram_spare_shrinks_the_host_pool():  # §PROFILES_AUTHORING_PROFILES_YAML
     p = Planner([], Profiles({"pools": {"ram": {"spare": "2G"}}}), "fit",
-                32768, baseline_mb=4096, host_pool_mb=50000)
+                32768, other_use_mib=4096, host_pool_mb=50000)
     assert p.capacity_pools["ram"] == 50000 - 2048
     assert p.host_pool_mb == 50000 - 2048
 
@@ -52,7 +52,7 @@ def test_custom_role_gets_its_own_size_one_pool():  # §PROFILES_AUTHORING_PROFI
     try:
         roles.configure({"roles": {"cat": {"kind": "chat"},
                                    "dog": {"kind": "rerank"}}})
-        p = Planner([], Profiles({}), "fit", 32768, baseline_mb=4096,
+        p = Planner([], Profiles({}), "fit", 32768, other_use_mib=4096,
                     host_pool_mb=50000)
         assert p.capacity_pools["cat"] == 1
         assert p.capacity_pools["dog"] == 1
@@ -139,6 +139,7 @@ def test_capacity_fields_add_a_fixed_mib_not_a_fraction():  # §SPEC_SPECIFICATI
 
 
 def test_reserve_is_not_shrunk_to_fit_a_small_card():  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
+    assert Planner([], Profiles({}), "fit", 32768).reserve_mib == 1088
     p = Planner([], Profiles({}), "fit", 1024, other_use_mib=400)
     assert p.capacity_pools["default"] == 1024 - 656
     p2 = Planner([], Profiles({}), "fit", 1024)

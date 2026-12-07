@@ -30,7 +30,7 @@ def _scripted_ctx(model, by_mmproj, quad=(100, 0.01, 10, 100)):
     in hermetic tests.
     """
     def fake(vram_total_mb, *, server_bin=None, parallel=1, spare_mb=0,
-             include_mmproj=True, baseline_mb=0, cache_type="q8_0",
+             include_mmproj=True, reserve_mib=0, cache_type="q8_0",
              design_ctx=None, **kw):
         return by_mmproj[bool(include_mmproj)]
     model.vram.solve_context = fake
@@ -297,7 +297,7 @@ def test_rejected_slot_count_is_not_logged_as_a_failure(make_model, caplog):  # 
     with caplog.at_level(logging.INFO, logger="llama_packer.vram"):
         ctx = m.vram.solve_context(24576, fit_bin="unused", parallel=4,
                               spare_mb=0, include_mmproj=True,
-                              baseline_mb=0, cache_type="q8_0",
+                              reserve_mib=0, cache_type="q8_0",
                               design_ctx=32768)
     assert ctx == 0
     hits = [r for r in caplog.records if "below the 4096 minimum" in r.message]
@@ -353,7 +353,7 @@ def test_plan_no_vram_note_without_reservation(make_model, profiles):  # §SPEC_
     m = make_model("b128", context_length=32768)
     _fake_vram(m, (32000, 0.5, 100))  # still squeezes below design
     planner = Planner([m], profiles, fit_bin="unused",
-                      vram_total=48 * 1024, spare=None, baseline_mb=0)
+                      vram_total=48 * 1024, spare=None)
     variants = planner.plan()["b128"]
     assert variants
     assert variants[0].ctx_size < 32768   # genuinely squeezed
@@ -367,7 +367,7 @@ def test_plan_vram_note_with_baseline_above_floor(make_model, profiles):  # §SP
     _fake_vram(m, (32000, 0.5, 100))
     planner = Planner([m], profiles, fit_bin="unused",
                       vram_total=48 * 1024, spare=None,
-                      baseline_mb=2048)
+                      other_use_mib=2048)
     variants = planner.plan()["b2g"]
     assert variants
     assert variants[0].vram_note is not None
@@ -630,8 +630,7 @@ def _single_planner(model):
     p = Planner.__new__(Planner)
     p.vram_total = 48 * 1024
     p.fit_bin = "unused"
-    p.baseline_mb = 0
-    p.memory_margin_mib = 0
+    p.reserve_mib = 0
     p.profiles = SimpleNamespace(default_cache_type="q8_0",
                                  shed_order=("vision", "draft"))
     p.llama_args = ""
@@ -1094,10 +1093,8 @@ def test_capacity_budget_is_net_of_spare(profiles):  # §SPEC_SPECIFICATION_ALLO
                    "profiles": {"default": {}}})
     planner = Planner([m], profiles, fit_bin="unused", vram_total=48 * 1024)
     planner.plan()
-    from llama_packer.allocation import bucket_other_use_mib
-    assert (seen["total"] - bucket_other_use_mib(planner.scanout_mib)
-            - planner.memory_margin_mib - seen["spare"]
-            == planner.capacity_pools["default"])
+    assert (seen["total"] - 1088 - seen["spare"]
+            == planner.capacity_pools["default"] == 48 * 1024 - 1088 - 1024)
 
 
 def test_capacity_fill_splits_the_pool_above_the_floors(profiles):  # §ALLOCATION_ALLOCATION_AUCTION

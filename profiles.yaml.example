@@ -17,8 +17,9 @@ defaults:
   # context size and slot count.
   #
   # Headroom for the desktop, browser, or other tenants. This comes on top
-  # of the fixed reserve: reserve = 1024 + max(1024, baseline_mb), and
-  # pools.default = VRAM - reserve - spare. Pick it from vram_log --report
+  # of the reserve (total non-model VRAM plus one margin): the reserve is
+  # measured at pack start, declared with baseline_mb, or the static buckets.
+  # pools.default = VRAM - reserve - spare. Pick spare from vram_log --report
   # over days; --once is a snapshot that includes loaded models. Allocations
   # fill the pool on purpose, so reserve + spare is the whole headroom.
   spare: 1G
@@ -440,7 +441,7 @@ profiles:
 #
 # ── Capacity routing knobs (optional) ──────────────────
 # The generated config uses capacity routing:
-#   reserve       = 1024 + max(1024, baseline_mb)
+#   reserve       = other_use + margin (other_use: measured, declared, or buckets)
 #   pools.default = detected VRAM - reserve - spare
 #   pools.ram     = detected host pool
 #   pools.<role>  = 1 (one serving per role)

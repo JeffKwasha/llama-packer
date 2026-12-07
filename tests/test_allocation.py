@@ -180,8 +180,7 @@ def test_role_floor_is_the_maximum_model_floor():  # §SPEC_SPECIFICATION_ALLOCA
 
 
 def test_reserve_is_other_use_plus_one_margin():  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
-    assert vram_reserve_mib(other_use_mib=400) == 656
-    assert vram_reserve_mib(other_use_mib=1437) == 1693
-    assert vram_reserve_mib(unified_system_mb=8192) == 8448
-    assert vram_reserve_mib() == 256 + 512 + 64 + 256
-    assert vram_reserve_mib(other_use_mib=40000) == 40256
+    assert vram_reserve_mib(400) == 656
+    assert vram_reserve_mib(1437) == 1693
+    assert vram_reserve_mib(0) == 256
+    assert vram_reserve_mib(40000) == 40256

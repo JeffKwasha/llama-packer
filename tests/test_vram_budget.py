@@ -589,17 +589,15 @@ def test_solve_context_flags_reset_between_calls(make_model, fit_params_block): 
     assert ctx >= _MIN_CTX_SIZE
 
 
-def test_solve_context_memory_margin_mib_shrinks_ctx(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
+def test_solve_context_takes_the_resolved_reserve(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     fm = {"model_mib": 50000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
           "compute_mib": 1000, "cache_type": "q8_0", "source": "llama-server", "shape": ""}
     model = make_model("mm", **{"derived": fm})
-    plain = model.vram.solve_context(65536, fit_bin="unused", memory_margin_mib=0)
+    plain = model.vram.solve_context(65536, fit_bin="unused", reserve_mib=0)
     margined = model.vram.solve_context(65536, fit_bin="unused",
-                                        memory_margin_mib=2048)
-    # available = 64704 (plain) vs 62656 (832 buckets + 2048 MiB)
-    # plain: remaining 13704 -> 27408 -> 24576; margined: 11656 -> 23312 -> 20480
-    assert plain == 24576
-    assert margined == 20480
+                                        reserve_mib=1088)
+    assert plain == 28672
+    assert margined == 24576
 
 
 

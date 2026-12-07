@@ -317,11 +317,7 @@ class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
         raw = (self._cfg.get("hardware") or {}).get("memory_margin_mib")
         if raw is None:
             return _MEMORY_MARGIN_MIB
-        try:
-            value = int(raw)
-        except (TypeError, ValueError):
-            return _MEMORY_MARGIN_MIB
-        return value if value >= 0 else _MEMORY_MARGIN_MIB
+        return int(raw)
 
     # ── fleet-wide defaults ──
 

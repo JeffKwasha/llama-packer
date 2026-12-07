@@ -1275,11 +1275,8 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         spare: str | None = None,
         max_context: int | None = None,
         matrix_cfg: dict | None = None,
-        baseline_mb: int = 0,
-        scanout_mib: int = _RESERVE_SCANOUT_FALLBACK_MIB,
-        unified_system_mb: int | None = None,
         other_use_mib: int | None = None,
-        other_use_source: str = "buckets",
+        other_use_source: str | None = None,
         min_context: int = _MIN_AGENTIC_CTX,
         min_context_explicit: bool = False,
         llama_args: str = "",
@@ -1303,17 +1300,17 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         # of these; an unblessed tag is warned about and ignored.
         self.tasks = TaskCatalogue.from_cfg(
             getattr(profiles, "tasks_cfg", None))
-        self.baseline_mb = baseline_mb
-        self.scanout_mib = scanout_mib
-        self.unified_system_mb = unified_system_mb
-        self.other_use_mib = (other_use_mib if other_use_mib is not None
-                              else (baseline_mb or None))
-        self.other_use_source = (other_use_source if other_use_mib is not None
-                                 else ("explicit" if self.other_use_mib
-                                       is not None else "buckets"))
         self.min_context = min_context
         self.min_context_explicit = min_context_explicit
         self.memory_margin_mib = profiles.memory_margin_mib
+        if other_use_mib is None:
+            self.other_use_mib = allocation.bucket_other_use_mib()
+            self.other_use_source = other_use_source or "buckets"
+        else:
+            self.other_use_mib = other_use_mib
+            self.other_use_source = other_use_source or "explicit"
+        self.reserve_mib = allocation.vram_reserve_mib(
+            self.other_use_mib, self.memory_margin_mib)
         self.ledger = PoolLedger(vram_total, self.profiles.pools_cfg)
         # ``pools.ram.spare`` is the host-pool equivalent of the GPU spare:
         # keep that much out of both the ledger and the emitted pool.
@@ -1326,13 +1323,10 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         # used (total minus reserve and spare); the host limit is the
         # detected/declared host pool.  One size-1 pool per scheduling role
         # makes "one served entry per role" a capacity constraint.
-        reserve = allocation.vram_reserve_mib(
-            self.other_use_mib, self.memory_margin_mib, scanout_mib,
-            unified_system_mb)
         spare_mb = profiles.global_spare_mb(self.spare, vram_total)
         default_spare = self.ledger.spare_for("default", spare_mb)
         pools: dict[str, int] = {}
-        gpu_pool = int(vram_total - reserve - default_spare)
+        gpu_pool = int(vram_total - self.reserve_mib - default_spare)
         if gpu_pool > 0:
             pools["default"] = gpu_pool
         if host_pool_mb is not None and host_pool_mb > 0:
@@ -1343,9 +1337,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         logger.info(
             "pools: VRAM %d MiB total = reserve %d (other_use %d %s "
             "+ margin %d) + spare %d -> %d available; RAM %d MiB",
-            vram_total, reserve,
-            (self.other_use_mib if self.other_use_mib is not None
-             else allocation.bucket_other_use_mib(scanout_mib)),
+            vram_total, self.reserve_mib, self.other_use_mib,
             self.other_use_source, self.memory_margin_mib, default_spare,
             pools.get("default", 0), pools.get("ram", 0))
         # Auction budgets for the authored sets, keyed by (role, pool).
@@ -1383,13 +1375,9 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             spare_mb=spare_mb,
             include_mmproj=include_mmproj,
             include_draft=include_draft,
-            baseline_mb=self.baseline_mb,
             cache_type=cache_type,
             design_ctx=design_ctx,
-            memory_margin_mib=self.memory_margin_mib,
-            scanout_mib=self.scanout_mib,
-            unified_system_mb=self.unified_system_mb,
-            other_use_mib=self.other_use_mib,
+            reserve_mib=self.reserve_mib,
             llama_args=measurement_args(self.profiles, model,
                                         self.llama_args, profile,
                                         ctx_size=served_ctx(model, self.tasks)),
@@ -2032,9 +2020,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                         host = self.host_pool_mb or self.vram_total
                         spare_eff = max(0, host - budget)
                     else:
-                        reserve = allocation.vram_reserve_mib(
-                            self.other_use_mib, self.memory_margin_mib,
-                            self.scanout_mib, self.unified_system_mb)
+                        reserve = self.reserve_mib
                         spare_eff = max(0, self.vram_total - reserve - budget)
                 else:
                     spare_mb = self.ledger.spare_for(pool_id, spare_mb)
@@ -2178,7 +2164,8 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 if (est_error is None
                         and getattr(view.vram, "vram_squeezed", False)
                         and ctx_size < context_length
-                        and (spare_mb > 0 or self.baseline_mb > 0)):
+                        and (spare_mb > 0
+                             or self.other_use_source == "explicit")):
                     vram_note = (
                         f"(over configured VRAM limits — serving at "
                         f"{ctx_size:,} of {context_length:,} design tokens; "
@@ -2512,11 +2499,7 @@ def _verify_no_overallocation(config: EmittedConfig, plan: dict,
     it is logged at ERROR, the entry is removed, and the pack still emits
     everything that does fit -- impossible to miss, not fatal.
     """
-    reserve = allocation.vram_reserve_mib(
-        planner.other_use_mib, planner.memory_margin_mib,
-        planner.scanout_mib, planner.unified_system_mb)
-    spare_mb = planner.profiles.global_spare_mb(planner.spare, planner.vram_total)
-    available = int(planner.vram_total - reserve - spare_mb)
+    available = int(planner.capacity_pools.get("default", 0))
 
     by_stem = {m.stem: m for m in models}
     # entry_ids_by_stem is the emitter's own answer to "which model produced
@@ -2572,11 +2555,8 @@ def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
     spare: str | None = None,
     max_context: int | None = None,
     matrix_cfg: dict | None = None,
-    baseline_mb: int = 0,
-    scanout_mib: int = _RESERVE_SCANOUT_FALLBACK_MIB,
-    unified_system_mb: int | None = None,
     other_use_mib: int | None = None,
-    other_use_source: str = "buckets",
+    other_use_source: str | None = None,
     min_context: int = _MIN_AGENTIC_CTX,
     min_context_explicit: bool = False,
     host_pool_mb: int | None = None,
@@ -2598,7 +2578,6 @@ def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
         spare: Global spare VRAM string (overridden by profile.spare if present)
         max_context: Hard cap on context length
         matrix_cfg: Matrix configuration: the authored sets price the roles
-        baseline_mb: Driver/compositor VRAM already in use (added to reserve)
         min_context: Minimum useful context for chat models. When a chat model
             with an mmproj companion cannot reach this WITH vision, the vision
             projection is shed from the entry, which then carries no
@@ -2621,9 +2600,6 @@ def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
         spare=spare,
         max_context=max_context,
         matrix_cfg=matrix_cfg,
-        baseline_mb=baseline_mb,
-        scanout_mib=scanout_mib,
-        unified_system_mb=unified_system_mb,
         other_use_mib=other_use_mib,
         other_use_source=other_use_source,
         min_context=min_context, min_context_explicit=min_context_explicit,

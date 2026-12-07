@@ -10,10 +10,11 @@ a set is a permission, and its numbers make the permitted combination fit.
 available(pool) = physical(pool) − (measured reserve + spare)
 ```
 
-- The measured reserve is the OS plus driver/compositor/scanout floor (about
-  2 GiB). `hardware.baseline_mb` replaces the fixed video floor for a known
-  load; on a unified-memory host the reserve is
-  `hardware.unified_system_mb`.
+- The reserve on a GPU pool is total non-model VRAM plus one allocator
+  margin: measured at pack start, declared with `hardware.baseline_mb`, or
+  the static buckets (driver, compositor, detected scanout). On a
+  unified-memory host it is `hardware.unified_system_mb` plus the margin.
+  There is no clamp to the card.
 - `spare` is the operator's addition, one value per pool
   (`pools.<id>.spare`). It is the only reserve knob. There is no `reserve:`
   key: replacing the measured floor is unsafe, and adding to it is what

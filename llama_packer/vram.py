@@ -34,7 +34,6 @@ from llama_packer.consts import (
     _MEASURE_STALL_S,
     _MEASURE_TIMEOUT_S,
     _MTP_SPEC_TYPE,
-    _RESERVE_SCANOUT_FALLBACK_MIB,
     _SD_COMPUTE_MB,
     _VLLM_PER_SEQ_MIB,
     _WHISPER_COMPUTE_MB,
@@ -1448,26 +1447,23 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         spare_mb: int = 0,
         include_mmproj: bool = True,
         include_draft: bool = True,
-        baseline_mb: int = 0,
         cache_type: str = "q8_0",
         design_ctx: int | None = None,
-        memory_margin_mib: int = 0,
-        scanout_mib: int = _RESERVE_SCANOUT_FALLBACK_MIB,
-        unified_system_mb: int | None = None,
-        other_use_mib: int | None = None,
+        reserve_mib: int = allocation.bucket_other_use_mib(),
         llama_args: str = "",
     ) -> int:
-        """Per-slot context for this VRAM; SPEC §Context calculation formula."""
+        """Per-slot context for this VRAM; SPEC §Context calculation formula.
+
+        ``reserve_mib`` is the resolved VRAM reserve (other-use plus margin);
+        a host-RAM serving ignores it.  The default is the static bucket
+        estimate for direct callers; the Planner passes its resolved reserve.
+        """
         # Each solve reports its own budget: clear the gating flags so a
         # tight group's verdict does not leak into a looser group's plan.
         self.over_budget_reason = None
         self.vram_squeezed = False
 
-        reserve = (0 if self.model.on_cpu
-                   else allocation.vram_reserve_mib(
-                       other_use_mib if other_use_mib is not None
-                       else (baseline_mb or None),
-                       memory_margin_mib, scanout_mib, unified_system_mb))
+        reserve = 0 if self.model.on_cpu else reserve_mib
         available = vram_total_mb - reserve - spare_mb
 
         if available <= 0:

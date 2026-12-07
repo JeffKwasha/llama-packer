@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from llama_packer import utils
+from llama_packer.allocation import bucket_other_use_mib
 from llama_packer.consts import _RESERVE_SCANOUT_FALLBACK_MIB
 
 logger = logging.getLogger(__name__)
@@ -200,12 +201,11 @@ _MODELS_FETCH_TIMEOUT_S = 2.0
 def loaded_model_mib(payload: object) -> int:  # §SPEC_SPECIFICATION_DETECTION
     """Sum ``packing.vram_mib`` over loaded GPU model rows.
 
-    Alias rows are deduped by canonical model id.  CPU models carry no
-    ``vram_mib`` and so contribute 0.
+    Alias rows are excluded by the ``type == model`` filter; CPU models
+    carry no ``vram_mib`` and so contribute 0.
     """
     rows = payload.get("data") if isinstance(payload, dict) else None
     total = 0
-    seen: set[str] = set()
     for row in rows or []:
         if not isinstance(row, dict):
             continue
@@ -215,10 +215,6 @@ def loaded_model_mib(payload: object) -> int:  # §SPEC_SPECIFICATION_DETECTION
             continue
         if swap.get("type") != "model":
             continue
-        canonical = str(swap.get("modelID") or row.get("id") or "")
-        if canonical in seen:
-            continue
-        seen.add(canonical)
         packing = meta.get("packing") or {}
         try:
             total += int(packing.get("vram_mib") or 0)
@@ -330,8 +326,10 @@ def detect_scanout_mib(  # §SPEC_SPECIFICATION_DETECTION
         root: str | Path = "/sys/class/drm") -> int:
     """Triple-buffered scanout for connected displays, in MiB.
 
-    Each connected DRM connector charges ``width*height*4*3`` bytes from the
-    first mode line.  No connected display on a successful read is 0; any
+    Sums connected DRM connectors across every card (the pool is the first
+    GPU, and the display cost is charged to it as a whole).  Each charges
+    ``width*height*4*3`` bytes from the first mode line; a trailing interlace
+    marker is ignored.  No connected display on a successful read is 0; any
     read or parse failure falls back to ``_RESERVE_SCANOUT_FALLBACK_MIB``.
     """
     try:
@@ -342,8 +340,10 @@ def detect_scanout_mib(  # §SPEC_SPECIFICATION_DETECTION
             if status.read_text().strip() != "connected":
                 continue
             first = status.with_name("modes").read_text().splitlines()[0]
-            width, height = (int(part)
-                             for part in first.lower().split("x")[:2])
+            match = re.match(r"(\d+)x(\d+)", first.lower())
+            if match is None:
+                raise ValueError(first)
+            width, height = int(match.group(1)), int(match.group(2))
             total += width * height * 4 * 3
         if not seen:
             return _RESERVE_SCANOUT_FALLBACK_MIB
@@ -364,9 +364,6 @@ class GpuProfile:  # §SPEC_SPECIFICATION_DETECTION
 
     vram_mb: int
     family: str = "default"
-    baseline_mb: int = 0
-    scanout_mib: int = _RESERVE_SCANOUT_FALLBACK_MIB
-    unified_system_mb: int | None = None
     other_use_mib: int | None = None
     other_use_source: str = "buckets"
 
@@ -412,61 +409,45 @@ class GpuProfile:  # §SPEC_SPECIFICATION_DETECTION
 
         family = gpu_family or yaml_hw.get("gpu_family", "default")
 
-        # Baseline: an explicit total other-use figure (profiles.yaml
-        # hardware.baseline_mb or --baseline) wins. Otherwise used VRAM is
-        # measured at pack start and the loaded llama-swap model servers are
-        # subtracted, so the budget does not assume a blank GPU; an
-        # unreachable swap assumes 0 loaded models. hardware.baseline_measure:
-        # false skips the read and leaves the reserve buckets.
-        baseline_mb = 0
-        explicit_baseline = False
+        # Other-use: an explicit total (profiles.yaml hardware.baseline_mb or
+        # --baseline) wins; then the unified knob; else one snapshot read at
+        # pack entry, never mid-pack, of used VRAM minus the loaded
+        # llama-swap model servers; else the reserve buckets.
+        declared_other = None
         if baseline is not None:
-            baseline_mb = utils.parse_mem_mb(str(baseline))
-            explicit_baseline = True
-            logger.info("vram baseline: %d MiB (from --baseline)", baseline_mb)
+            declared_other = utils.parse_mem_mb(str(baseline))
+            logger.info("vram baseline: %d MiB (from --baseline)", declared_other)
         elif yaml_hw.get("baseline_mb"):
-            baseline_mb = utils.parse_mem_mb(str(yaml_hw["baseline_mb"]))
-            explicit_baseline = True
-            logger.info("vram baseline: %d MiB (from profiles.yaml hardware.baseline_mb)", baseline_mb)
+            declared_other = utils.parse_mem_mb(str(yaml_hw["baseline_mb"]))
+            logger.info("vram baseline: %d MiB (from profiles.yaml hardware.baseline_mb)", declared_other)
 
-        # The unified knob bundles driver, scanout and compositor RAM by
-        # definition, so it is the whole reserve there (plus the margin at
-        # the pool site).  An explicit baseline keeps its old precedence.
-        unified_system_mb = None
-        if is_unified and not explicit_baseline:
-            unified_system_mb = system_mb
+        if declared_other is not None:
+            other, source = declared_other, "explicit"
+        elif is_unified:
+            other, source = system_mb, "unified"
             logger.info("unified memory: reserving %d MiB for the system "
                         "(knob %d MiB)", system_mb, system_mb)
+        else:
+            measure = bool(yaml_hw.get("baseline_measure", True))
+            used_mb = detect_vram_baseline_mb() if measure else None
+            loaded_mb = 0
+            if used_mb is not None:
+                url = os.environ.get("LLAMA_SWAP_URL", LLAMA_SWAP_URL_DEFAULT)
+                payload = _fetch_models_payload(url)
+                if payload is None:
+                    logger.warning(
+                        "other-use: no reachable llama-swap at %s; assuming "
+                        "no loaded models", url)
+                else:
+                    loaded_mb = loaded_model_mib(payload)
+            other, source = other_use_mib(None, used_mb, loaded_mb)
+            if other is None:
+                other = bucket_other_use_mib(detect_scanout_mib())
+                source = "buckets"
+        logger.info("other-use: %d MiB (%s)", other, source)
 
-        # Other-use: one snapshot read here, at pack entry, never mid-pack.
-        # Explicit baseline > measured (used VRAM minus loaded servers) >
-        # reserve buckets.
-        scanout_mib = detect_scanout_mib()
-        measure = yaml_hw.get("baseline_measure", True)
-        if not isinstance(measure, bool):
-            logger.warning("hardware.baseline_measure: %r is not a boolean; "
-                           "using true", measure)
-            measure = True
-        used_mb = detect_vram_baseline_mb() if measure else None
-        loaded_mb = 0
-        if used_mb is not None:
-            url = os.environ.get("LLAMA_SWAP_URL", LLAMA_SWAP_URL_DEFAULT)
-            payload = _fetch_models_payload(url)
-            if payload is None:
-                logger.warning(
-                    "other-use: no reachable llama-swap at %s; assuming no "
-                    "loaded models", url)
-            else:
-                loaded_mb = loaded_model_mib(payload)
-        other, source = other_use_mib(
-            baseline_mb if explicit_baseline else None, used_mb, loaded_mb)
-        if other is not None:
-            logger.info("other-use: %d MiB (%s)", other, source)
-
-        return cls(vram_mb=vram_mb, family=family, baseline_mb=baseline_mb,
-                   scanout_mib=scanout_mib,
-                   unified_system_mb=unified_system_mb,
-                   other_use_mib=other, other_use_source=source)
+        return cls(vram_mb=vram_mb, family=family, other_use_mib=other,
+                   other_use_source=source)
 
 
 # ── Host RAM detection (the `device: cpu` budget) ─────────────────────────

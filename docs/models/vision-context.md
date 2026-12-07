@@ -168,7 +168,7 @@ native-vision model can only use the `image_max_tokens` fallback.
 The full per-slot context solve in `solve_context`:
 
 ```
-available    = (vram_total - reserve - spare) / (1 + margin)
+available    = vram_total - reserve - spare
 remaining    = available - model_mib - compute_mib
 ctx          = remaining / (kv_per_token × parallel + slot_mib)
 ```
@@ -180,7 +180,6 @@ Where:
 | `vram_total` | Total VRAM budget for this model (from `--vram` or fleet matrix) |
 | `reserve` | `other_use_mib + margin_mib` — total non-model VRAM plus one allocator margin, never scaled to the card |
 | `spare` | Operator-declared spare (`--spare`) |
-| `margin` | Safety margin on measured constants |
 | `model_mib` | Weights (main + mmproj if `include_mmproj`) |
 | `compute_mib` | Fixed compute overhead (main + mmproj if `include_mmproj`) |
 | `kv_per_token` | KV cache bytes per token per layer (main + mmproj if `include_mmproj`) |

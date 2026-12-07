@@ -158,17 +158,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:  # §SPEC_S
                         help="Write the AGENTS.md model guide to the models directory if missing "
                              "(never overwrites an existing file; bundled template)")
     parser.add_argument("--extra-dirs", nargs="*", default=None, help="Retired; a role owns its trees with roles.<name>.dir")
-    parser.add_argument("--spare", help="Extra VRAM to reserve on top of the fixed 2048 MiB base "
-                                         "(1024 OS/driver + 1024 compositor). This is the operator's slack for "
+    parser.add_argument("--spare", help="Extra VRAM to reserve beyond the packer's reserve "
+                                         "(measured or declared other-use plus a fixed margin). This is the operator's slack for "
                                          "other VRAM tenants (immich, browsers, games): suffixed (2G, 512m, 64k) or bare number "
                                          "(auto: GB if < 3×VRAM, else MB)")
     parser.add_argument("--vram", help="Total GPU VRAM: suffixed (32G, 24576m) or bare MB (overrides auto-detection). "
-                                         "The fixed 2048 MiB system+video reserve plus --spare are subtracted before budgeting context.")
-    parser.add_argument("--baseline", help="Compositor/desktop VRAM already in use. Replaces the fixed 1024 MiB "
-                                          "compositor portion when larger, so reserve = 1024 + max(1024, baseline); "
-                                          "values <=1024 are a no-op. Use --spare for extra tenants/headroom instead. "
-                                          "(default: 0; auto-detection is disabled so the packer's own model "
-                                          "servers are not counted against the budget).")
+                                         "The reserve (total non-model VRAM plus margin) and --spare are subtracted before budgeting context.")
+    parser.add_argument("--baseline", help="Total non-model VRAM in use (driver, scanout, compositor, other "
+                                          "tenants). Overrides the measured value, which is read at pack start and "
+                                          "has this packer's own loaded model servers subtracted. There is no "
+                                          "floor: small values are effective. Default: measured, else the reserve "
+                                          "buckets. Use --spare for extra headroom.")
     parser.add_argument("--unified-system-mb", help="System memory reserved for the OS on unified-memory hosts "
                                           "(GB10/DGX Spark, Apple Silicon): suffixed (8G, 4096m) or bare MB. "
                                           "Default: 8192 (8 GiB). Only applies to auto-detected unified pools; "
@@ -845,18 +845,17 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
         logger.warning("llama_server.args carries -b/-ub — shadowed by the "
                        "rendered batch/ubatch keys; move them to "
                        "llama_server: batch:/ubatch:")
+    profiles_view = Profiles(profiles_cfg)
+    spare_budget = profiles_view.global_spare_mb(args.spare, gpu.vram_mb)
+    reserve = allocation.vram_reserve_mib(gpu.other_use_mib or 0,
+                                          profiles_view.memory_margin_mib)
     # gpu_mem_util: explicit profiles.yaml value wins; otherwise derive the
     # fraction from the same reserve/spare budget llama.cpp uses, so vLLM's
     # --max-model-len and --gpu-memory-utilization describe one consistent pool.
     if vllm_cfg.get("gpu_mem_util") is not None:
         template_vars["gpu_mem_util"] = str(vllm_cfg["gpu_mem_util"])
     else:
-        spare_mb = Profiles(profiles_cfg).global_spare_mb(args.spare, gpu.vram_mb)
-        reserve = allocation.vram_reserve_mib(
-            gpu.other_use_mib,
-            Profiles(profiles_cfg).memory_margin_mib, gpu.scanout_mib,
-            gpu.unified_system_mb)
-        available = gpu.vram_mb - reserve - spare_mb
+        available = gpu.vram_mb - reserve - spare_budget
         if gpu.vram_mb > 0:
             util = max(0.0, min(1.0, available / gpu.vram_mb))
         else:
@@ -871,25 +870,16 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
     # --spare/--baseline ate the whole card (e.g. --spare 31G on 32G):
     # nothing can load.  Refuse here, before any VRAM work, so the existing
     # working config is never overwritten by an empty one.
-    spare_check_mb = Profiles(profiles_cfg).global_spare_mb(args.spare,
-                                                            gpu.vram_mb)
-    reserve_check = allocation.vram_reserve_mib(
-        gpu.other_use_mib,
-        Profiles(profiles_cfg).memory_margin_mib, gpu.scanout_mib,
-        gpu.unified_system_mb)
-    available_check = gpu.vram_mb - reserve_check - spare_check_mb
+    available_check = gpu.vram_mb - reserve - spare_budget
     if gpu.vram_mb > 0 and available_check <= 0:
         fatal("VRAM budget exhausted: %d MiB total - %d MiB reserve "
               "(other_use %d %s + margin %d) - %d MiB spare = %d MiB "
               "available. Nothing can load; not overwriting the existing "
               "config. Reduce --spare, set an explicit baseline, or change "
               "the hardware entry.",
-              gpu.vram_mb, reserve_check,
-              (gpu.other_use_mib if gpu.other_use_mib is not None
-               else allocation.bucket_other_use_mib(gpu.scanout_mib)),
-              gpu.other_use_source,
-              Profiles(profiles_cfg).memory_margin_mib, spare_check_mb,
-              int(available_check))
+              gpu.vram_mb, reserve, gpu.other_use_mib or 0,
+              gpu.other_use_source, profiles_view.memory_margin_mib,
+              spare_budget, int(available_check))
 
     # Build config (progress bar appears only once the denominator is
     # known — total=len(models); without rich / non-TTY it is a no-op).
@@ -910,9 +900,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
             models, Profiles(profiles_cfg), template_vars, fit_bin, gpu.vram_mb,
             spare=args.spare, max_context=max_ctx,
             matrix_cfg=matrix_cfg,
-            baseline_mb=gpu.baseline_mb,
-            scanout_mib=gpu.scanout_mib,
-            unified_system_mb=gpu.unified_system_mb,
             other_use_mib=gpu.other_use_mib,
             other_use_source=gpu.other_use_source,
             min_context=min_ctx if min_ctx is not None else _MIN_AGENTIC_CTX,

@@ -211,23 +211,14 @@ def bucket_other_use_mib(  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
 
 
 def vram_reserve_mib(  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
-        other_use_mib: int | None = None,
-        margin_mib: int = _MEMORY_MARGIN_MIB,
-        scanout_mib: int = _RESERVE_SCANOUT_FALLBACK_MIB,
-        unified_system_mb: int | None = None) -> int:
-    """VRAM reserve for one pool construction.
+        other_use_mib: int,
+        margin_mib: int = _MEMORY_MARGIN_MIB) -> int:
+    """VRAM reserve: total non-model VRAM plus one allocator margin.
 
-    Unified: the system knob (which bundles driver, scanout and compositor
-    RAM) plus the margin.  Discrete: total non-model VRAM (measured,
-    declared, or the driver/compositor/scanout buckets) plus the margin.
     Requirements are requirements: the reserve is never scaled down to fit
     the card.
     """
-    if unified_system_mb is not None:
-        return unified_system_mb + margin_mib
-    other = (other_use_mib if other_use_mib is not None
-             else bucket_other_use_mib(scanout_mib))
-    return other + margin_mib
+    return other_use_mib + margin_mib
 
 
 def floor_mb(quad: tuple[int, float, float, int], min_context: int,  # §ALLOCATION_ALLOCATION_FLOOR

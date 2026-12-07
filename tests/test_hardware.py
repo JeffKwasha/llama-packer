@@ -21,9 +21,13 @@ from llama_packer.hardware import (
 )
 
 
+_real_detect_used = hardware.detect_vram_baseline_mb
+
+
 @pytest.fixture(autouse=True)
 def _no_live_swap(monkeypatch):
     monkeypatch.setattr(hardware, "_fetch_models_payload", lambda *a, **k: None)
+    monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: None)
 
 
 
@@ -268,26 +272,26 @@ def test_baseline_from_amd_smi(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     payload = '{"gpu_data":[{"mem_usage":{"used_vram":{"value":1234}}}]}'
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(0, payload))))
-    assert hardware.detect_vram_baseline_mb() == 1234
+    assert _real_detect_used() == 1234
 
 
 def test_baseline_from_nvidia(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                nvidia=Completed(0, "512"))))
-    assert hardware.detect_vram_baseline_mb() == 512
+    assert _real_detect_used() == 512
 
 
 def test_baseline_nvidia_not_supported_is_none(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                nvidia=Completed(0, "Not Supported"))))
-    assert hardware.detect_vram_baseline_mb() is None
+    assert _real_detect_used() is None
 
 
 def test_baseline_no_tools_is_none(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware.subprocess, "run", stub_run(tool_dispatch()))
-    assert hardware.detect_vram_baseline_mb() is None
+    assert _real_detect_used() is None
 
 
 def test_scanout_sums_connected_displays(tmp_path):  # §SPEC_SPECIFICATION_DETECTION
@@ -314,6 +318,15 @@ def test_scanout_bad_mode_falls_back(tmp_path):  # §SPEC_SPECIFICATION_DETECTIO
     (d / "modes").write_text("garbage\n")
     assert (hardware.detect_scanout_mib(tmp_path)
             == hardware._RESERVE_SCANOUT_FALLBACK_MIB)
+
+
+def test_scanout_ignores_a_trailing_interlace_marker(tmp_path):  # §SPEC_SPECIFICATION_DETECTION
+    d = tmp_path / "card0-HDMI-A-1"
+    d.mkdir()
+    (d / "status").write_text("connected\n")
+    (d / "modes").write_text("1920x1080i\n")
+    assert (hardware.detect_scanout_mib(tmp_path)
+            == round(1920 * 1080 * 12 / 1048576))
 
 
 def test_loaded_model_mib_counts_loaded_gpu_models_once():  # §SPEC_SPECIFICATION_DETECTION
@@ -407,9 +420,11 @@ def test_from_args_yaml_vram_used_when_no_cli(monkeypatch):  # §SPEC_SPECIFICAT
 
 def test_from_args_autodetects_when_unset(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (24576, False))
+    monkeypatch.setattr(hardware, "detect_scanout_mib", lambda *a, **k: 0)
     p = GpuProfile.from_args()
     assert p.vram_mb == 24576
-    assert p.baseline_mb == 0
+    assert p.other_use_mib == 768
+    assert p.other_use_source == "buckets"
 
 
 def test_from_args_family_precedence():  # §SPEC_SPECIFICATION_DETECTION
@@ -422,38 +437,38 @@ def test_from_args_family_precedence():  # §SPEC_SPECIFICATION_DETECTION
 
 def test_from_args_yaml_baseline_when_no_cli():  # §SPEC_SPECIFICATION_ALLOCATION
     p = GpuProfile.from_args(vram="1G", yaml_hw={"baseline_mb": "4G"})
-    assert p.baseline_mb == 4 * 1024
+    assert p.other_use_mib == 4 * 1024
+    assert p.other_use_source == "explicit"
 
 
 def test_from_args_cli_baseline_beats_yaml():  # §SPEC_SPECIFICATION_ALLOCATION
     # Documented contract: explicit args > YAML > auto-detect.
     p = GpuProfile.from_args(vram="1G", baseline="2G",
                              yaml_hw={"baseline_mb": "4G"})
-    assert p.baseline_mb == 2 * 1024
+    assert p.other_use_mib == 2 * 1024
+    assert p.other_use_source == "explicit"
 
 
-def test_from_args_unified_sets_default_system_knob(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
+def test_from_args_unified_uses_system_knob(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
-    monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: None)
     p = GpuProfile.from_args()
-    assert p.baseline_mb == 0
-    assert p.unified_system_mb == _UNIFIED_SYSTEM_RESERVE_DEFAULT
+    assert p.other_use_mib == _UNIFIED_SYSTEM_RESERVE_DEFAULT
+    assert p.other_use_source == "unified"
 
 
 def test_from_args_unified_system_knob_cli_beats_yaml(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
-    monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: None)
     p = GpuProfile.from_args(unified_system_mb="16G",
                              yaml_hw={"unified_system_mb": "32G"})
-    assert p.unified_system_mb == 16 * 1024
+    assert p.other_use_mib == 16 * 1024
+    assert p.other_use_source == "unified"
 
 
-def test_from_args_explicit_baseline_disables_unified_folding(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
+def test_from_args_explicit_baseline_beats_unified(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
-    monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: None)
     p = GpuProfile.from_args(baseline="2G")
-    assert p.baseline_mb == 2 * 1024
-    assert p.unified_system_mb is None
+    assert p.other_use_mib == 2 * 1024
+    assert p.other_use_source == "explicit"
 
 
 
@@ -465,9 +480,8 @@ def test_detect_discrete_reports_measured_other_use(monkeypatch):  # §SPEC_SPEC
         24576, 777, "measured")
 
 
-def test_detect_unified_sets_system_knob(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
+def test_detect_unified_uses_system_knob(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
-    monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: None)
     p = GpuProfile.detect()
-    assert p.baseline_mb == 0
-    assert p.unified_system_mb == _UNIFIED_SYSTEM_RESERVE_DEFAULT
+    assert p.other_use_mib == _UNIFIED_SYSTEM_RESERVE_DEFAULT
+    assert p.other_use_source == "unified"

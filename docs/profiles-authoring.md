@@ -442,20 +442,25 @@ Two deductions come off the top of the GPU: a **reserve** for the OS and
 display, and **spare** for other programs that come and go.
 
 ```
-reserve       = 1 GiB + max(1 GiB, fixed baseline)
+other_use     = measured, or hardware.baseline_mb, or static buckets
+reserve       = other_use + 256 MiB margin
 model memory  = total GPU memory - reserve - spare
 ```
 
-The reserve is 1 GiB for the OS plus at least 1 GiB for the driver,
-compositor and scanout. If something is *always* on the GPU (a VM, a game
-left running), set `hardware.baseline_mb`; for ordinary headroom, raise
-`spare`.
+`other_use` is total non-model VRAM: the driver, scanout, the idle
+compositor, and other tenants. It is measured at pack start (used VRAM minus
+the packer's own loaded servers), declared with `hardware.baseline_mb`
+(a total, not an add-on), or estimated from the buckets
+(256 driver + 512 compositor + detected scanout). If something is *always* on
+the GPU (a VM, a game left running), set `hardware.baseline_mb`; for ordinary
+headroom, raise `spare`.
 
-A 32 GiB card with 1 GiB spare and no fixed baseline:
+A 32 GiB card with 1 GiB spare, no declared baseline, and a 4K display:
 
 ```
-reserve       = 1 + 1      = 2 GiB
-model memory  = 32 - 2 - 1 = 29 GiB
+other_use     = 1437 MiB (measured) or 863 MiB (buckets: 256 + 512 + 95)
+reserve       = other_use + 256 MiB
+model memory  = 32768 MiB - reserve - 1024 MiB spare
 ```
 
 `spare` is on top of the reserve. That memory is divided among the models

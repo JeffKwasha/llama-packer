@@ -12,8 +12,9 @@ available(pool) = physical(pool) − reserve(pool)
 ```
 
 - `reserve` is memory not available to allocation: one term per pool, never
-  subtracted a second time. It is measured — the system and driver floor
-  (about 2 GiB) on a GPU pool, host pressure on a CPU pool.
+  subtracted a second time. On the GPU pool it is total non-model VRAM
+  (measured, declared, or the driver/compositor/scanout buckets) plus one
+  allocator margin; on a CPU pool it is host pressure, with no margin.
 - The operator adds to the measured reserve with `spare`, one value per pool.
   There is no `reserve:` key: replacing the measured floor is unsafe, and
   adding to it is what `spare` already means.
