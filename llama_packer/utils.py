@@ -145,8 +145,7 @@ def parse_mem_mb(  # §SPEC_SPECIFICATION_ALLOCATION
     m = _MEM_RE.match(str(value).strip())
     if not m:
         if require_unit:
-            raise ValueError(
-                f"memory value {value!r} needs a unit suffix (k, m, or G)")
+            raise ValueError(f"invalid memory value {value!r}")
         logger.warning("invalid memory value %r, using 0", value)
         return 0
     unit = m.group(2).lower()
@@ -157,8 +156,7 @@ def parse_mem_mb(  # §SPEC_SPECIFICATION_ALLOCATION
         num = float(m.group(1))
     except ValueError:
         if require_unit:
-            raise ValueError(
-                f"memory value {value!r} needs a unit suffix (k, m, or G)")
+            raise ValueError(f"invalid memory value {value!r}")
         logger.warning("invalid memory value %r, using 0", value)
         return 0
     if unit == "g":

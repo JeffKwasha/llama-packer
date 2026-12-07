@@ -157,7 +157,7 @@ includes the slices we reserve, so used-vs-free is not counted twice.
 
 Precedence for VRAM value: `--vram` CLI flag > `profiles.yaml` `hardware.vram` > auto-detect.
 
-**Memory values.** Memory keys carry no unit suffix in their names, and their values require one: `k`, `m`, or `G`, case-insensitive (`vram: 48G`, `spare: 512m`, `memory_margin: 256m`). A bare number is rejected for `vram`, `baseline`, `unified_system`, `memory_margin`, `system_ram`, `host_pool` (absolute form) and `spare` (`defaults.spare`, `pools.<id>.spare`, `pools.<id>.vram`). `host_pool` also accepts `auto` and a percentage. Context keys (`min_context`, `max_context`, ...) are a separate family: token counts, where a `k`/`m` suffix is optional and a bare number is tokens. `ttl`, `batch`, and `ubatch` are plain numbers.
+**Memory values.** Memory keys carry no unit suffix in their names, and their values require one: `k`, `m`, or `G`, case-insensitive (`vram: 48G`, `spare: 512m`, `memory_margin: 256m`). A bare number is rejected for `vram`, `baseline`, `unified_system`, `memory_margin`, `system_ram`, `host_pool` (absolute form) and `spare` (`defaults.spare`, `profiles.<name>.spare`, `pools.<id>.spare`). `host_pool` also accepts `auto` and a percentage; `host_pressure` accepts `sysctl`, `25%`, or a memory value with a unit. Backend knobs keep their own names, e.g. `audio_cpp.min_free_memory_mb`. Context keys (`min_context`, `max_context`, ...) are a separate family: token counts, where a `k`/`m` suffix is optional and a bare number is tokens. `ttl`, `batch`, and `ubatch` are plain numbers.
 
 **GPU family**: `--gpu-family` or `profiles.yaml` `hardware.gpu_family` names the
 chip family on the resolved `GpuProfile`. It is currently an **inert annotation**
@@ -589,8 +589,6 @@ models:
 Profile `pools:` keys (optional; per pool id):
 
 - `spare:` — added to the measured reserve for that pool.
-- `vram:` — nominal size used to resolve bare memory values. It does not
-  change the emitted `default`.
 - `reserve_extra:` and `pins:` are retired and error. Reserving memory for a
   named role or model is future work.
 

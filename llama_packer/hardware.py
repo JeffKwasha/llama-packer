@@ -320,6 +320,32 @@ def detect_gpu_vendor() -> str:  # §SPEC_SPECIFICATION_DETECTION
 # scattering conditionals through the budget math.
 
 
+def classify_host_pool(  # §SPEC_SPECIFICATION_DETECTION
+        raw: object) -> tuple[str, int | float | None]:
+    """Classify ``hardware.host_pool``: auto, percent, memory, or invalid.
+
+    Returns ``(kind, value)``: ``("auto", None)``, ``("percent", pct)``,
+    ``("memory", mib)``, or ``("invalid", None)``.
+    """
+    if raw is None:
+        return "auto", None
+    text = str(raw).strip()
+    if text.lower() == "auto":
+        return "auto", None
+    if text.endswith("%"):
+        try:
+            pct = float(text[:-1])
+        except ValueError:
+            return "invalid", None
+        if not 0 <= pct <= 100:
+            return "invalid", None
+        return "percent", pct
+    try:
+        return "memory", utils.parse_mem_mb(text, require_unit=True)
+    except (TypeError, ValueError):
+        return "invalid", None
+
+
 def detect_scanout_mib(  # §SPEC_SPECIFICATION_DETECTION
         root: str | Path = "/sys/class/drm") -> int:
     """Triple-buffered scanout for connected displays, in MiB.
@@ -642,7 +668,8 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
                 prov["pressure"] = "fallback-25%"
             else:
                 try:
-                    pressure_mb = int(utils.parse_mem_mb(str(hp), total_mb or 0))
+                    pressure_mb = int(utils.parse_mem_mb(str(hp),
+                                                        require_unit=True))
                     prov["pressure"] = "declared"
                 except (TypeError, ValueError, AssertionError):
                     logger.warning("host pool: hardware.host_pressure %r "
@@ -727,30 +754,26 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
 
         if hw.get("host_pool") is not None:
             raw = str(hw["host_pool"]).strip()
-            if raw.lower() == "auto":
+            kind, value = classify_host_pool(hw["host_pool"])
+            if kind == "auto":
                 pool_mb = min(sys_free_mb, cgroup_free_mb) \
                     if cgroup_free_mb is not None else sys_free_mb
                 prov["pool"] = "auto"
-            elif raw.endswith("%"):
-                try:
-                    frac = float(raw[:-1]) / 100.0
-                except ValueError:
-                    frac = None
-                if frac is None:
-                    logger.warning("host pool: hardware.host_pool %r "
-                                   "unreadable; keeping the formula", raw)
-                    pool_mb = min(sys_free_mb, cgroup_free_mb) \
-                        if cgroup_free_mb is not None else sys_free_mb
-                else:
-                    pool_mb = int((total_mb or 0) * frac)
-                    prov["pool"] = "declared"
-                    logger.info("host pool: %d MiB (declared hardware."
-                                "host_pool)", pool_mb)
-            else:
-                pool_mb = utils.parse_mem_mb(raw, total_mb or 0, require_unit=True)
+            elif kind == "percent":
+                pool_mb = int((total_mb or 0) * float(value) / 100.0)
+                prov["pool"] = "declared"
+                logger.info("host pool: %d MiB (declared hardware."
+                            "host_pool)", pool_mb)
+            elif kind == "memory":
+                pool_mb = int(value)
                 prov["pool"] = "declared"
                 logger.info("host pool: %d MiB (declared hardware.host_pool)",
                             pool_mb)
+            else:
+                raise ValueError(
+                    f"hardware.host_pool: {raw!r} must be 'auto', a "
+                    "percentage (0-100%), or a memory value with a unit "
+                    "suffix (k, m, or G)")
         else:
             pool_mb = min(sys_free_mb, cgroup_free_mb) \
                 if cgroup_free_mb is not None else sys_free_mb

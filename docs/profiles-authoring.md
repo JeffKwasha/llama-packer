@@ -120,7 +120,7 @@ set it.
 | `backends` | Ordered enable/prefer list | [SPEC §Backend Selection](../SPEC.md#backend-selection) |
 | `roles` | Operator-defined purposes, owned trees, placement, allocation | [roles-tasks-routing](roles-tasks-routing.md) |
 | `matrix` | Sizing knobs and matrix `sets:` | [SPEC §VRAM Allocation](../SPEC.md#vram-allocation) |
-| `pools` | Per-pool spare and nominal size | [SPEC §Capacity routing](../SPEC.md#capacity-routing) |
+| `pools` | Per-pool spare | [SPEC §Capacity routing](../SPEC.md#capacity-routing) |
 | `capacity` | Eviction-cost inputs (`pp_tps`, `drive_mbps`) | [SPEC §Capacity routing](../SPEC.md#capacity-routing) |
 | `hardware` | Physical overrides | [SPEC §Hardware Detection](../SPEC.md#hardware-detection) |
 | `overrides` | Pattern-scoped serving rules | [SPEC §Override Rules](../SPEC.md#override-rules) |
@@ -342,8 +342,6 @@ pools:
 
 - `spare:` — added to the measured reserve for that pool. It overrides the
   fleet `defaults.spare` for that pool and reduces the emitted pool.
-- `vram:` — the nominal size used to resolve bare-number memory values. It
-  does not change the emitted `default` pool.
 - `reserve_extra:` and `pins:` are retired and error.
 
 The pool the router sees is `--vram` (or `hardware.vram`) minus the measured

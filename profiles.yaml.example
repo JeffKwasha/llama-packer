@@ -377,8 +377,8 @@ profiles:
 #   # host RAM budget for `device: cpu` models (docs/plans/cpu-residency-budget.md):
 #   host_pool: auto            # auto (min formula) | <abs> | <frac>%
 #   # system_ram: 64G          # total override; default /proc/meminfo MemTotal
-#   # host_pressure: sysctl    # arm: sysctl (zone high-wms floored by
-#   #                          # vm.min_free_kbytes) | 25% | <abs>
+#   # host_pressure: 25%       # arm: sysctl | 25% | a memory value with a
+#   #                          # unit (e.g. 512m)
 #   # cgroup_dir: /sys/fs/cgroup/system.slice/llama-swap.service
 
 # ── Roles are defined above ────────────────────────────

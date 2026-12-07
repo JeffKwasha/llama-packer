@@ -1048,8 +1048,7 @@ class PoolLedger:  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
 
     Single-pool math today (the detected total), keyed by pool id so
     per-GPU attribution slots in later: ``pool_id_for`` maps a model's
-    ``device:`` pin to ``gpuN``, unpinned models land on ``default``.  An
-    operator-declared ``pools: <id>: vram:`` overrides the pool size and a
+    ``device:`` pin to ``gpuN``, unpinned models land on ``default``.  A
     per-pool ``spare:`` overrides the global spare.
     """
 
@@ -1066,29 +1065,11 @@ class PoolLedger:  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
         except (TypeError, ValueError):
             return str(dev)
 
-    def pool_vram_mb(self, pool_id: str) -> int:
-        raw = self.pools_cfg.get(pool_id, {}).get("vram")
-        if raw is not None:
-            try:
-                return int(utils.parse_mem_mb(str(raw), self.vram_total_mb,
-                                              require_unit=True))
-            except (TypeError, ValueError, AssertionError):
-                logger.warning("pools: %s vram=%r unreadable; using detected "
-                               "total", pool_id, raw)
-        return self.vram_total_mb
-
     def spare_for(self, pool_id: str, global_spare_mb: int) -> int:
         raw = self.pools_cfg.get(pool_id, {}).get("spare")
         if raw is None:
             return global_spare_mb
-        try:
-            return int(utils.parse_mem_mb(str(raw),
-                                          self.pool_vram_mb(pool_id),
-                                          require_unit=True))
-        except (TypeError, ValueError, AssertionError):
-            logger.warning("pools: %s spare=%r unreadable; using global",
-                           pool_id, raw)
-            return global_spare_mb
+        return utils.parse_mem_mb(str(raw), require_unit=True)
 
 
 @dataclass(frozen=True)

@@ -196,24 +196,36 @@ def test_check_profiles_memory_margin_forms():  # §PROFILES_AUTHORING_PROFILES_
 
 def test_check_profiles_rejects_bare_memory_values():  # §PROFILES_AUTHORING_PROFILES_YAML
     problems = check_profiles({
-        "profiles": {"default": {}},
+        "profiles": {"default": {"spare": 4096}},
         "defaults": {"spare": 512},
         "hardware": {"vram": 32768, "baseline": 512,
-                     "unified_system": 8192},
-        "pools": {"default": {"spare": 512, "vram": 32768}},
+                     "unified_system": 8192, "host_pressure": 2048},
+        "pools": {"default": {"spare": 512}},
     })
     text = "\n".join(problems)
-    for label in ("defaults.spare", "hardware.vram", "hardware.baseline",
-                  "hardware.unified_system", "pools.default.spare",
-                  "pools.default.vram"):
+    for label in ("profiles.default.spare", "defaults.spare", "hardware.vram",
+                  "hardware.baseline", "hardware.unified_system",
+                  "hardware.host_pressure", "pools.default.spare"):
         assert label in text, label
+
+
+def test_check_profiles_rejects_bad_host_pool():  # §PROFILES_AUTHORING_PROFILES_YAML
+    for bad in ("abc%", "101%", "2048"):
+        problems = check_profiles({"profiles": {"default": {}},
+                                   "hardware": {"host_pool": bad}})
+        assert any("host_pool" in p for p in problems), bad
+    ok = check_profiles({"profiles": {"default": {}},
+                         "hardware": {"host_pool": "50%"}})
+    assert not [p for p in ok if "host_pool" in p]
+    stale = check_profiles({"profiles": {"default": {}},
+                            "pools": {"default": {"vram": "8G"}}})
+    assert any("unknown key 'vram'" in p for p in stale)
 
 
 def test_parse_mem_mb_requires_a_unit_on_demand():  # §SPEC_SPECIFICATION_ALLOCATION
     from llama_packer.utils import parse_mem_mb
-    assert parse_mem_mb("512m") == 512
-    assert parse_mem_mb("1G") == 1024
-    assert parse_mem_mb("64k") == max(1, 64 // 1024)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="needs a unit suffix"):
         parse_mem_mb("512", require_unit=True)
+    with pytest.raises(ValueError, match="invalid memory value"):
+        parse_mem_mb("lots", require_unit=True)
     assert parse_mem_mb("512", 30000) == 512

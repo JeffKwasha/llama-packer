@@ -368,26 +368,24 @@ def test_agentic_floor_default_unchanged():  # §SPEC_SPECIFICATION_CONSTANTS
 
 def test_pools_cfg_parsing():  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
     p = Profiles({"defaults": {}, "profiles": {},
-                  "pools": {"gpu0": {"vram": "24G", "spare": "2G"}}})
+                  "pools": {"gpu0": {"spare": "2G"}}})
     spec = p.pools_cfg["default"]
-    assert spec["vram"] == "24G"
     assert spec["spare"] == "2G"
+    assert "vram" not in spec
     assert Profiles({"defaults": {}}).pools_cfg == {}
 
 
 def test_pools_cfg_garbage_tolerated(caplog):  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
     p = Profiles({"defaults": {}, "profiles": {},
-                  "pools": {"gpu0": "huge", "gpu1": {"vram": "1G"}}})
-    assert p.pools_cfg == {"gpu1": {"vram": "1G", "spare": None}}
+                  "pools": {"gpu0": "huge", "gpu1": {"spare": "1G"}}})
+    assert p.pools_cfg == {"gpu1": {"spare": "1G"}}
     assert Profiles({"pools": ["x"]}).pools_cfg == {}
 
 
 def test_ledger_spare_override_and_device_pools():  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
     from llama_packer.writer import PoolLedger
-    pools = {"gpu1": {"vram": "24G", "spare": "2G"}}
+    pools = {"gpu1": {"spare": "2G"}}
     ledger = PoolLedger(96 * 1024, pools)
-    assert ledger.pool_vram_mb("gpu1") == 24576
-    assert ledger.pool_vram_mb("default") == 96 * 1024
     assert ledger.spare_for("gpu1", 512) == 2048
     assert ledger.spare_for("default", 512) == 512
     assert ledger.pool_id_for(SimpleNamespace(frontmatter={})) == "default"
