@@ -305,15 +305,18 @@ def validate_short_ids(tasks_cfg: object) -> list[str]:  # §SPEC_SPECIFICATION_
                             "^[a-z0-9][a-z0-9_-]*$")
             continue
         declared[task_id] = short
-    seen: dict[str, str] = {}
-    for task_id, short in declared.items():
-        prev = seen.get(short)
+    effective: dict[str, str] = {}
+    for name in tasks_cfg:
+        if not isinstance(name, str) or not _ID_RE.match(name.strip()):
+            continue
+        task_id = name.strip()
+        segment = declared.get(task_id, slugify(task_id))
+        prev = effective.get(segment)
         if prev is not None:
-            problems.append(f"tasks.{prev}.short and tasks.{task_id}.short "
-                            f"are both {short!r}; effective id segments must "
-                            "be unique")
+            problems.append(f"tasks.{prev} and tasks.{task_id} share effective "
+                            f"id segment {segment!r}")
         else:
-            seen[short] = task_id
+            effective[segment] = task_id
     for task_id, short in declared.items():
         for other in tasks_cfg:
             if not isinstance(other, str):

@@ -745,3 +745,13 @@ def test_validate_short_ids_names_charset_duplicates_and_full_id_clash():  # §S
     assert "chat" in text and "coding" in text
     assert "chat" in text and "qa" in text
     assert len(problems) == 3
+
+
+def test_validate_short_ids_rejects_slug_collisions_of_no_short_tasks():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    problems = tasks.validate_short_ids({
+        "a.b": {"endpoint": CHAT},
+        "ab": {"endpoint": CHAT},
+    })
+    assert len(problems) == 1
+    assert "a.b" in problems[0] and "ab" in problems[0]
+    assert "'ab'" in problems[0]
