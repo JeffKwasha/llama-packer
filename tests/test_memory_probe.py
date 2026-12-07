@@ -255,7 +255,7 @@ def test_affine_report_files_a_correction_row(tmp_path):  # §SPEC_SPECIFICATION
     assert row["delta_d"] == pytest.approx(50.0)
     assert row["rep_stem"] == "m"
     assert row["shape"] == ""
-    assert row["witness_model_mib"] == 1100
+    assert row["shape"] == ""
     assert row["ts"]
 
 

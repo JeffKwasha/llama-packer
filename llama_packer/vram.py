@@ -1151,8 +1151,7 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
                  or self.model.serves_endpoint(RERANK))
         row = _load_corrections().get(key)
         shape = shape_key(llama_args)
-        if not quiet and isinstance(row, dict) and (
-                "shape" not in row or row.get("shape") == shape):
+        if not quiet and isinstance(row, dict) and row.get("shape") == shape:
             params = _apply_correction(params, row, key)
         elif quiet:
             if self.model.on_cpu:

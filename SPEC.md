@@ -2077,10 +2077,9 @@ derived:
 `--probe-memory` (fit-params estimate vs real llama-server truth) are in
 the durable machine-local `serve-corrections.json` in llama-packer's cache dir
 (`LLAMA_PACKER_CACHE_DIR` relocates the cache dir). New rows record the
-witness `shape` + `ts`, and the latest row per key wins; rows filed before
-those fields existed are grandfathered and apply to every shape. A row
-applies when its shape matches the current measurement shape, or when it is
-grandfathered; a shape mismatch leaves the estimate uncorrected and logs the
+witness `shape` + `ts`, and the latest row per key wins. A row applies only
+when its shape matches the current measurement shape; a row without a shape
+field is treated as absent, so the estimate stays uncorrected and logs the
 usual one-time per-arch note. A row measured on a larger witness can only
 reduce the compute term of a smaller consumer (weights are never reduced), so
 cross-size application over-reserves rather than under-reserves. A corrected

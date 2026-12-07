@@ -1155,7 +1155,8 @@ def test_fit_params_serve_applies_a_matching_correction(make_model, monkeypatch)
     assert got.source == "fit-estimate"
 
 
-def test_fit_params_serve_applies_a_legacy_row_without_shape(make_model, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+def test_fit_params_serve_ignores_a_legacy_row_without_shape(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+        make_model, monkeypatch, caplog):
     _reset_corr(monkeypatch)
     model = make_model("m")
     monkeypatch.setattr(model.vram, "_measure_affine_trio",
@@ -1163,8 +1164,10 @@ def test_fit_params_serve_applies_a_legacy_row_without_shape(make_model, monkeyp
     key = f"{model.arch}|q8_0|{int(model.mtp_baked_in)}"
     _write_corrections({key: {"delta_fixed": 10, "delta_c": 0.0,
                               "delta_d": 0.0}})
-    got = model.vram._fit_params_serve("unused", "q8_0", "")
-    assert got.compute_mib == 210
+    with caplog.at_level("WARNING"):
+        got = model.vram._fit_params_serve("unused", "q8_0", "")
+    assert got.compute_mib == 200
+    assert "estimate uncorrected" in caplog.text
 
 
 def test_fit_params_serve_shape_mismatch_keeps_the_estimate_and_warns(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
