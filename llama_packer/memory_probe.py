@@ -244,11 +244,13 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     # separately via effective_static, so filing it would double-count
     # here and over-reserve every baked-in model of the same arch.
     if model.mtp_baked_in and ok:
+        # compute is ctx-independent; design reserve scales, so read at small.
+        compute = bufs.get((small, 1), bufs[(big, 1)])["compute"]
         measured = FitParams(
             model_mib=int(bufs[(big, 1)]["weights"]),
             kv_per_token_mib=c,
             slot_mib=d,
-            compute_mib=int(bufs[(big, 1)]["compute"]),
+            compute_mib=int(compute),
             source="llama-server",
             cache_type=cache_type,
             shape=shape_key(llama_args),
