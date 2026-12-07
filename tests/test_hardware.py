@@ -330,21 +330,22 @@ def test_scanout_ignores_a_trailing_interlace_marker(tmp_path):  # §SPEC_SPECIF
 
 
 def test_loaded_model_mib_counts_loaded_gpu_models_once():  # §SPEC_SPECIFICATION_DETECTION
+    def row(model_id, kind, packing, status="loaded"):
+        return {"id": model_id, "status": {"value": status},
+                "meta": {"llamaswap": {"type": kind, "packing": packing},
+                         "n_ctx": 131072}}
+
     payload = {"data": [
-        {"id": "chat-a", "status": {"value": "loaded"},
-         "meta": {"llamaswap": {"type": "model"},
-                  "packing": {"vram_mib": 20000}}},
-        {"id": "chat-a:t", "status": {"value": "loaded"},
-         "meta": {"llamaswap": {"type": "alias", "modelID": "chat-a"},
-                  "packing": {"vram_mib": 20000}}},
-        {"id": "embed-a", "status": {"value": "loaded"},
-         "meta": {"llamaswap": {"type": "model"},
-                  "packing": {"device": "cpu", "ram_mib": 900}}},
-        {"id": "idle-a", "status": {"value": "unloaded"},
-         "meta": {"llamaswap": {"type": "model"},
-                  "packing": {"vram_mib": 9000}}},
+        row("chat-a", "model", {"vram_mib": 29833, "device": "gpu"}),
+        row("chat-a:t", "alias", {"vram_mib": 29833, "device": "gpu"}),
+        row("embed-a", "model", {"device": "cpu", "ram_mib": 900}),
+        row("idle-a", "model", {"vram_mib": 9000}, status="unloaded"),
     ]}
-    assert hardware.loaded_model_mib(payload) == 20000
+    assert hardware.loaded_model_mib(payload) == 29833
+
+
+def test_other_use_subtracts_the_loaded_models():  # §SPEC_SPECIFICATION_DETECTION
+    assert hardware.other_use_mib(32365, 29833) == (2532, "measured")
 
 
 def test_other_use_precedence():  # §SPEC_SPECIFICATION_DETECTION

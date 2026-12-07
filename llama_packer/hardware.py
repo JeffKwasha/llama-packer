@@ -201,8 +201,9 @@ _MODELS_FETCH_TIMEOUT_S = 2.0
 def loaded_model_mib(payload: object) -> int:  # §SPEC_SPECIFICATION_DETECTION
     """Sum ``packing.vram_mib`` over loaded GPU model rows.
 
-    Alias rows are excluded by the ``type == model`` filter; CPU models
-    carry no ``vram_mib`` and so contribute 0.
+    The packing block is llama-swap's ``meta.llamaswap.packing``.  Alias rows
+    are excluded by the ``type == model`` filter; CPU models carry no
+    ``vram_mib`` and so contribute 0.
     """
     rows = payload.get("data") if isinstance(payload, dict) else None
     total = 0
@@ -215,7 +216,7 @@ def loaded_model_mib(payload: object) -> int:  # §SPEC_SPECIFICATION_DETECTION
             continue
         if swap.get("type") != "model":
             continue
-        packing = meta.get("packing") or {}
+        packing = swap.get("packing") or {}
         try:
             total += int(packing.get("vram_mib") or 0)
         except (TypeError, ValueError):
