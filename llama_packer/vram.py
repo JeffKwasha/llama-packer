@@ -1019,6 +1019,14 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         source: str,
         fit_bin: str,
     ) -> FitParams | None:
+        """Fit ``(model, c, D, compute)`` from the fit-params trio.
+
+        A trio with zero KV and zero RS at every point is an encoder-only
+        pooling arch: it allocates no KV pool, and it serves one fixed
+        window at parallel 1, so the single design point is exact
+        (``c = D = 0``).  Any recurrent-state or negative KV signal keeps
+        the old refusal.
+        """
         r1 = self.fit_params(fit_bin=fit_bin, fit_ctx=design,
                              cache_type=cache_type, parallel=1,
                              llama_args=llama_args)
@@ -1031,7 +1039,22 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
                              cache_type=cache_type, parallel=1,
                              llama_args=llama_args)
         if r1 is None or r2 is None or r3 is None \
-                or design - r3_ctx <= 0 or r1["kv"] <= 0 or r3["kv"] <= 0:
+                or design - r3_ctx <= 0:
+            return None
+        if (r1["kv"] == 0 and r2["kv"] == 0 and r3["kv"] == 0
+                and r1["rs"] == 0 and r3["rs"] == 0):
+            compute_mib = int(r1["compute"]) if r1.get("compute") else int(
+                max(r1["compute"], r2["compute"], r3["compute"]))
+            return FitParams(
+                model_mib=self._weight_mib(int(r1["model"])),
+                kv_per_token_mib=0.0,
+                slot_mib=0.0,
+                compute_mib=compute_mib,
+                source=source,
+                cache_type=cache_type,
+                shape=shape_key(llama_args),
+            )
+        if r1["kv"] <= 0 or r3["kv"] <= 0:
             return None
         kv_per_token = (r1["kv"] - r3["kv"]) / (design - r3_ctx)
         if kv_per_token <= 0:

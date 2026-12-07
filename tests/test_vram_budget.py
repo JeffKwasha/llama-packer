@@ -976,6 +976,35 @@ def test_measure_affine_trio_sub4k_design_still_measures(make_model):  # §SPEC_
     assert fp.kv_per_token_mib == pytest.approx(100 / 2048)
 
 
+def test_measure_affine_trio_zero_kv_pooling_arch(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    model = make_model("emb", context_length=262144)
+
+    def fake_fit_params(*, fit_bin="", fit_ctx=0, cache_type="q8_0",
+                        parallel=1, llama_args="", **kw):
+        return {"model": 1200, "kv": 0.0, "rs": 0.0, "compute": 200}
+
+    model.vram.fit_params = fake_fit_params
+    fp = model.vram._measure_affine_trio(262144, "q8_0", "", "fit-estimate",
+                                         "unused")
+    assert fp is not None
+    assert fp.kv_per_token_mib == 0.0
+    assert fp.slot_mib == 0.0
+    assert fp.model_mib == 1200 and fp.compute_mib == 200
+    assert fp.source == "fit-estimate"
+
+
+def test_measure_affine_trio_zero_kv_with_recurrent_state_is_none(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    model = make_model("hyb", context_length=262144)
+
+    def fake_fit_params(*, fit_bin="", fit_ctx=0, cache_type="q8_0",
+                        parallel=1, llama_args="", **kw):
+        return {"model": 1200, "kv": 0.0, "rs": 50.0, "compute": 200}
+
+    model.vram.fit_params = fake_fit_params
+    assert model.vram._measure_affine_trio(262144, "q8_0", "",
+                                           "fit-estimate", "unused") is None
+
+
 def test_design_context_sub4k_text_warns(make_model, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT
     """A text model with a sub-4k context ceiling is almost certainly a
     mislabeled/corrupt GGUF — one note, not a crash."""
