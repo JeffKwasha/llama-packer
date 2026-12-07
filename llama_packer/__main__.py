@@ -847,8 +847,10 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
                        "llama_server: batch:/ubatch:")
     profiles_view = Profiles(profiles_cfg)
     spare_budget = profiles_view.global_spare_mb(args.spare, gpu.vram_mb)
-    reserve = allocation.vram_reserve_mib(gpu.other_use_mib or 0,
-                                          profiles_view.memory_margin_mib)
+    reserve = allocation.vram_reserve_mib(
+        gpu.other_use_mib if gpu.other_use_mib is not None
+        else allocation.bucket_other_use_mib(),
+        profiles_view.memory_margin_mib)
     # gpu_mem_util: explicit profiles.yaml value wins; otherwise derive the
     # fraction from the same reserve/spare budget llama.cpp uses, so vLLM's
     # --max-model-len and --gpu-memory-utilization describe one consistent pool.

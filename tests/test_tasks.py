@@ -236,6 +236,8 @@ def _auto_par(table, **kw):
     pl.vram_total = 48 * 1024
     pl.fit_bin = "unused"
     pl.reserve_mib = 0
+    pl.other_use_mib = 0
+    pl.other_use_source = "explicit"
     pl.chat_ctx = 262144
     pl.profiles = _profiles_stub()
     pl.max_context = None

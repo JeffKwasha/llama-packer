@@ -130,8 +130,6 @@ def test_capacity_fields_add_a_fixed_mib_not_a_fraction():  # §SPEC_SPECIFICATI
     p = Planner([], Profiles({}), "fit", 30064 + 1693,
                 other_use_mib=1437, other_use_source="measured")
     assert p.capacity_pools["default"] == 30064
-    assert 28987 <= p.capacity_pools["default"]
-    assert round(28987 * 1.04) > 30064
     caps = _capacity_fields(
         _model(), _variant(mem_vram_mib=28987.0, mem_ram_mib=0.0),
         {"default": p.capacity_pools["default"], "chat": 1}, 100, 1000)

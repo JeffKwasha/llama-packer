@@ -36,7 +36,6 @@ from llama_packer.consts import (
     _LLAMA_CPP_DEFAULT_UBATCH,
     _MIN_AGENTIC_CTX,
     _MIN_CTX_SIZE,
-    _RESERVE_SCANOUT_FALLBACK_MIB,
 )
 from llama_packer import allocation, ids, roles
 from llama_packer.profiles import Profiles
@@ -2158,7 +2157,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 # context and an explicit reservation (--spare/--baseline)
                 # is what pushed it over — stamp the entry description.
                 # Gate on the user-declared spare (pool-adjusted, before the
-                # pool's extra reserve) or a baseline above the fixed floor;
+                # pool's extra reserve) or an explicit other-use declaration;
                 # and only when the served ctx is actually below design.
                 vram_note: str | None = None
                 if (est_error is None
@@ -2492,7 +2491,7 @@ def _verify_no_overallocation(config: EmittedConfig, plan: dict,
     reopen the hole without anything noticing. So the last step recomputes
     each entry's footprint from the numbers actually written out -- its own
     ctx_size and parallel, under the same affine law -- and compares that
-    against the budget the planner was given.
+    against the pool the planner derived.
 
     A violation here is a bug, not an operator condition: a model that simply
     does not fit is handled upstream by omission, which is the contract. So

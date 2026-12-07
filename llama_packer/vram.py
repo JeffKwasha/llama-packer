@@ -1449,7 +1449,8 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         include_draft: bool = True,
         cache_type: str = "q8_0",
         design_ctx: int | None = None,
-        reserve_mib: int = allocation.bucket_other_use_mib(),
+        reserve_mib: int = allocation.vram_reserve_mib(
+            allocation.bucket_other_use_mib()),
         llama_args: str = "",
     ) -> int:
         """Per-slot context for this VRAM; SPEC §Context calculation formula.

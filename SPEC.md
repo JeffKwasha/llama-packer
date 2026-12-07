@@ -313,8 +313,9 @@ tenants), from the first available source:
 | Source | Value | When |
 |---|---|---|
 | explicit | `hardware.baseline_mb` / `--baseline`, a TOTAL other-use figure | whenever set |
-| measured | used VRAM (`amd-smi`/`nvidia-smi`) minus loaded llama-swap model rows, clamped at 0 | default, `hardware.baseline_measure` not false |
-| buckets | driver 256 + compositor 512 + detected scanout | no explicit baseline and no measurement |
+| unified | `unified_system_mb`, the system knob | unified host, no explicit baseline |
+| measured | used VRAM (`amd-smi`/`nvidia-smi`) minus loaded llama-swap model rows, clamped at 0 | discrete host, `hardware.baseline_measure` not false |
+| buckets | driver 256 + compositor 512 + detected scanout | no explicit baseline, no unified knob, no measurement |
 
 The measured sum counts `packing.vram_mib` over `/v1/models` rows that are
 `loaded` and of `meta.llamaswap.type == model`; CPU models contribute 0.

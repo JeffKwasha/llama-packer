@@ -354,9 +354,8 @@ profiles:
 # Override the auto-detected VRAM pool and host-RAM budget. CLI --vram /
 # --baseline / --unified-system-mb win over the VRAM side.
 # Use `defaults.spare` for ordinary tenant/desktop headroom. `baseline_mb`
-# is an advanced override for a known fixed pre-existing load; it only
-# matters above the fixed 1 GiB video reserve and subtracts from the same
-# pool.
+# is an advanced override for a known total non-model load; it replaces the
+# measured value and subtracts from the same pool.
 # hardware:
 #   vram: 48G
 #   # baseline_mb: 512m        # TOTAL other-use VRAM (driver, scanout,

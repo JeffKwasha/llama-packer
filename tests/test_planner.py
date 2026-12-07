@@ -631,6 +631,8 @@ def _single_planner(model):
     p.vram_total = 48 * 1024
     p.fit_bin = "unused"
     p.reserve_mib = 0
+    p.other_use_mib = 0
+    p.other_use_source = "explicit"
     p.profiles = SimpleNamespace(default_cache_type="q8_0",
                                  shed_order=("vision", "draft"))
     p.llama_args = ""

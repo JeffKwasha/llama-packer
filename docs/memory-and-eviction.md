@@ -132,8 +132,7 @@ Charges are raw measured values, and the pool they are compared against
 already carries the solve's measurement margin (`hardware.memory_margin_mib`,
 default 256 MiB folded into the VRAM reserve once per pool construction, never
 per entry). The host pool has no margin: its budget is a conservative
-auto-derived cap with its own headroom. A capacity without the margin can sum
-to just over the pool and turn a planned co-load into an eviction.
+auto-derived cap with its own headroom.
 
 An unmeasured entry is charged a minimum estimate — file size plus
 conservative KV/slot assumptions — and flagged unestimated. It may OOM; the

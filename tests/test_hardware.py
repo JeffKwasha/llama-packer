@@ -348,10 +348,9 @@ def test_loaded_model_mib_counts_loaded_gpu_models_once():  # §SPEC_SPECIFICATI
 
 
 def test_other_use_precedence():  # §SPEC_SPECIFICATION_DETECTION
-    assert hardware.other_use_mib(6144, 1437, 0) == (6144, "explicit")
-    assert hardware.other_use_mib(None, 1437, 400) == (1037, "measured")
-    assert hardware.other_use_mib(None, None, 0) == (None, "buckets")
-    assert hardware.other_use_mib(None, 400, 1000) == (0, "measured")
+    assert hardware.other_use_mib(1437, 400) == (1037, "measured")
+    assert hardware.other_use_mib(None, 0) == (None, "buckets")
+    assert hardware.other_use_mib(400, 1000) == (0, "measured")
 
 
 

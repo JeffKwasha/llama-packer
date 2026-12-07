@@ -238,15 +238,13 @@ def _fetch_models_payload(url: str = LLAMA_SWAP_URL_DEFAULT,
     return payload if isinstance(payload, dict) else None
 
 
-def other_use_mib(explicit_mb: int | None, used_mb: int | None,  # §SPEC_SPECIFICATION_DETECTION
+def other_use_mib(used_mb: int | None,  # §SPEC_SPECIFICATION_DETECTION
                   loaded_mb: int) -> tuple[int | None, str]:
-    """Total non-model VRAM and its source: explicit, measured, or buckets.
+    """Total non-model VRAM and its source: measured, or buckets.
 
     ``None`` means the caller estimates from the reserve buckets.  A measured
     value is ``used_vram`` minus the loaded model servers, never below 0.
     """
-    if explicit_mb is not None:
-        return explicit_mb, "explicit"
     if used_mb is not None:
         return max(0, used_mb - loaded_mb), "measured"
     return None, "buckets"
@@ -428,7 +426,7 @@ class GpuProfile:  # §SPEC_SPECIFICATION_DETECTION
             logger.info("unified memory: reserving %d MiB for the system "
                         "(knob %d MiB)", system_mb, system_mb)
         else:
-            measure = bool(yaml_hw.get("baseline_measure", True))
+            measure = yaml_hw.get("baseline_measure", True)
             used_mb = detect_vram_baseline_mb() if measure else None
             loaded_mb = 0
             if used_mb is not None:
@@ -440,7 +438,7 @@ class GpuProfile:  # §SPEC_SPECIFICATION_DETECTION
                         "no loaded models", url)
                 else:
                     loaded_mb = loaded_model_mib(payload)
-            other, source = other_use_mib(None, used_mb, loaded_mb)
+            other, source = other_use_mib(used_mb, loaded_mb)
             if other is None:
                 other = bucket_other_use_mib(detect_scanout_mib())
                 source = "buckets"

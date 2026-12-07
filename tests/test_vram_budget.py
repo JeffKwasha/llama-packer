@@ -479,7 +479,7 @@ def test_solve_context_floors_at_min(make_model, caplog):  # §SPEC_SPECIFICATIO
     msg = next(r.message for r in caplog.records
                if "need" in r.message and "budget" in r.message)
     assert "32000" in msg         # needs MiB
-    assert "30912" in msg         # budgeted MiB (32768 - 832 - 1024)
+    assert "30656" in msg         # budgeted MiB (32768 - 1088 - 1024)
     assert "cannot load" in msg
     # The budget verdict is recorded for the planner's gating check.
     assert model.vram.over_budget_reason is not None
@@ -819,8 +819,8 @@ def test_solve_context_image_floor_unaffordable_warns(make_model, tmp_path, capl
     with caplog.at_level(logging.WARNING):
         ctx = model.view_for(True).vram.solve_context(
             32768, fit_bin="unused", include_mmproj=True)
-    # floor 16384 > affordable 11572: ctx raised to what fits, warning
-    assert ctx == 11572
+    # floor 16384 > affordable 11060: ctx raised to what fits, warning
+    assert ctx == 11060
     assert any("large images may still not fit" in r.message
                for r in caplog.records)
 
