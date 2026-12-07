@@ -93,7 +93,7 @@ The input config, resolved from `--profiles` (default `./profiles.yaml`, falling
 | `tasks` | Named kinds of work, their endpoint/role and demand floors | [Tasks](#tasks-tasks) |
 | `id_tokens` | Fleet token registry that shortens stem-derived model ids, plus the opt-in legacy alias flag | [Token registry](docs/profiles-authoring.md#id_tokens-id_tokens) |
 | `roles` | Operator-defined purposes, owned trees, placement and allocation policy | [Roles](#roles-roles) |
-| `pools` | Per-pool solve spare, unmodelled reservations, pins | [Capacity routing](#capacity-routing) |
+| `pools` | Per-pool spare | [Capacity routing](#capacity-routing) |
 | `capacity` | `pp_tps` / `drive_mbps` inputs to eviction cost | [Capacity routing](#capacity-routing) |
 | `macros` | Named flag chunks for `cmd` | [Path Macros](#path-macros-macros-block-and-configenv) |
 | `shed` | Default capability-shedding order | [Tasks](#tasks-tasks) |
@@ -157,6 +157,7 @@ includes the slices we reserve, so used-vs-free is not counted twice.
 
 Precedence for VRAM value: `--vram` CLI flag > `profiles.yaml` `hardware.vram` > auto-detect.
 
+<a id="memory-values"></a>
 **Memory values.** Memory keys carry no unit suffix in their names, and their values require one: `k`, `m`, or `G`, case-insensitive (`vram: 48G`, `spare: 512m`, `memory_margin: 256m`). A bare number is rejected for `vram`, `baseline`, `unified_system`, `memory_margin`, `system_ram`, `host_pool` (absolute form) and `spare` (`defaults.spare`, `profiles.<name>.spare`, `pools.<id>.spare`). `host_pool` also accepts `auto` and a percentage; `host_pressure` accepts `sysctl`, `25%`, or a memory value with a unit. Backend knobs keep their own names, e.g. `audio_cpp.min_free_memory_mb`. Context keys (`min_context`, `max_context`, ...) are a separate family: token counts, where a `k`/`m` suffix is optional and a bare number is tokens. `ttl`, `batch`, and `ubatch` are plain numbers.
 
 **GPU family**: `--gpu-family` or `profiles.yaml` `hardware.gpu_family` names the
@@ -244,8 +245,9 @@ names both the artifact and the last log line that carries the cause. A
 crash therefore costs a re-measure, never the evidence of why it happened.
 
 **Validation probe.** `llama-packer --probe-memory [ARCH...]` sweeps one
-representative per GGUF arch family over the six-point grid `(design,1)`,
-`(design/2,1)`, `(design/4,1)`, `(small,2)`, `(small/2,2)`, `(small,1)` with
+representative per GGUF arch family over up to six points `(design,1)`,
+`(design/2,1)`, `(design/4,1)`, `(small,2)`, `(small/2,2)`, `(small,1)`,
+deduped, with the sub-points clamped to `_MIN_CTX_SIZE` and
 `small = min(design, _MEASURE_CTX_CAP)`, derives `(c, D)`, and reports the max
 residual against the law. A report passes when the max relative residual is
 ≤ 0.5% or the max absolute residual is ≤ 16 MiB; a zero-KV witness fits as
@@ -296,7 +298,7 @@ available = vram_total - reserve - spare
 remaining = available - model_mib - compute_mib        # includes companions
 X_max = (remaining - p*D) / (c*p)                      # affine solve
 X = floor(X_max / _CTX_ROUND_TO) * _CTX_ROUND_TO             # round down to 4096 boundary
-X = max(X, MIN_CTX_SIZE)                                   # floor at 4096
+X = max(X, _MIN_CTX_SIZE)                                  # floor at 4096
 X = min(X, gguf_context_length)                            # cap at GGUF architectural max
 X = min(X, sidecar_context_length)                         # cap at sidecar ceiling
 X = min(X, max_context)                                    # cap at CLI --max-context
@@ -445,7 +447,11 @@ tasks:
 
 A sidecar claims its tasks with `tasks: [coding, chat]`. The id is an operator-chosen name (lowercase, dots/dashes allowed), never a code symbol: `tasks: [zq7-odd-job]` is a task if `profiles.yaml` declares it, and is not one if it does not. **The claim is the operator's declaration, not an inference** — nothing about the model or the GPU chooses it or overrides it, exactly as `hf_url` and `context_length` are declarations. An id not in the catalog is warned about and ignored, so the tasks in force are exactly the ones the operator wrote. That warning **names its sidecar** — and so does every log line about one sidecar: a diagnostic leads with the sidecar's name, so an operator can triage it by name without cross-referencing. Each satisfiable task emits its **own** entry; two entries for one model is therefore just two tasks in the sidecar, not a separate mechanism. Every model additionally gets a **fallback** entry with bare minimums and no task name in the id, so a model that declares nothing still reaches clients.
 
-A task may also declare `short:`: the segment used in entry ids in place of the slugged task id. It is matched with `re.fullmatch(r"^[a-z0-9][a-z0-9_-]*$")` (no dot: a dot would add an id segment) and must be unique across the catalogue's effective segments, including no clash with another task's full slug. An invalid or duplicate `short` is a `profiles.yaml` error and the run exits; there is no fallback to the full slug. The full task id stays in `metadata.tasks`.
+A task may also declare `short:` for the entry-id segment. An invalid or
+duplicate `short` (including two ids whose effective segments collide) is a
+`profiles.yaml` error and the run exits; the rules are in
+[docs/profiles-authoring.md](docs/profiles-authoring.md#tasks-tasks). The full
+task id stays in `metadata.tasks`.
 
 Tasks that share an endpoint are aliases of one serving: one process covers them, and they evict each other by request rather than loading twice.
 
@@ -2062,6 +2068,7 @@ derived:
     kind: text
 ```
 
+<a id="serve-corrections"></a>
 **Serve corrections.** Per-arch family rows measured by the opt-in
 `--probe-memory` (fit-params estimate vs real llama-server truth) are in
 the durable machine-local `serve-corrections.json` in llama-packer's cache dir
@@ -2119,16 +2126,16 @@ report — every write it withheld — *is* the output of the run.
 | `_RESERVE_SCANOUT_FALLBACK_MIB` | 64 | Scanout when `/sys/class/drm` cannot be read (else detected) |
 | `_MEMORY_MARGIN_MIB` | 256 | Allocator/driver overhead outside llama.cpp buffers, added once per pool |
 
-In `llama_packer/consts.py`. The companion/MTP constants are in `llama_packer/vram.py`:
+All six of these live in `llama_packer/consts.py`:
 
-| Constant | Defined in | Meaning |
-|----------|-----------|---------|
-| `_MMPROJ_COMPUTE_MB` | `vram.py` | Fixed compute buffer for mmproj companions (150) |
-| `_DRAFT_COMPUTE_MB` | `vram.py` | Fixed compute overhead for MTP draft companions (64) |
-| `_DRAFT_CTX_SAFETY` | `vram.py` | Safety factor on the MTP draft per-token KV estimate (1.6) |
-| `_KV_CACHE_BYTES` | `consts.py` | Bytes/element per KV-cache precision; the set of sizeable `cache_type` values (see [Cache precision](#cache-precision-cache_type)) |
-| `_MTP_SPEC_TYPE` | `consts.py` | Default MTP speculative type (`"draft-mtp"`) |
-| `_MTP_DRAFT_N_MAX` | `utils.py` | Default max draft tokens for MTP (2) |
+| Constant | Meaning |
+|----------|---------|
+| `_MMPROJ_COMPUTE_MB` | Fixed compute buffer for mmproj companions (150) |
+| `_DRAFT_COMPUTE_MB` | Fixed compute overhead for MTP draft companions (64) |
+| `_DRAFT_CTX_SAFETY` | Safety factor on the MTP draft per-token KV estimate (1.6) |
+| `_KV_CACHE_BYTES` | Bytes/element per KV-cache precision; the set of sizeable `cache_type` values (see [Cache precision](#cache-precision-cache_type)) |
+| `_MTP_SPEC_TYPE` | Default MTP speculative type (`"draft-mtp"`) |
+| `_MTP_DRAFT_N_MAX` | Default max draft tokens for MTP (2) |
 
 ## 6: Future Work — Log-Derived Real Throughput (Phase 6)
 

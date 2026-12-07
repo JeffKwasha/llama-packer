@@ -52,9 +52,10 @@ runtime: we choose the fields, llama-swap acts on them.
 | what memory the packer budgets | pack-time arithmetic only | nobody at runtime |
 
 **The packer decides numbers; llama-swap enforces them.** `capacities` carry
-raw measured charges; the margin lives once in the emitted pool, never in an
-entry. `evict_cost` only orders evictions under pressure; it does not
-reserve or preload. Every role emits a size-1 counting pool, which turns
+raw measured charges; the reserve, including its margin, is defined in
+[SPEC §Context calculation formula](../SPEC.md#formula-context-calculation-formula).
+`evict_cost` only orders evictions under pressure; it does not reserve or
+preload. Every role emits a size-1 counting pool, which turns
 "one serving per role" into a capacity constraint, so a same-role request
 evicts its sibling without any set vocabulary.
 

@@ -167,12 +167,12 @@ native-vision model can only use the `image_max_tokens` fallback.
 
 The per-slot solve is `available = vram_total - reserve - spare`, then the
 affine solve for `ctx`; the reserve, its sources, and the one allocator margin
-are in [SPEC §Context calculation formula](../SPEC.md#formula-context-calculation-formula).
+are in [SPEC §Context calculation formula](../../SPEC.md#formula-context-calculation-formula).
 This page only adds the vision floor: `image_max_tokens` may raise the
 rounded-down context when the budget affords it, and warns when it cannot.
 When `include_mmproj=False`, the projector's contributions to `model_mib`,
-`compute_mib`, and `kv_per_token` are all zero — that is the entire mechanism
-by which shedding vision buys context.
+`compute_mib`, and `kv_per_token` (terms in the SPEC formula) are all zero —
+that is the entire mechanism by which shedding vision buys context.
 
 ## ubatch: Non-causal attention and ubatch
 

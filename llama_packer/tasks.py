@@ -284,7 +284,11 @@ def resolve_tasks(tags: object, catalogue: TaskCatalogue,  # §SPEC_SPECIFICATIO
 
 
 def validate_short_ids(tasks_cfg: object) -> list[str]:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
-    """Authoring-time problems in ``tasks.<id>.short`` values."""
+    """Authoring-time problems in ``tasks.<id>.short`` values.
+
+    Invalid task ids are out of scope here: the runtime ``_parse`` drops them
+    with a warning.
+    """
     if tasks_cfg is None:
         return []
     if not isinstance(tasks_cfg, dict):
@@ -305,18 +309,24 @@ def validate_short_ids(tasks_cfg: object) -> list[str]:  # §SPEC_SPECIFICATION_
                             "^[a-z0-9][a-z0-9_-]*$")
             continue
         declared[task_id] = short
-    effective: dict[str, str] = {}
+    # Two collision theories, deliberately both kept: the effective map is the
+    # segment actually emitted, while the full-slug loop is the authored id,
+    # which a shortened other task never emits.  Skip a pair the map already
+    # reported so one mistake gets one message.
+    by_id: dict[str, str] = {}
+    first_for: dict[str, str] = {}
     for name in tasks_cfg:
         if not isinstance(name, str) or not _ID_RE.match(name.strip()):
             continue
         task_id = name.strip()
         segment = declared.get(task_id, slugify(task_id))
-        prev = effective.get(segment)
+        by_id[task_id] = segment
+        prev = first_for.get(segment)
         if prev is not None:
             problems.append(f"tasks.{prev} and tasks.{task_id} share effective "
                             f"id segment {segment!r}")
         else:
-            effective[segment] = task_id
+            first_for[segment] = task_id
     for task_id, short in declared.items():
         for other in tasks_cfg:
             if not isinstance(other, str):
@@ -325,6 +335,8 @@ def validate_short_ids(tasks_cfg: object) -> list[str]:  # §SPEC_SPECIFICATION_
             if other_id == task_id:
                 continue
             if short == slugify(other_id):
+                if by_id.get(task_id) == by_id.get(other_id):
+                    continue
                 problems.append(f"tasks.{task_id}.short={short!r} equals "
                                 f"task {other_id!r}'s full id segment")
     return problems

@@ -755,3 +755,13 @@ def test_validate_short_ids_rejects_slug_collisions_of_no_short_tasks():  # §SP
     assert len(problems) == 1
     assert "a.b" in problems[0] and "ab" in problems[0]
     assert "'ab'" in problems[0]
+
+
+def test_validate_short_ids_reports_a_short_vs_slug_collision_once():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    problems = tasks.validate_short_ids({
+        "a.b": {"endpoint": CHAT, "short": "ab"},
+        "ab": {"endpoint": CHAT},
+    })
+    assert len(problems) == 1
+    assert "a.b" in problems[0] and "ab" in problems[0]
+    assert "share effective" in problems[0]
