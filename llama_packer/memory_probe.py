@@ -272,8 +272,11 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
             "%s: measured block not persisted — grid fit failed the law check",
             model.stem)
     elif not model.mtp_baked_in:
-        logger.info("%s: companion %s not persisted (baked-in only)",
-                    model.stem, model.mtp.stem)
+        if model.mtp is not None:
+            logger.info("%s: companion %s not persisted (baked-in only)",
+                        model.stem, model.mtp.stem)
+        else:
+            logger.debug("%s: no companion to persist", model.stem)
     return {
         "model": model,
         "kv_per_token_mib": c,
