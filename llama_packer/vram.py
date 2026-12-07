@@ -24,6 +24,7 @@ from llama_packer import gpu_state
 from llama_packer import ggufmeta
 from llama_packer import utils
 from llama_packer import vllm_estimate
+from llama_packer.endpoints import EMBEDDINGS, RERANK
 from llama_packer.consts import (
     _CTX_ROUND_TO,
     _DRAFT_COMPUTE_MB,
@@ -566,23 +567,34 @@ def _load_corrections() -> dict:
         path = gpu_state.cache_dir() / "serve-corrections.json"
         try:
             data = json.loads(path.read_text()) if path.exists() else {}
-        except (OSError, ValueError):
+        except (OSError, ValueError) as exc:
+            logger.warning("serve corrections unreadable (%s); using none", exc)
             data = {}
         _CORRECTIONS = data if isinstance(data, dict) else {}
     return _CORRECTIONS
 
 
 def _apply_correction(params: FitParams, row: dict) -> FitParams:
-    """Apply a saved row's deltas to the trio estimate, floored at zero."""
+    """Apply a saved row's deltas to the trio estimate, floored at zero.
+
+    ``delta_fixed`` is a delta on the fixed total, so a negative remainder
+    beyond the compute term moves into the weight term instead of vanishing.
+    """
     def num(name: str) -> float:
         try:
             return float(row.get(name) or 0.0)
         except (TypeError, ValueError):
             return 0.0
 
+    delta = int(num("delta_fixed"))
+    compute_mib = max(0, params.compute_mib + delta)
+    model_mib = params.model_mib
+    if delta < -params.compute_mib:
+        model_mib = max(0, params.model_mib + params.compute_mib + delta)
     return replace(
         params,
-        compute_mib=max(0, params.compute_mib + int(num("delta_fixed"))),
+        model_mib=model_mib,
+        compute_mib=compute_mib,
         kv_per_token_mib=max(0.0, params.kv_per_token_mib + num("delta_c")),
         slot_mib=max(0.0, params.slot_mib + num("delta_d")),
     )
@@ -1107,25 +1119,38 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         fit_bin: str,
         cache_type: str,
         llama_args: str = "",
+        *,
+        apply_corrections: bool = True,
     ) -> FitParams | None:
         """Serve-shaped estimate from the fast fit-params trio.
 
         ``c`` and ``D`` are exact (derived from pool lines); ``model`` and
         ``compute`` come from fit-params and are unsound until a
         ``--probe-memory`` run persists a ``llama-server`` block.
+        ``apply_corrections=False`` is the probe's own estimate: it must be
+        the uncorrected trio, or its delta would fold in the previous row.
         """
         params = self._measure_affine_trio(self._design_ctx(), cache_type,
                                            llama_args, source="fit-estimate",
                                            fit_bin=fit_bin)
         if params is None:
             return None
+        if not apply_corrections:
+            return params
         mtp_on = self.model.mtp_baked_in
         key = f"{self.model.arch}|{cache_type}|{int(mtp_on)}"
+        quiet = (bool(self.model.on_cpu)
+                 or self.model.serves_endpoint(EMBEDDINGS)
+                 or self.model.serves_endpoint(RERANK))
         row = _load_corrections().get(key)
         shape = shape_key(llama_args)
-        if isinstance(row, dict) and ("shape" not in row
-                                      or row.get("shape") == shape):
+        if not self.model.on_cpu and isinstance(row, dict) and (
+                "shape" not in row or row.get("shape") == shape):
             params = _apply_correction(params, row)
+        elif quiet:
+            logger.debug("%s: estimate uncorrected (arch %r is not "
+                         "calibratable by --probe-memory)", self.model.stem,
+                         self.model.arch)
         elif key not in _CORR_WARNED:
             _CORR_WARNED.add(key)
             logger.warning("estimate uncorrected for arch %r (mtp=%s) — "

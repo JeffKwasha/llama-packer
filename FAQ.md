@@ -69,7 +69,7 @@ What you probably saw was the per-arch note
 which is informational: uncalibrated arches estimate uncorrected (the
 estimate errs slightly optimistic about allocator overhead). The
 corrections are in the durable machine-local
-`serve-corrections.json` in llama-packer's cache dir (`~/.cache/llama-packer/`) — rows carry the witness `shape` and `ts`. Also:
+`serve-corrections.json` in llama-packer's cache dir (`~/.cache/llama-packer/`) — new rows carry the witness `shape` and `ts`; older rows are grandfathered. Also:
 `llama-packer --remeasure` ignores saved blocks for one run without
 touching any files.
 

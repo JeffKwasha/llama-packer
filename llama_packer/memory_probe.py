@@ -199,7 +199,8 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     reported separately because serve compute is not affine in (C, p)
     under batch flags.
     """
-    est = model.vram._fit_params_serve(fit_bin, cache_type, llama_args)
+    est = model.vram._fit_params_serve(fit_bin, cache_type, llama_args,
+                                       apply_corrections=False)
     bufs: dict[tuple[int, int], dict] = {}
     for ctx, parallel in (grid or _probe_grid(model.design_context)):
         buf = model.vram._run_measure_server(
@@ -295,15 +296,18 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
             "%s: measured block not persisted — grid fit failed the law check",
             model.stem)
     elif not model.mtp_baked_in:
-        if model.mtp is not None:
+        companion = getattr(model, "mtp", None)
+        if companion is not None:
             logger.info("%s: companion %s not persisted (baked-in only)",
-                        model.stem, model.mtp.stem)
+                        model.stem, companion.stem)
         else:
             logger.debug("%s: no companion to persist", model.stem)
-    if ok and corr is not None:
+    if (ok and corr is not None
+            and getattr(model, "mtp", None) is None):
+        row = {k: v for k, v in corr.items() if k != "cache_type"}
+        row["ts"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
         _file_correction(
-            f"{model.arch}|{cache_type}|{int(model.mtp_baked_in)}",
-            {**corr, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
+            f"{model.arch}|{cache_type}|{int(model.mtp_baked_in)}", row)
     return {
         "model": model,
         "kv_per_token_mib": c,

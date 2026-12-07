@@ -254,9 +254,121 @@ def test_affine_report_files_a_correction_row(tmp_path):  # §SPEC_SPECIFICATION
     assert row["delta_c"] == pytest.approx(C64 / 2)
     assert row["delta_d"] == pytest.approx(50.0)
     assert row["rep_stem"] == "m"
-    assert row["cache_type"] == "q8_0"
     assert row["shape"] == ""
     assert row["ts"]
+
+
+def test_probe_twice_files_the_same_row(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    import json
+
+    from llama_packer import gpu_state
+    from llama_packer import vram as vram_mod
+    from llama_packer.vram import FitParams
+
+    C64 = 1 / 64
+
+    class FakeVram:
+        def _design_ctx(self):
+            return 32000
+
+        def _run_measure_server(self, server_bin, cache_type, ctx, parallel,
+                                llama_args):
+            return {"weights": 1100.0,
+                    "kv": float(ctx // 64 + 150 * parallel),
+                    "rs": 0.0, "compute": 0.0, "output": 0.0}
+
+        def _measure_affine_trio(self, *a, **k):
+            return FitParams(model_mib=900, compute_mib=100,
+                             kv_per_token_mib=C64 / 2, slot_mib=100.0,
+                             source="fit-estimate", cache_type="q8_0",
+                             shape="")
+
+    m = _fake("m", tmp=tmp_path)
+    m.design_context = 32000
+    m._mtp_info = lambda: (False, 0)
+    m.vram = FakeVram()
+    from types import MethodType
+    from llama_packer.vram import VramBudget
+    m.vram._fit_params_serve = MethodType(
+        VramBudget._fit_params_serve, m.vram)
+    rows = []
+    for _ in range(2):
+        monkeypatch.setattr(vram_mod, "_CORRECTIONS", None)
+        rep = affine_report(m, "/bin/fit", "/bin/llama-server", "q8_0")
+        assert rep is not None and rep["ok"] is True
+        row = json.loads(
+            (gpu_state.cache_dir() / "serve-corrections.json").read_text()
+        )["qwen3|q8_0|1"]
+        rows.append({k: v for k, v in row.items() if k != "ts"})
+    assert rows[0] == rows[1]
+
+
+def test_companion_witness_files_no_row(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    import json
+
+    from llama_packer import gpu_state
+    from llama_packer.vram import FitParams
+
+    class FakeVram:
+        def _design_ctx(self):
+            return 32000
+
+        def _run_measure_server(self, server_bin, cache_type, ctx, parallel,
+                                llama_args):
+            return {"weights": 2100.0,
+                    "kv": float(ctx // 64 + 150 * parallel),
+                    "rs": 0.0, "compute": 0.0, "output": 0.0}
+
+        def _measure_affine_trio(self, *a, **k):
+            return FitParams(model_mib=900, compute_mib=100,
+                             kv_per_token_mib=1 / 64, slot_mib=150.0,
+                             source="fit-estimate", cache_type="q8_0",
+                             shape="")
+
+    m = _fake("m", tmp=tmp_path)
+    m.design_context = 32000
+    m.mtp = SimpleNamespace(stem="draft")
+    m.mtp_baked_in = False
+    m.vram = FakeVram()
+    from types import MethodType
+    from llama_packer.vram import VramBudget
+    m.vram._fit_params_serve = MethodType(
+        VramBudget._fit_params_serve, m.vram)
+    rep = affine_report(m, "/bin/fit", "/bin/llama-server", "q8_0")
+    assert rep is not None and rep["ok"] is True
+    path = gpu_state.cache_dir() / "serve-corrections.json"
+    assert "qwen3|q8_0|0" not in (json.loads(path.read_text())
+                                 if path.exists() else {})
+
+
+def test_filing_io_failure_keeps_the_report(tmp_path, monkeypatch, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    from llama_packer import memory_probe
+
+    C64 = 1 / 64
+
+    class FakeVram:
+        def _run_measure_server(self, server_bin, cache_type, ctx, parallel,
+                                llama_args):
+            return {"weights": 1100.0,
+                    "kv": float(ctx // 64 + 150 * parallel),
+                    "rs": 0.0, "compute": 0.0, "output": 0.0}
+
+    m = _fake("m", tmp=tmp_path)
+    m.design_context = 32000
+    m._mtp_info = lambda: (False, 0)
+    m.vram = FakeVram()
+    m.vram._fit_params_serve = lambda *a, **k: SimpleNamespace(
+        model_mib=900, compute_mib=100, kv_per_token_mib=C64 / 2,
+        slot_mib=100.0)
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(memory_probe.os, "replace", boom)
+    with caplog.at_level("WARNING"):
+        rep = affine_report(m, "/bin/fit", "/bin/llama-server", "q8_0")
+    assert rep is not None and rep["ok"] is True
+    assert "could not file serve correction" in caplog.text
 
 
 def test_affine_report_zero_pool_grid_is_a_perfect_fit(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS

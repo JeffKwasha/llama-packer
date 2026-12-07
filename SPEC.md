@@ -260,8 +260,7 @@ fit-params estimate) in the machine-local `serve-corrections.json` (llama-packer
 file size by `effective_static` instead, so a companion witness's delta — which
 carries the companion's own weights and KV — would double-count there and
 over-reserve every baked-in model of the same arch. Such a probe reports the
-measurement and files only under the `mtp=0` key; the baked-in dimension stays
-uncorrected for that shape.
+measurement but files no row, and the arch stays uncorrected for that shape.
 
 ### accounting: Companion (mmproj / MTP) VRAM accounting
 
@@ -2077,11 +2076,15 @@ derived:
 **Serve corrections.** Per-arch family rows measured by the opt-in
 `--probe-memory` (fit-params estimate vs real llama-server truth) are in
 the durable machine-local `serve-corrections.json` in llama-packer's cache dir
-(`LLAMA_PACKER_CACHE_DIR` relocates the cache dir). Each row records the
-witness `shape` + `ts`, and the latest row per key wins. A row applies when its
-shape matches the current measurement shape, or when it predates the shape
-field; a shape mismatch leaves the estimate uncorrected and logs the usual
-one-time per-arch note. Uncalibrated arches estimate uncorrected — one note per arch, never
+(`LLAMA_PACKER_CACHE_DIR` relocates the cache dir). New rows record the
+witness `shape` + `ts`, and the latest row per key wins; rows filed before
+those fields existed are grandfathered and apply to every shape. A row
+applies when its shape matches the current measurement shape, or when it is
+grandfathered; a shape mismatch leaves the estimate uncorrected and logs the
+usual one-time per-arch note. A corrected estimate is persisted per model as
+a `fit-estimate` block, so a later probe row reaches models only when no
+matching block exists (file, shape, or cache-type change) or after
+`--remeasure`. Uncalibrated arches estimate uncorrected — one note per arch, never
 an error, and never a probe requirement.
 
 This block is:
