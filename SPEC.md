@@ -67,9 +67,12 @@ An emitted entry may end its `description` with a memory tag: `[VRAM <n> RAM <m>
 `[RAM <m>]` for host-only servings, and with `+ <s>` after VRAM and `SSD <d>`
 after RAM when reserved spill/SSD memory is part of the plan. The numbers are
 the decided totals — verbatim, never re-solved or capped — formatted with one
-decimal above 1 GiB and integer MiB below it. Re-tagging replaces the old tag
-rather than appending. An entry with no numbers and no over-budget note keeps
-its authored description untouched.
+decimal above 1 GiB and integer MiB below it. An entry with no memory estimate
+(`estimate_error` set) ends with the literal `[--probe-memory required]`
+instead of a numeric tag, so the picker says what to run rather than showing a
+number nobody measured. Re-tagging replaces the old tag rather than appending,
+for the probe marker too. An entry with no numbers, no estimate error, and no
+over-budget note keeps its authored description untouched.
 
 ## profiles.yaml: profiles.yaml
 

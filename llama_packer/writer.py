@@ -119,7 +119,9 @@ def format_mem_tag(  # §SPEC_SPECIFICATION_FORMAT_TAGS
 # A previously emitted memory tag at the end of a description (stripped
 # before appending a fresh one, so copying a generated description back
 # into a sidecar never stacks tags on re-pack).
-_MEM_TAG_RE = re.compile(r"\s*\[(?:VRAM|RAM)\b[^\]]*\]\s*$")
+_PROBE_TAG = "[--probe-memory required]"
+_MEM_TAG_RE = re.compile(
+    r"\s*\[(?:(?:VRAM|RAM)\b[^\]]*|--probe-memory required)\]\s*$")
 
 
 def _with_mem_tag(description: str | None, tag: str | None) -> str | None:
@@ -387,8 +389,8 @@ def _build_entry(
 
     ``mem_vram_mib``/``mem_ram_mib`` are the decided TOTAL allocation for
     this serving (reported verbatim as a trailing description tag via
-    :func:`format_mem_tag`; ``None``/``None`` or a non-None
-    ``estimate_error`` emits no tag).
+    :func:`format_mem_tag`). A non-None ``estimate_error`` replaces that tag
+    with ``[--probe-memory required]``; no numbers at all emits no tag.
     ``vram_note`` (when set) is appended after the mem tag: the entry
     serves below its design context because ``--spare``/``--baseline``
     constrained the budget.
@@ -572,7 +574,9 @@ def _build_entry(
     if model.name:
         entry["name"] = model.name + name_suffix
     mem_tag = None
-    if estimate_error is None and mem_ram_mib is not None:
+    if estimate_error is not None:
+        mem_tag = _PROBE_TAG
+    elif mem_ram_mib is not None:
         mem_tag = format_mem_tag(mem_vram_mib, mem_ram_mib)
     desc = _with_mem_tag(model.description, mem_tag)
     if vram_note:

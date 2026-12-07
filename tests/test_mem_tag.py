@@ -130,7 +130,45 @@ def test_entry_no_tag_when_unestimated(make_model):  # §SPEC_SPECIFICATION_FORM
         mem_vram_mib=9318.0,
         mem_ram_mib=64.0,
     )
-    assert entry["description"] == "Some model."
+    assert entry["description"] == "Some model. [--probe-memory required]"
+    assert "VRAM" not in entry["description"]
+    assert "RAM" not in entry["description"]
+
+
+def test_entry_unestimated_without_description_gets_the_marker(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
+    _, entry = _build_entry(
+        make_model("m"),
+        parallel=1,
+        cache_type="q8_0",
+        profiles_group=[("default", {})],
+        profiles_defaults={},
+        template_vars=dict(TVARS),
+        context_length=32768,
+        ctx_size=4096,
+        estimate_error="no VRAM estimate available",
+        mem_vram_mib=9318.0,
+        mem_ram_mib=64.0,
+    )
+    assert entry["description"] == "[--probe-memory required]"
+
+
+def test_entry_measured_keeps_the_numeric_tag(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
+    _, entry = _entry(
+        make_model, description="Some model.", mem_vram=9318.0, mem_ram=64.0
+    )
+    assert entry["description"].endswith("[VRAM 9.1GB RAM 64MB]")
+    assert "--probe-memory" not in entry["description"]
+
+
+def test_with_mem_tag_probe_marker_is_idempotent():  # §SPEC_SPECIFICATION_FORMAT_TAGS
+    first = _with_mem_tag("Some model. [VRAM 9.1GB RAM 1.2GB]",
+                          "[--probe-memory required]")
+    assert first == "Some model. [--probe-memory required]"
+    second = _with_mem_tag(first, "[--probe-memory required]")
+    assert second == first
+    assert second.count("--probe-memory") == 1
+    third = _with_mem_tag(second, "[VRAM 9.1GB RAM 1.2GB]")
+    assert third == "Some model. [VRAM 9.1GB RAM 1.2GB]"
 
 
 def test_entry_tag_without_sidecar_description(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
