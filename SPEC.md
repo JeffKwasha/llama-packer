@@ -84,7 +84,7 @@ The input config, resolved from `--profiles` (default `./profiles.yaml`, falling
 | `profiles` | Named sampling overrides layered on `defaults`; **required** (at least one) | [Sampling Modes](#sampling-modes) |
 | `overrides` | Pattern-scoped serving rules (`backend`, `chat_template`, `loras`, …) | [Override Rules](#override-rules) |
 | `matrix` | Sizing knobs and the authored `sets` | [VRAM Allocation](#vram-allocation) |
-| `hardware` | `vram`, `baseline_mb`, `unified_system_mb`, `gpu_family` overrides | [Hardware Detection](#hardware-detection) |
+| `hardware` | `vram`, `baseline`, `unified_system`, `gpu_family` overrides | [Hardware Detection](#hardware-detection) |
 | `vllm` | Backend resources: `image`, `bin`, `container_args` (legacy `docker_args`/`podman_args`), `container_port`, `container_vendor`, optional `gpu_mem_util` / `hf_cache` | [vLLM Backend](#vllm-backend) |
 | `backends` | Ordered enable/prefer list of backend names (absent = all, registration order) | [Backend Selection](#backend-selection) |
 | `llama_server` / `vllm` / `sd` / `whisper` | Per-backend fleet-wide `args:` flags and `bin:` path (performance tuning) | [Global backend args](#global-backend-args) |
@@ -141,32 +141,23 @@ VRAM is detected via a vendor-probe chain in `llama_packer/hardware.py`:
 | 2 | `/sys/class/drm/card*/device/mem_info_vram_total` | AMD kernel sysfs |
 | 3 | `rocminfo` | AMD ROCm fallback |
 | 4 | `nvidia-smi --query-gpu=memory.total` | NVIDIA discrete GPUs |
-| 5 | System RAM − `hardware.unified_system_mb` | Unified memory or no GPU tools |
+| 5 | System RAM − `hardware.unified_system` | Unified memory or no GPU tools |
 
 If all detection fails, `SystemExit` is raised (use `--vram` to override).
 
 Unified-memory hosts (NVIDIA GB10/DGX Spark, Apple Silicon, Intel integrated) report
 `N/A` from `nvidia-smi`, so detection uses total system RAM as the pool and
-reserves a fixed system slice (`hardware.unified_system_mb`, default 8 GiB) —
+reserves a fixed system slice (`hardware.unified_system`, default 8 GiB) —
 not 50% of RAM, since these machines exist to run models. The knob folds into
 the reserve (reserve = the knob plus `margin_mib`, not knob + fixed 2 GiB);
-override per host via `profiles.yaml` `hardware.unified_system_mb` or
-`--unified-system-mb`.
+override per host via `profiles.yaml` `hardware.unified_system` or
+`--unified-system`.
 It is a guesstimate, not a measurement: in-use memory on a unified host already
 includes the slices we reserve, so used-vs-free is not counted twice.
 
 Precedence for VRAM value: `--vram` CLI flag > `profiles.yaml` `hardware.vram` > auto-detect.
 
-**Memory values.** Memory keys accept the usual suffixes (`k`, `m`, `G`, case-insensitive) or a bare number. A bare number's meaning depends on the key family:
-
-| Key family | Bare number |
-|---|---|
-| `_mb` / `_mib` keys (`baseline_mb`, `unified_system_mb`, `memory_margin_mib`) | MiB |
-| `vram`, `system_ram` (parsed with no total hint) | MiB |
-| `spare`, `host_pool`, `host_pressure`, `pools.<id>.spare`, `pools.<id>.vram` (priced against a total) | heuristic: a small number is GiB against that total |
-| integer `spare` | MiB |
-
-Context keys (`min_context`, `max_context`, ...) are a separate family: token counts, where `k`/`m` mean thousands/millions. `ttl`, `batch`, and `ubatch` are plain numbers.
+**Memory values.** Memory keys carry no unit suffix in their names, and their values require one: `k`, `m`, or `G`, case-insensitive (`vram: 48G`, `spare: 512m`, `memory_margin: 256m`). A bare number is rejected for `vram`, `baseline`, `unified_system`, `memory_margin`, `system_ram`, `host_pool` (absolute form) and `spare` (`defaults.spare`, `pools.<id>.spare`, `pools.<id>.vram`). `host_pool` also accepts `auto` and a percentage. Context keys (`min_context`, `max_context`, ...) are a separate family: token counts, where a `k`/`m` suffix is optional and a bare number is tokens. `ttl`, `batch`, and `ubatch` are plain numbers.
 
 **GPU family**: `--gpu-family` or `profiles.yaml` `hardware.gpu_family` names the
 chip family on the resolved `GpuProfile`. It is currently an **inert annotation**
@@ -323,8 +314,8 @@ tenants), from the first available source:
 
 | Source | Value | When |
 |---|---|---|
-| explicit | `hardware.baseline_mb` / `--baseline`, a TOTAL other-use figure | whenever set |
-| unified | `unified_system_mb`, the system knob | unified host, no explicit baseline |
+| explicit | `hardware.baseline` / `--baseline`, a TOTAL other-use figure | whenever set |
+| unified | `unified_system`, the system knob | unified host, no explicit baseline |
 | measured | used VRAM (`amd-smi`/`nvidia-smi`) minus loaded llama-swap model rows, clamped at 0 | discrete host, `hardware.baseline_measure` not false |
 | buckets | driver 256 + compositor 512 + detected scanout | no explicit baseline, no unified knob, no measurement |
 
@@ -337,7 +328,7 @@ with a warning naming the endpoint; `LLAMA_SWAP_URL` overrides
 (`width*height*4*3`) over connected DRM displays; no connected display is 0,
 and any read failure falls back to 64 MiB.
 
-`margin_mib` defaults to 256; `profiles.yaml` `hardware.memory_margin_mib`
+`margin_mib` defaults to 256; `profiles.yaml` `hardware.memory_margin`
 overrides it. The margin is counted exactly once per pool construction, never
 per model, per role, or per set: charges everywhere are raw measured values
 and no inflation exists anywhere in the code. It covers allocator/driver
@@ -352,8 +343,8 @@ Requirements are requirements: the reserve is measured or declared, never
 scaled to fit the card. A card too small for reserve + spare fails at pack
 time by design (the degenerate-budget guard).
 
-`baseline_mb` is the operator's total non-model VRAM. It is set via
-`--baseline` or `profiles.yaml` `hardware.baseline_mb`; when absent the
+`baseline` is the operator's total non-model VRAM. It is set via
+`--baseline` or `profiles.yaml` `hardware.baseline`; when absent the
 measured or bucket estimate applies. It is for known
 allocations by non-model tenants (another application permanently holding X
 MiB); variable desktop tenants (compositor growth, browser GPU processes)
@@ -362,7 +353,7 @@ are covered by `spare` or an updated baseline, not by the fixed buckets.
 Measuring `used_vram` at pack start is safe because the loaded model servers
 are subtracted from it; counting them would make the budget assume a blank
 GPU and collapse every context to the minimum. `--spare` is subtracted on top
-of the reserve. On a unified host reserve = `unified_system_mb` + `margin_mib`
+of the reserve. On a unified host reserve = `unified_system` + `margin_mib`
 (the knob bundles driver, scanout and compositor RAM by definition), and
 used-vs-free cannot attribute slices there; an explicit baseline wins over
 the unified knob. CPU-placed models
@@ -437,7 +428,7 @@ When an explicit reservation (`--spare`, `--baseline`, or their `profiles.yaml` 
 - **Vision is a rung, not a fallback.** There is no "vision → text" retry and
   no companion to suppress: the shed order already decides whether dropping the
   projector is worth it, and a rung that does not fit is simply not a candidate.
-- **Squeeze description note.** When the solve flags `vram_squeezed` and serves strictly below the model's design context *and* the reservation is user-declared — `spare_mb > 0` (pool-adjusted) or an explicit `baseline_mb > 0` — the entry description gains a trailing note: `(over configured VRAM limits — serving at X of Y design tokens; re-run without --spare/--baseline for full context)`. Equal-to-design solves stay silent (no "serving at N of N"). With no reservation, no note is emitted.
+- **Squeeze description note.** When the solve flags `vram_squeezed` and serves strictly below the model's design context *and* the reservation is user-declared — `spare_mb > 0` (pool-adjusted) or an explicit `baseline > 0` — the entry description gains a trailing note: `(over configured VRAM limits — serving at X of Y design tokens; re-run without --spare/--baseline for full context)`. Equal-to-design solves stay silent (no "serving at N of N"). With no reservation, no note is emitted.
 - **Degenerate refusal.** If `vram_total − reserve − spare ≤ 0`, the run fatals *before* any VRAM work (exit 1) and does **not** overwrite an existing `config.yaml`. Same guard applies when the reservation leaves zero model entries.
 
 The top-level `ttl` is 3600 seconds. llama-swap unloads a model after that

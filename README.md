@@ -196,7 +196,7 @@ Sampling and placement are in `profiles.yaml`. Copy [`profiles.yaml.example`](pr
 | `models_dirs` / `roles.<name>.dir` / `hf_home` | discovery roots & tree→role ownership |
 | `backends` / `vllm` | enable list (`llama-server`, `vllm-podman`, `vllm-docker`), `image`/`bin`/`container_args` (legacy `docker_args`) |
 | `llama_server` / `vllm` / `sd` / `whisper` `args:` | fleet-wide server flags (e.g. `llama_server: {args: "--flash-attn on -b 512 -ub 512"}`) |
-| `hardware` | `vram`, `baseline_mb`, `unified_system_mb` |
+| `hardware` | `vram`, `baseline`, `unified_system` |
 | `overrides` | `when: {base_model: 'qwen3'}` → `backend`/`chat_template`/`loras`/`reasoning-*` |
 | `matrix` | sizing knobs and `sets` (role labels or model ids) |
 | `capacity` | `pp_tps` / `drive_mbps` for derived `evict_cost` |

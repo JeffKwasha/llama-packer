@@ -11,9 +11,9 @@ available(pool) = physical(pool) − (measured reserve + spare)
 ```
 
 - The reserve on a GPU pool is total non-model VRAM plus one allocator
-  margin: measured at pack start, declared with `hardware.baseline_mb`, or
+  margin: measured at pack start, declared with `hardware.baseline`, or
   the static buckets (driver, compositor, detected scanout). On a
-  unified-memory host it is `hardware.unified_system_mb` plus the margin.
+  unified-memory host it is `hardware.unified_system` plus the margin.
   There is no clamp to the card.
 - `spare` is the operator's addition, one value per pool
   (`pools.<id>.spare`). It is the only reserve knob. There is no `reserve:`
@@ -129,7 +129,7 @@ Every entry declares the pools it charges:
 - CPU entry: `ram` only, plus `1` in its role pool.
 
 Charges are raw measured values, and the pool they are compared against
-already carries the solve's measurement margin (`hardware.memory_margin_mib`,
+already carries the solve's measurement margin (`hardware.memory_margin`,
 default 256 MiB folded into the VRAM reserve once per pool construction, never
 per entry). The host pool has no margin: its budget is a conservative
 auto-derived cap with its own headroom.

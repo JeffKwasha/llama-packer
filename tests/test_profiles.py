@@ -176,16 +176,44 @@ def test_check_profiles_reports_bad_short_and_id_tokens():  # §PROFILES_AUTHORI
 
 def test_memory_margin_accepts_units():  # §PROFILES_AUTHORING_PROFILES_YAML
     from llama_packer.profiles import Profiles
-    for raw, want in ((256, 256), ("256m", 256), ("1G", 1024), ("0", 0)):
-        assert (Profiles({"hardware": {"memory_margin_mib": raw}})
+    for raw, want in (("256m", 256), ("1G", 1024)):
+        assert (Profiles({"hardware": {"memory_margin": raw}})
                 .memory_margin_mib) == want
+    for bad in (256, "0", "lots"):
+        with pytest.raises(ValueError):
+            Profiles({"hardware": {"memory_margin": bad}}).memory_margin_mib
 
 
 def test_check_profiles_memory_margin_forms():  # §PROFILES_AUTHORING_PROFILES_YAML
     ok = check_profiles({"profiles": {"default": {}},
-                         "hardware": {"memory_margin_mib": "512m"}})
+                         "hardware": {"memory_margin": "512m"}})
     assert not [p for p in ok if "memory_margin" in p]
-    for bad in ("lots", -5, 1.5, True):
+    for bad in ("lots", -5, 1.5, True, 256, "0"):
         problems = check_profiles({"profiles": {"default": {}},
-                                   "hardware": {"memory_margin_mib": bad}})
-        assert any("memory_margin_mib" in p for p in problems), bad
+                                   "hardware": {"memory_margin": bad}})
+        assert any("memory_margin" in p for p in problems), bad
+
+
+def test_check_profiles_rejects_bare_memory_values():  # §PROFILES_AUTHORING_PROFILES_YAML
+    problems = check_profiles({
+        "profiles": {"default": {}},
+        "defaults": {"spare": 512},
+        "hardware": {"vram": 32768, "baseline": 512,
+                     "unified_system": 8192},
+        "pools": {"default": {"spare": 512, "vram": 32768}},
+    })
+    text = "\n".join(problems)
+    for label in ("defaults.spare", "hardware.vram", "hardware.baseline",
+                  "hardware.unified_system", "pools.default.spare",
+                  "pools.default.vram"):
+        assert label in text, label
+
+
+def test_parse_mem_mb_requires_a_unit_on_demand():  # §SPEC_SPECIFICATION_ALLOCATION
+    from llama_packer.utils import parse_mem_mb
+    assert parse_mem_mb("512m") == 512
+    assert parse_mem_mb("1G") == 1024
+    assert parse_mem_mb("64k") == max(1, 64 // 1024)
+    with pytest.raises(ValueError):
+        parse_mem_mb("512", require_unit=True)
+    assert parse_mem_mb("512", 30000) == 512

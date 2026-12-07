@@ -69,7 +69,7 @@ _RESERVE_SCANOUT_FALLBACK_MIB = 64
 
 # Allocator/driver overhead outside llama.cpp's own buffers, measured at
 # 88 MiB on a 29 GB allocation (Vulkan/radv): fixed per pool, not a
-# proportion; 256 MiB is ~3x. hardware.memory_margin_mib overrides.
+# proportion; 256 MiB is ~3x. hardware.memory_margin overrides.
 _MEMORY_MARGIN_MIB = 256
 
 # Serve-shaped measurement (VramBudget llama-server pair): the pair runs at

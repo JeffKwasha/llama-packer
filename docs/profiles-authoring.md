@@ -368,11 +368,11 @@ Physical overrides for the pool and host budget.
 ```yaml
 hardware:
   vram: 48G
-  baseline_mb: 512m        # TOTAL other-use; replaces the measured value
+  baseline: 512m        # TOTAL other-use; replaces the measured value
   baseline_measure: true   # read used VRAM at pack start (default true)
-  unified_system_mb: 8192
+  unified_system: 8G
   gpu_family: rdna4
-  memory_margin_mib: 256
+  memory_margin: 256m
   fast_storage: /mnt/@/ssd_ai
   host_pool: auto
   system_ram: 64G
@@ -380,23 +380,23 @@ hardware:
   cgroup_dir: /sys/fs/cgroup/system.slice/llama-swap.service
 ```
 
-`vram`, `baseline_mb`, `unified_system_mb`, `gpu_family`, and
-`memory_margin_mib` are the commonly used ones; `host_*`, `system_ram`, and
+`vram`, `baseline`, `unified_system`, `gpu_family`, and
+`memory_margin` are the commonly used ones; `host_*`, `system_ram`, and
 `cgroup_dir` tune the RAM pool for `device: cpu` models.
-`baseline_mb` is a total non-model VRAM figure (driver, scanout, compositor,
+`baseline` is a total non-model VRAM figure (driver, scanout, compositor,
 other tenants), not a video-slice add-on. `baseline_measure: false` turns off
 the pack-start used-VRAM read, leaving the buckets.
-`memory_margin_mib` (default 256) is added to the VRAM reserve once, never per
+`memory_margin` (default 256) is added to the VRAM reserve once, never per
 model or per set; the host pool has no margin.
 
-Memory values take the usual suffixes (`k`, `m`, `G`, case-insensitive) or a
-bare number. Bare numbers are MiB for `_mb`/`_mib` keys (`baseline_mb`,
-`unified_system_mb`, `memory_margin_mib`) and for `vram`/`system_ram`; keys
-priced against a total (`spare`, `host_pool`, `host_pressure`,
-`pools.<id>.spare`, `pools.<id>.vram`) read a small bare number as GiB. An
-integer `spare` is MiB. Context/token keys (`min_context`, ...) are a
-separate family where `k`/`m` mean thousands/millions; `ttl`, `batch`, and
-`ubatch` are plain numbers.
+Memory keys carry no unit suffix in their names, and their values require
+one: `k`, `m`, or `G`, case-insensitive (`vram: 48G`, `spare: 512m`,
+`memory_margin: 256m`). A bare number is rejected for `vram`, `baseline`,
+`unified_system`, `memory_margin`, `system_ram`, `host_pool` (absolute form),
+and `spare`. `host_pool` also accepts `auto` and a percentage.
+Context/token keys (`min_context`, ...) are a separate family: a suffix is
+optional and a bare number is tokens; `ttl`, `batch`, and `ubatch` are plain
+numbers.
 
 ### overrides: `overrides`
 
@@ -451,17 +451,17 @@ Two deductions come off the top of the GPU: a **reserve** for the OS and
 display, and **spare** for other programs that come and go.
 
 ```
-other_use     = measured, or hardware.baseline_mb, or static buckets
+other_use     = measured, or hardware.baseline, or static buckets
 reserve       = other_use + 256 MiB margin
 model memory  = total GPU memory - reserve - spare
 ```
 
 `other_use` is total non-model VRAM: the driver, scanout, the idle
 compositor, and other tenants. It is measured at pack start (used VRAM minus
-the packer's own loaded servers), declared with `hardware.baseline_mb`
+the packer's own loaded servers), declared with `hardware.baseline`
 (a total, not an add-on), or estimated from the buckets
 (256 driver + 512 compositor + detected scanout). If something is *always* on
-the GPU (a VM, a game left running), set `hardware.baseline_mb`; for ordinary
+the GPU (a VM, a game left running), set `hardware.baseline`; for ordinary
 headroom, raise `spare`.
 
 A 32 GiB card with 1 GiB spare, no declared baseline, and a 4K display:
@@ -489,7 +489,7 @@ transient programs. `llama-packer --probe-memory` measures a model family's
 memory at a given context and slot count; it is not a headroom measurement.
 
 Allocations are **derived, not authored**: do not hand-write a model's
-memory. The packer measures it; `spare`, `baseline_mb`, and `pools:` are
+memory. The packer measures it; `spare`, `baseline`, and `pools:` are
 the knobs that change what is left over.
 
 ## chosen: How context and slots are chosen

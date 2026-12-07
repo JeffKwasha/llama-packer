@@ -18,7 +18,7 @@ defaults:
   #
   # Headroom for the desktop, browser, or other tenants. This comes on top
   # of the reserve (total non-model VRAM plus one margin): the reserve is
-  # measured at pack start, declared with baseline_mb, or the static buckets.
+  # measured at pack start, declared with baseline, or the static buckets.
   # pools.default = VRAM - reserve - spare. Pick spare from vram_log --report
   # over days; --once is a snapshot that includes loaded models. Allocations
   # fill the pool on purpose, so reserve + spare is the whole headroom.
@@ -352,23 +352,23 @@ profiles:
 
 # ── Hardware (optional) ─────────────────────────────────
 # Override the auto-detected VRAM pool and host-RAM budget. CLI --vram /
-# --baseline / --unified-system-mb win over the VRAM side.
-# Use `defaults.spare` for ordinary tenant/desktop headroom. `baseline_mb`
+# --baseline / --unified-system win over the VRAM side.
+# Use `defaults.spare` for ordinary tenant/desktop headroom. `baseline`
 # is an advanced override for a known total non-model load; it replaces the
 # measured value and subtracts from the same pool.
 # hardware:
 #   vram: 48G
-#   # baseline_mb: 512m        # TOTAL other-use VRAM (driver, scanout,
+#   # baseline: 512m        # TOTAL other-use VRAM (driver, scanout,
 #   #                          # compositor, other tenants); replaces the
 #   #                          # measured value
 #   # baseline_measure: true   # read used VRAM at pack start (default true;
 #   #                          # loaded llama-swap model rows are subtracted)
-#   # unified_system_mb: 8192  # system slice on unified hosts (default 8192)
-#   # memory_margin_mib: 256   # added once to the VRAM reserve; int MiB or a
-#   #                          # memory string (256m, 1G). Default 256:
-#   #                          # allocator/driver overhead outside llama.cpp's
-#   #                          # buffers, measured 88 MiB at 29 GB on
-#   #                          # Vulkan/radv; the host pool has no margin
+#   # unified_system: 8G  # system slice on unified hosts (default 8192)
+#   # memory_margin: 256m  # added once to the VRAM reserve; a unit suffix is
+#   #                     # required (m, k, G). Default 256:
+#   #                     # allocator/driver overhead outside llama.cpp's
+#   #                     # buffers, measured 88 MiB at 29 GB on
+#   #                     # Vulkan/radv; the host pool has no margin
 #   # fast_storage: /mnt/@/ssd_ai   # physical branch (or list) that holds
 #   #                          # SSD-backed models — reads ~6x faster than
 #   #                          # platter branches.  Family representatives and

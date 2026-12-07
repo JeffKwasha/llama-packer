@@ -144,7 +144,7 @@ def _detect_pool_mb() -> tuple[int, bool]:
 # Default reservation (MiB) for the OS/kernel/driver on unified-memory hosts.
 # These machines exist to run models, so the pool is total system RAM minus a
 # modest system slice rather than 50% of RAM.  Override per-host via
-# ``hardware.unified_system_mb`` in profiles.yaml or ``--unified-system-mb``.
+# ``hardware.unified_system`` in profiles.yaml or ``--unified-system``.
 # The value is a guesstimate: in-use memory on a unified host already includes
 # the slices we reserve, so it is not measured, only reserved.
 _UNIFIED_SYSTEM_RESERVE_DEFAULT = 8192
@@ -387,37 +387,39 @@ class GpuProfile:  # §SPEC_SPECIFICATION_DETECTION
         # Folded into the reserve only when the pool is auto-detected as
         # unified (explicit --vram/hardware.vram owns the number instead).
         system_mb = _UNIFIED_SYSTEM_RESERVE_DEFAULT
-        if yaml_hw.get("unified_system_mb"):
-            system_mb = utils.parse_mem_mb(str(yaml_hw["unified_system_mb"]))
-            logger.info("unified system reserve: %d MiB (from profiles.yaml hardware.unified_system_mb)",
+        if yaml_hw.get("unified_system"):
+            system_mb = utils.parse_mem_mb(
+                str(yaml_hw["unified_system"]), require_unit=True)
+            logger.info("unified system reserve: %d MiB (from profiles.yaml hardware.unified_system)",
                         system_mb)
         if unified_system_mb is not None:
-            system_mb = utils.parse_mem_mb(str(unified_system_mb))
-            logger.info("unified system reserve: %d MiB (from --unified-system-mb)", system_mb)
+            system_mb = utils.parse_mem_mb(str(unified_system_mb), require_unit=True)
+            logger.info("unified system reserve: %d MiB (from --unified-system)", system_mb)
 
         is_unified = False
         if vram is not None:
-            vram_mb = utils.parse_mem_mb(vram)
+            vram_mb = utils.parse_mem_mb(vram, require_unit=True)
             logger.info("vram: %d MiB (from --vram)", vram_mb)
         elif yaml_hw.get("vram"):
-            vram_mb = utils.parse_mem_mb(str(yaml_hw["vram"]))
+            vram_mb = utils.parse_mem_mb(str(yaml_hw["vram"]), require_unit=True)
             logger.info("vram: %d MiB (from profiles.yaml hardware.vram)", vram_mb)
         else:
             vram_mb, is_unified = _detect_pool_mb()
 
         family = gpu_family or yaml_hw.get("gpu_family", "default")
 
-        # Other-use: an explicit total (profiles.yaml hardware.baseline_mb or
+        # Other-use: an explicit total (profiles.yaml hardware.baseline or
         # --baseline) wins; then the unified knob; else one snapshot read at
         # pack entry, never mid-pack, of used VRAM minus the loaded
         # llama-swap model servers; else the reserve buckets.
         declared_other = None
         if baseline is not None:
-            declared_other = utils.parse_mem_mb(str(baseline))
+            declared_other = utils.parse_mem_mb(str(baseline), require_unit=True)
             logger.info("vram baseline: %d MiB (from --baseline)", declared_other)
-        elif yaml_hw.get("baseline_mb"):
-            declared_other = utils.parse_mem_mb(str(yaml_hw["baseline_mb"]))
-            logger.info("vram baseline: %d MiB (from profiles.yaml hardware.baseline_mb)", declared_other)
+        elif yaml_hw.get("baseline"):
+            declared_other = utils.parse_mem_mb(
+                str(yaml_hw["baseline"]), require_unit=True)
+            logger.info("vram baseline: %d MiB (from profiles.yaml hardware.baseline)", declared_other)
 
         if declared_other is not None:
             other, source = declared_other, "explicit"
@@ -582,7 +584,8 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
 
         total_mb: int | None
         if hw.get("system_ram"):
-            total_mb = utils.parse_mem_mb(str(hw["system_ram"]), 0)
+            total_mb = utils.parse_mem_mb(str(hw["system_ram"]), 0,
+                                         require_unit=True)
             prov["total"] = "declared"
             logger.info("host pool: total %d MiB (declared hardware.system_ram)",
                         total_mb)
@@ -744,7 +747,7 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
                     logger.info("host pool: %d MiB (declared hardware."
                                 "host_pool)", pool_mb)
             else:
-                pool_mb = utils.parse_mem_mb(raw, total_mb or 0)
+                pool_mb = utils.parse_mem_mb(raw, total_mb or 0, require_unit=True)
                 prov["pool"] = "declared"
                 logger.info("host pool: %d MiB (declared hardware.host_pool)",
                             pool_mb)

@@ -66,8 +66,8 @@ _MATRIX_KEYS = {
 _POOL_KEYS = {"vram", "spare"}
 _CAPACITY_KEYS = {"pp_tps", "drive_mbps"}
 _HARDWARE_KEYS = {
-    "vram", "baseline_mb", "baseline_measure", "unified_system_mb",
-    "gpu_family", "memory_margin_mib", "fast_storage", "host_pool",
+    "vram", "baseline", "baseline_measure", "unified_system",
+    "gpu_family", "memory_margin", "fast_storage", "host_pool",
     "system_ram", "host_pressure", "cgroup_dir",
 }
 _BACKEND_KEYS = {
@@ -91,19 +91,12 @@ def _did_you_mean(name: str, known) -> str:
     return f" (did you mean {close[0]!r}?)" if close else ""
 
 
-def _memory_margin_ok(raw: object) -> bool:
-    if isinstance(raw, bool):
+def _memory_value_ok(raw: object) -> bool:
+    try:
+        utils.parse_mem_mb(str(raw), 0, require_unit=True)
+    except (TypeError, ValueError):
         return False
-    if isinstance(raw, int):
-        return raw >= 0
-    if isinstance(raw, str):
-        if not utils._MEM_RE.match(raw.strip()):
-            return False
-        try:
-            return utils.parse_mem_mb(raw, 0) >= 0
-        except (TypeError, ValueError):
-            return False
-    return False
+    return True
 
 
 def _check_mapping(problems: list[str], label: str, value, *,
@@ -151,8 +144,8 @@ def check_profiles(cfg: dict) -> list[str]:  # §PROFILES_AUTHORING_PROFILES_YAM
             _check_mapping(problems, f"profiles.{name}", body,
                            known=_PROFILE_KEYS | {"description"})
 
-    _check_mapping(problems, "defaults", cfg.get("defaults"),
-                   known=_PROFILE_KEYS)
+    defaults = _check_mapping(problems, "defaults", cfg.get("defaults"),
+                              known=_PROFILE_KEYS)
 
     role_table, role_problems = roles.parse_roles(cfg)
     problems.extend(role_problems)
@@ -252,18 +245,38 @@ def check_profiles(cfg: dict) -> list[str]:  # §PROFILES_AUTHORING_PROFILES_YAM
     for name, spec in pools.items():
         body = _check_mapping(problems, f"pools.{name}", spec,
                               known=_POOL_KEYS)
+        for key in ("spare", "vram"):
+            raw = body.get(key)
+            if raw is not None and not _memory_value_ok(raw):
+                problems.append(f"pools.{name}.{key}: {raw!r} needs a unit "
+                                "suffix (k, m, or G)")
 
     _check_mapping(problems, "capacity", cfg.get("capacity"),
                    known=_CAPACITY_KEYS)
     hardware = _check_mapping(problems, "hardware", cfg.get("hardware"),
                               known=_HARDWARE_KEYS)
-    margin = hardware.get("memory_margin_mib")
-    if margin is not None and not _memory_margin_ok(margin):
-        problems.append("hardware.memory_margin_mib: must be a non-negative "
-                        "integer MiB or a memory string (e.g. 256m, 1G)")
+    for key in ("vram", "baseline", "unified_system", "memory_margin",
+                "system_ram"):
+        raw = hardware.get(key)
+        if raw is not None and not _memory_value_ok(raw):
+            problems.append(f"hardware.{key}: {raw!r} needs a unit suffix "
+                            "(k, m, or G)")
+    host_pool = hardware.get("host_pool")
+    if host_pool is not None:
+        text = str(host_pool).strip()
+        if (text.lower() != "auto" and not text.endswith("%")
+                and not _memory_value_ok(host_pool)):
+            problems.append(
+                f"hardware.host_pool: {host_pool!r} must be 'auto', a "
+                "percentage, or a memory value with a unit suffix "
+                "(k, m, or G)")
     measure = hardware.get("baseline_measure")
     if measure is not None and not isinstance(measure, bool):
         problems.append("hardware.baseline_measure: must be a boolean")
+    if defaults.get("spare") is not None \
+            and not _memory_value_ok(defaults.get("spare")):
+        problems.append(f"defaults.spare: {defaults.get('spare')!r} needs a "
+                        "unit suffix (k, m, or G)")
 
     if cfg.get("device_roles") is not None:
         problems.append("device_roles: retired; put device: on the role "
@@ -296,8 +309,15 @@ def check_profiles(cfg: dict) -> list[str]:  # §PROFILES_AUTHORING_PROFILES_YAM
 
 
 def parse_spare_mb(spare_str: str | None, vram_total: int) -> int:  # §PROFILES_AUTHORING_PROFILES_YAML
-    """Parse a spare string ("4G", "512m", bare MB); empty/None -> 0."""
-    return utils.parse_mem_mb(str(spare_str), vram_total) if spare_str else 0
+    """Parse a spare value ("4G", "512m"); empty/None -> 0.
+
+    A unit suffix is required for strings; an internal int is MiB.
+    """
+    if not spare_str:
+        return 0
+    if isinstance(spare_str, int) and not isinstance(spare_str, bool):
+        spare_str = f"{int(spare_str)}m"
+    return utils.parse_mem_mb(str(spare_str), vram_total, require_unit=True)
 
 
 class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
@@ -326,19 +346,15 @@ class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
 
     @property
     def memory_margin_mib(self) -> int:
-        """Fixed MiB added to the VRAM reserve (``hardware.memory_margin_mib``).
+        """Fixed MiB added to the VRAM reserve (``hardware.memory_margin``).
 
-        An int is MiB; a string takes the usual memory suffixes and is parsed
-        with no VRAM hint, so a bare string is MiB too.
+        The value requires a unit suffix (k, m, or G); a bare number is
+        rejected by the strict parse.
         """
-        raw = (self._cfg.get("hardware") or {}).get("memory_margin_mib")
+        raw = (self._cfg.get("hardware") or {}).get("memory_margin")
         if raw is None:
             return _MEMORY_MARGIN_MIB
-        if not _memory_margin_ok(raw):
-            raise ValueError(
-                f"hardware.memory_margin_mib: {raw!r} is not a non-negative "
-                "integer or memory string")
-        return raw if isinstance(raw, int) else utils.parse_mem_mb(raw, 0)
+        return utils.parse_mem_mb(str(raw), 0, require_unit=True)
 
     # ── fleet-wide defaults ──
 

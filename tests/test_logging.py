@@ -40,7 +40,7 @@ def _run(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
          "--models-dir", str(tmp_path / "models"),
          "--output", str(tmp_path / "config.yaml"),
          "--llama-server", str(server),
-         "--vram", "24576",
+         "--vram", "24576m",
          *extra],
         cwd=str(ROOT), env=env, capture_output=True, text=True)
 

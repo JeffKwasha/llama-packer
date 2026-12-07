@@ -1070,7 +1070,8 @@ class PoolLedger:  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
         raw = self.pools_cfg.get(pool_id, {}).get("vram")
         if raw is not None:
             try:
-                return int(utils.parse_mem_mb(str(raw), self.vram_total_mb))
+                return int(utils.parse_mem_mb(str(raw), self.vram_total_mb,
+                                              require_unit=True))
             except (TypeError, ValueError, AssertionError):
                 logger.warning("pools: %s vram=%r unreadable; using detected "
                                "total", pool_id, raw)
@@ -1082,7 +1083,8 @@ class PoolLedger:  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
             return global_spare_mb
         try:
             return int(utils.parse_mem_mb(str(raw),
-                                          self.pool_vram_mb(pool_id)))
+                                          self.pool_vram_mb(pool_id),
+                                          require_unit=True))
         except (TypeError, ValueError, AssertionError):
             logger.warning("pools: %s spare=%r unreadable; using global",
                            pool_id, raw)
@@ -1316,7 +1318,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         ram_spare = self.profiles.pools_cfg.get("ram", {}).get("spare")
         if ram_spare is not None and host_pool_mb is not None:
             host_pool_mb = max(0, host_pool_mb - utils.parse_mem_mb(
-                str(ram_spare), host_pool_mb))
+                str(ram_spare), host_pool_mb, require_unit=True))
         self.host_pool_mb = host_pool_mb
         # Capacity-router pools.  The GPU limit is the same budget the solve
         # used (total minus reserve and spare); the host limit is the

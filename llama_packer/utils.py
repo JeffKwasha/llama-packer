@@ -131,20 +131,36 @@ _RE_V_SUFFIX = re.compile(r"[-_][vV]\d.*")
 _MEM_RE = re.compile(r"^([\d.]+)\s*([kKmMgG]?)$")
 
 
-def parse_mem_mb(value: str, vram_mb_for_hint: int = 0) -> int:  # §SPEC_SPECIFICATION_ALLOCATION
+def parse_mem_mb(  # §SPEC_SPECIFICATION_ALLOCATION
+        value: str, vram_mb_for_hint: int = 0, *,
+        require_unit: bool = False) -> int:
     """Parse a memory string to MiB.
 
     Suffixed values (``2G``, ``512m``, ``64k``) resolve directly.
     Bare numbers auto-detect: if < 3 × VRAM(GB) they're treated as GB,
     otherwise as MB (safe for sub-GB values like ``512``).  ``vram_mb_for_hint``
-    is only used for that bare-number heuristic.
+    is only used for that bare-number heuristic.  ``require_unit`` rejects a
+    bare number with ``ValueError`` instead (the config surface's rule).
     """
     m = _MEM_RE.match(str(value).strip())
     if not m:
+        if require_unit:
+            raise ValueError(
+                f"memory value {value!r} needs a unit suffix (k, m, or G)")
         logger.warning("invalid memory value %r, using 0", value)
         return 0
-    num = float(m.group(1))
     unit = m.group(2).lower()
+    if require_unit and not unit:
+        raise ValueError(
+            f"memory value {value!r} needs a unit suffix (k, m, or G)")
+    try:
+        num = float(m.group(1))
+    except ValueError:
+        if require_unit:
+            raise ValueError(
+                f"memory value {value!r} needs a unit suffix (k, m, or G)")
+        logger.warning("invalid memory value %r, using 0", value)
+        return 0
     if unit == "g":
         return int(num * 1024)
     if unit == "m":

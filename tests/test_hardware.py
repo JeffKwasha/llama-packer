@@ -435,7 +435,7 @@ def test_from_args_family_precedence():  # §SPEC_SPECIFICATION_DETECTION
 
 
 def test_from_args_yaml_baseline_when_no_cli():  # §SPEC_SPECIFICATION_ALLOCATION
-    p = GpuProfile.from_args(vram="1G", yaml_hw={"baseline_mb": "4G"})
+    p = GpuProfile.from_args(vram="1G", yaml_hw={"baseline": "4G"})
     assert p.other_use_mib == 4 * 1024
     assert p.other_use_source == "explicit"
 
@@ -443,7 +443,7 @@ def test_from_args_yaml_baseline_when_no_cli():  # §SPEC_SPECIFICATION_ALLOCATI
 def test_from_args_cli_baseline_beats_yaml():  # §SPEC_SPECIFICATION_ALLOCATION
     # Documented contract: explicit args > YAML > auto-detect.
     p = GpuProfile.from_args(vram="1G", baseline="2G",
-                             yaml_hw={"baseline_mb": "4G"})
+                             yaml_hw={"baseline": "4G"})
     assert p.other_use_mib == 2 * 1024
     assert p.other_use_source == "explicit"
 
@@ -458,7 +458,7 @@ def test_from_args_unified_uses_system_knob(monkeypatch):  # §SPEC_SPECIFICATIO
 def test_from_args_unified_system_knob_cli_beats_yaml(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
     p = GpuProfile.from_args(unified_system_mb="16G",
-                             yaml_hw={"unified_system_mb": "32G"})
+                             yaml_hw={"unified_system": "32G"})
     assert p.other_use_mib == 16 * 1024
     assert p.other_use_source == "unified"
 

@@ -160,19 +160,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:  # §SPEC_S
     parser.add_argument("--extra-dirs", nargs="*", default=None, help="Retired; a role owns its trees with roles.<name>.dir")
     parser.add_argument("--spare", help="Extra VRAM to reserve beyond the packer's reserve "
                                          "(measured or declared other-use plus a fixed margin). This is the operator's slack for "
-                                         "other VRAM tenants (immich, browsers, games): suffixed (2G, 512m, 64k) or bare number "
-                                         "(auto: GB if < 3×VRAM, else MB)")
-    parser.add_argument("--vram", help="Total GPU VRAM: suffixed (32G, 24576m) or bare MB (overrides auto-detection). "
+                                         "other VRAM tenants (immich, browsers, games). A unit suffix is required "
+                                         "(2G, 512m, 64k).")
+    parser.add_argument("--vram", help="Total GPU VRAM (overrides auto-detection). "
+                                         "A unit suffix is required (32G, 24576m). "
                                          "The reserve (total non-model VRAM plus margin) and --spare are subtracted before budgeting context.")
     parser.add_argument("--baseline", help="Total non-model VRAM in use (driver, scanout, compositor, other "
                                           "tenants). Overrides the measured value, which is read at pack start and "
                                           "has this packer's own loaded model servers subtracted. There is no "
-                                          "floor: small values are effective. Default: measured, else the reserve "
-                                          "buckets. Use --spare for extra headroom.")
-    parser.add_argument("--unified-system-mb", help="System memory reserved for the OS on unified-memory hosts "
-                                          "(GB10/DGX Spark, Apple Silicon): suffixed (8G, 4096m) or bare MB. "
-                                          "Default: 8192 (8 GiB). Only applies to auto-detected unified pools; "
-                                          "explicit --vram/hardware.vram overrides the whole budget instead.")
+                                          "floor: small values are effective. A unit suffix is required "
+                                          "(512m, 2G). Default: measured, else the reserve buckets. Use --spare "
+                                          "for extra headroom.")
+    parser.add_argument("--unified-system", help="System memory reserved for the OS on unified-memory hosts "
+                                          "(GB10/DGX Spark, Apple Silicon). A unit suffix is required "
+                                          "(8G, 4096m). Default: 8192 (8 GiB). Only applies to auto-detected "
+                                          "unified pools; explicit --vram/hardware.vram overrides the whole budget instead.")
     parser.add_argument("--gpu-family", help="GPU family for chip-specific calculation rules (default: auto-detect or profiles.yaml hardware.gpu_family)")
     parser.add_argument("--max-context", help="Hard cap on context length for all models (e.g. 128k, 65536)")
     parser.add_argument("--min-context", help="Minimum useful context for chat models; mmproj (vision) is skipped when needed to reach it (default: 131072 = 128k)")
@@ -758,13 +760,16 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
 
     # Get VRAM / GPU profile (CLI > profiles.yaml hardware section > auto-detect)
     yaml_hw = profiles_cfg.get("hardware") or {}
-    gpu = GpuProfile.from_args(
-        vram=args.vram,
-        gpu_family=args.gpu_family,
-        yaml_hw=yaml_hw,
-        baseline=args.baseline,
-        unified_system_mb=args.unified_system_mb,
-    )
+    try:
+        gpu = GpuProfile.from_args(
+            vram=args.vram,
+            gpu_family=args.gpu_family,
+            yaml_hw=yaml_hw,
+            baseline=args.baseline,
+            unified_system_mb=args.unified_system,
+        )
+    except ValueError as e:
+        fatal("%s", e)
     # The host-RAM pool `device: cpu` models charge (same declared >
     # detected precedence as the VRAM profile).
     host = HostProfile.detect(yaml_hw=yaml_hw)
@@ -846,7 +851,10 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
                        "rendered batch/ubatch keys; move them to "
                        "llama_server: batch:/ubatch:")
     profiles_view = Profiles(profiles_cfg)
-    spare_budget = profiles_view.global_spare_mb(args.spare, gpu.vram_mb)
+    try:
+        spare_budget = profiles_view.global_spare_mb(args.spare, gpu.vram_mb)
+    except ValueError as e:
+        fatal("%s", e)
     reserve = allocation.vram_reserve_mib(
         gpu.other_use_mib if gpu.other_use_mib is not None
         else allocation.bucket_other_use_mib(),

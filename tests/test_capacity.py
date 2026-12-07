@@ -145,5 +145,5 @@ def test_reserve_is_not_shrunk_to_fit_a_small_card():  # §SPEC_SPECIFICATION_MA
 
 
 def test_int_spare_is_mib_not_gigabytes():  # §SPEC_SPECIFICATION_ALLOCATION
-    p = Planner([], Profiles({}), "fit", 24576, spare=64)
+    p = Planner([], Profiles({}), "fit", 24576, spare="64m")
     assert p.capacity_pools["default"] == 24576 - 1088 - 64

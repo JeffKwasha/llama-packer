@@ -53,8 +53,8 @@ Edit `<dir>/profiles.yaml` for this host, not the repo copy:
 - `backends` — which engines this host enables;
 - `defaults.spare` — the headroom for the desktop/other tenants; measure it
   with `python -m llama_packer.vram_log --once` (or `--report` after
-  logging). `hardware.vram`/`baseline_mb`/`baseline_measure`/
-  `memory_margin_mib` are the lower-level overrides; `baseline_mb` is a total
+  logging). `hardware.vram`/`baseline`/`baseline_measure`/
+  `memory_margin` are the lower-level overrides; `baseline` is a total
   other-use figure that replaces the measurement;
 - `defaults.parallel` — leave it unset; a value here is a pin and disables
   auto-parallel for every model;
