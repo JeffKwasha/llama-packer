@@ -206,6 +206,24 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     fixed = bufs[(big, 1)]["weights"] + bufs[(big, 1)]["compute"] \
         + max(0.0, bufs[(big, 1)]["output"])
 
+    # Law residuals over the whole grid, computed before the correction is
+    # filed: a failed fit must not produce a confidently wrong row (C6).
+    residuals: dict[str, float] = {}
+    max_abs = 0.0
+    max_total_abs = 0.0
+    for key, buf in bufs.items():
+        ctx, parallel = key
+        err = pool(key) - (c * ctx + d * parallel)
+        residuals[f"{ctx}/{parallel}"] = abs(err) / pool(key)
+        max_abs = max(max_abs, abs(err))
+        predicted_total = fixed + c * ctx + d * parallel
+        total = sum(buf.values())
+        max_total_abs = max(max_total_abs,
+                            abs(predicted_total - total) / total)
+    max_residual = max(residuals.values(), default=0.0)
+    ok = (max_residual <= tolerance
+          or max_abs <= AFFINE_ABS_TOLERANCE_MIB)
+
     if est is None:
         est_row: dict | None = None
         corr = None
@@ -225,24 +243,6 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
         # companion's own weights/KV in its delta, and the reader adds those
         # separately via effective_static, so filing it would double-count
         # here and over-reserve every baked-in model of the same arch.
-        # Compute the law's residuals first, so the correction is filed only
-        # when the grid actually passed the law check (C6): a failed fit
-        # produces a confidently wrong row.
-        residuals: dict[str, float] = {}
-        max_abs = 0.0
-        max_total_abs = 0.0
-        for key, buf in bufs.items():
-            ctx, parallel = key
-            err = pool(key) - (c * ctx + d * parallel)
-            residuals[f"{ctx}/{parallel}"] = abs(err) / pool(key)
-            max_abs = max(max_abs, abs(err))
-            predicted_total = fixed + c * ctx + d * parallel
-            total = sum(buf.values())
-            max_total_abs = max(max_total_abs,
-                                abs(predicted_total - total) / total)
-        max_residual = max(residuals.values(), default=0.0)
-        ok = (max_residual <= tolerance
-              or max_abs <= AFFINE_ABS_TOLERANCE_MIB)
         if model.mtp_baked_in and ok and corr is not None:
             measured = FitParams(
                 model_mib=int(bufs[(big, 1)]["weights"]),

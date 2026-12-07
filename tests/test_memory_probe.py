@@ -197,6 +197,31 @@ def test_affine_report_nonlinear_fails(tmp_path):  # §SPEC_SPECIFICATION_MANAGE
     assert rep["ok"] is False
 
 
+def test_affine_report_without_estimate_still_reports_residuals(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    class FakeVram:
+        def _run_measure_server(self, server_bin, cache_type, ctx, parallel,
+                                llama_args):
+            return {"weights": 1000.0,
+                    "kv": float(ctx // 64 + 150 * parallel),
+                    "rs": 0.0, "compute": 0.0, "output": 0.0}
+
+        def _fit_params_serve(self, *a, **k):
+            return None
+
+    m = _fake("m", tmp=tmp_path)
+    m.design_context = 32768
+    m._mtp_info = lambda: (False, 0)
+    m.vram = FakeVram()
+    grid = [(32768, 1), (16384, 1), (8192, 2), (8192, 1)]
+    rep = affine_report(m, "/bin/fit", "/bin/llama-server", "q8_0", grid=grid)
+    assert rep is not None
+    assert rep["est"] is None
+    assert rep["corr"] is None
+    assert len(rep["residuals"]) == 4
+    assert rep["max_residual"] == pytest.approx(0.0)
+    assert rep["ok"] is True
+
+
 def test_affine_report_missing_baseline(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     class FakeVram:
         def _run_measure_server(self, *a, **k):
