@@ -237,34 +237,34 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
                 "rep_stem": model.stem,
                 "cache_type": cache_type,
                 "shape": shape_key(llama_args)}
-        # The correction table's mtp dimension is the *baked-in* draft shape
-        # only (Model.mtp_baked_in — the same predicate the packer keys its
-        # lookup on).  A witness that ran with --spec-draft-model carries the
-        # companion's own weights/KV in its delta, and the reader adds those
-        # separately via effective_static, so filing it would double-count
-        # here and over-reserve every baked-in model of the same arch.
-        if model.mtp_baked_in and ok and corr is not None:
-            measured = FitParams(
-                model_mib=int(bufs[(big, 1)]["weights"]),
-                kv_per_token_mib=c,
-                slot_mib=d,
-                compute_mib=int(bufs[(big, 1)]["compute"]),
-                source="llama-server",
-                cache_type=cache_type,
-                shape=shape_key(llama_args),
-            )
-            persist = getattr(model, "persist_measured", None)
-            if callable(persist):
-                persist(measured.to_dict())
-            else:
-                logger.debug("%s: no persist_measured", model.stem)
-        elif model.mtp_baked_in and not ok:
-            logger.warning(
-                "%s: measured block not persisted — grid fit failed the law check",
-                model.stem)
-        elif not model.mtp_baked_in:
-            logger.info("%s: companion %s not persisted (baked-in only)",
-                        model.stem, model.mtp.stem)
+    # The correction table's mtp dimension is the *baked-in* draft shape
+    # only (Model.mtp_baked_in — the same predicate the packer keys its
+    # lookup on).  A witness that ran with --spec-draft-model carries the
+    # companion's own weights/KV in its delta, and the reader adds those
+    # separately via effective_static, so filing it would double-count
+    # here and over-reserve every baked-in model of the same arch.
+    if model.mtp_baked_in and ok:
+        measured = FitParams(
+            model_mib=int(bufs[(big, 1)]["weights"]),
+            kv_per_token_mib=c,
+            slot_mib=d,
+            compute_mib=int(bufs[(big, 1)]["compute"]),
+            source="llama-server",
+            cache_type=cache_type,
+            shape=shape_key(llama_args),
+        )
+        persist = getattr(model, "persist_measured", None)
+        if callable(persist):
+            persist(measured.to_dict())
+        else:
+            logger.debug("%s: no persist_measured", model.stem)
+    elif model.mtp_baked_in and not ok:
+        logger.warning(
+            "%s: measured block not persisted — grid fit failed the law check",
+            model.stem)
+    elif not model.mtp_baked_in:
+        logger.info("%s: companion %s not persisted (baked-in only)",
+                    model.stem, model.mtp.stem)
     return {
         "model": model,
         "kv_per_token_mib": c,

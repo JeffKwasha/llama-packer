@@ -222,6 +222,39 @@ def test_affine_report_without_estimate_still_reports_residuals(tmp_path):  # §
     assert rep["ok"] is True
 
 
+def test_affine_report_persists_without_an_estimate(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    saved: list[dict] = []
+
+    class FakeVram:
+        def _run_measure_server(self, server_bin, cache_type, ctx, parallel,
+                                llama_args):
+            return {"weights": 1000.0,
+                    "kv": float(ctx // 64 + 150 * parallel),
+                    "rs": 0.0, "compute": 0.0, "output": 0.0}
+
+        def _fit_params_serve(self, *a, **k):
+            return None
+
+    m = _fake("m", tmp=tmp_path, persist_measured=saved.append)
+    m.design_context = 32768
+    m._mtp_info = lambda: (False, 0)
+    m.vram = FakeVram()
+    grid = [(32768, 1), (16384, 1), (8192, 2), (8192, 1)]
+    rep = affine_report(m, "/bin/fit", "/bin/llama-server", "q8_0", grid=grid)
+    assert rep is not None
+    assert rep["corr"] is None
+    assert rep["est"] is None
+    assert len(saved) == 1
+    block = saved[0]
+    assert block["model_mib"] == 1000
+    assert block["kv_per_token_mib"] == pytest.approx(1 / 64)
+    assert block["slot_mib"] == pytest.approx(150.0)
+    assert block["compute_mib"] == 0
+    assert block["source"] == "llama-server"
+    assert block["cache_type"] == "q8_0"
+    assert block["shape"] == ""
+
+
 def test_affine_report_missing_baseline(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     class FakeVram:
         def _run_measure_server(self, *a, **k):
