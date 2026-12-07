@@ -589,6 +589,26 @@ def test_solve_context_flags_reset_between_calls(make_model, fit_params_block): 
     assert ctx >= _MIN_CTX_SIZE
 
 
+def test_solve_context_zero_kv_exact_fit_serves_design(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+    fm = {"model_mib": 2000, "kv_per_token_mib": 0.0, "slot_mib": 0.0,
+          "compute_mib": 814, "cache_type": "q8_0",
+          "source": "llama-server", "shape": ""}
+    model = make_model("zk", context_length=32768, **{"derived": fm})
+    ctx = model.vram.solve_context(3902, fit_bin="unused", reserve_mib=1088)
+    assert ctx == 32768
+    assert model.vram.over_budget_reason is None
+
+
+def test_solve_context_kv_exact_fit_still_cannot_load(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
+    fm = {"model_mib": 2000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
+          "compute_mib": 814, "cache_type": "q8_0",
+          "source": "llama-server", "shape": ""}
+    model = make_model("kv", context_length=32768, **{"derived": fm})
+    ctx = model.vram.solve_context(3902, fit_bin="unused", reserve_mib=1088)
+    assert ctx == _MIN_CTX_SIZE
+    assert model.vram.over_budget_reason is not None
+
+
 def test_solve_context_takes_the_resolved_reserve(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     fm = {"model_mib": 50000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
           "compute_mib": 1000, "cache_type": "q8_0", "source": "llama-server", "shape": ""}

@@ -1514,7 +1514,7 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
 
         model_mib, kv_per_token, slot_mib, compute_mib = static
         remaining = available - model_mib - compute_mib
-        if remaining <= 0:
+        if remaining < 0 or (remaining == 0 and kv_per_token > 0):
             self.over_budget_reason = (
                 f"weights + compute need {int(model_mib + compute_mib)} MiB, "
                 f"only {int(available)} MiB budgeted (VRAM {vram_total_mb} - "
