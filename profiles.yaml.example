@@ -364,10 +364,11 @@ profiles:
 #   # baseline_measure: true   # read used VRAM at pack start (default true;
 #   #                          # loaded llama-swap model rows are subtracted)
 #   # unified_system_mb: 8192  # system slice on unified hosts (default 8192)
-#   # memory_margin_mib: 256   # added once to the VRAM reserve (default 256:
+#   # memory_margin_mib: 256   # added once to the VRAM reserve; int MiB or a
+#   #                          # memory string (256m, 1G). Default 256:
 #   #                          # allocator/driver overhead outside llama.cpp's
 #   #                          # buffers, measured 88 MiB at 29 GB on
-#   #                          # Vulkan/radv; the host pool has no margin)
+#   #                          # Vulkan/radv; the host pool has no margin
 #   # fast_storage: /mnt/@/ssd_ai   # physical branch (or list) that holds
 #   #                          # SSD-backed models — reads ~6x faster than
 #   #                          # platter branches.  Family representatives and

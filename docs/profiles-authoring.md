@@ -389,6 +389,15 @@ the pack-start used-VRAM read, leaving the buckets.
 `memory_margin_mib` (default 256) is added to the VRAM reserve once, never per
 model or per set; the host pool has no margin.
 
+Memory values take the usual suffixes (`k`, `m`, `G`, case-insensitive) or a
+bare number. Bare numbers are MiB for `_mb`/`_mib` keys (`baseline_mb`,
+`unified_system_mb`, `memory_margin_mib`) and for `vram`/`system_ram`; keys
+priced against a total (`spare`, `host_pool`, `host_pressure`,
+`pools.<id>.spare`, `pools.<id>.vram`) read a small bare number as GiB. An
+integer `spare` is MiB. Context/token keys (`min_context`, ...) are a
+separate family where `k`/`m` mean thousands/millions; `ttl`, `batch`, and
+`ubatch` are plain numbers.
+
 ### overrides: `overrides`
 
 Pattern-scoped serving choices. `when:` is required (`when: true` matches

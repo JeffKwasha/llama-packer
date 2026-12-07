@@ -172,3 +172,20 @@ def test_check_profiles_reports_bad_short_and_id_tokens():  # §PROFILES_AUTHORI
     assert "short" in text and "'c'" in text
     assert "foo" in text
     assert "legacy_aliases" in text
+
+
+def test_memory_margin_accepts_units():  # §PROFILES_AUTHORING_PROFILES_YAML
+    from llama_packer.profiles import Profiles
+    for raw, want in ((256, 256), ("256m", 256), ("1G", 1024), ("0", 0)):
+        assert (Profiles({"hardware": {"memory_margin_mib": raw}})
+                .memory_margin_mib) == want
+
+
+def test_check_profiles_memory_margin_forms():  # §PROFILES_AUTHORING_PROFILES_YAML
+    ok = check_profiles({"profiles": {"default": {}},
+                         "hardware": {"memory_margin_mib": "512m"}})
+    assert not [p for p in ok if "memory_margin" in p]
+    for bad in ("lots", -5, 1.5, True):
+        problems = check_profiles({"profiles": {"default": {}},
+                                   "hardware": {"memory_margin_mib": bad}})
+        assert any("memory_margin_mib" in p for p in problems), bad

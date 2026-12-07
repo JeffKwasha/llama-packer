@@ -157,6 +157,17 @@ includes the slices we reserve, so used-vs-free is not counted twice.
 
 Precedence for VRAM value: `--vram` CLI flag > `profiles.yaml` `hardware.vram` > auto-detect.
 
+**Memory values.** Memory keys accept the usual suffixes (`k`, `m`, `G`, case-insensitive) or a bare number. A bare number's meaning depends on the key family:
+
+| Key family | Bare number |
+|---|---|
+| `_mb` / `_mib` keys (`baseline_mb`, `unified_system_mb`, `memory_margin_mib`) | MiB |
+| `vram`, `system_ram` (parsed with no total hint) | MiB |
+| `spare`, `host_pool`, `host_pressure`, `pools.<id>.spare`, `pools.<id>.vram` (priced against a total) | heuristic: a small number is GiB against that total |
+| integer `spare` | MiB |
+
+Context keys (`min_context`, `max_context`, ...) are a separate family: token counts, where `k`/`m` mean thousands/millions. `ttl`, `batch`, and `ubatch` are plain numbers.
+
 **GPU family**: `--gpu-family` or `profiles.yaml` `hardware.gpu_family` names the
 chip family on the resolved `GpuProfile`. It is currently an **inert annotation**
 (per-library calculation rules don't diverge today, so no behavior keys off it);

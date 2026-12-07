@@ -91,6 +91,21 @@ def _did_you_mean(name: str, known) -> str:
     return f" (did you mean {close[0]!r}?)" if close else ""
 
 
+def _memory_margin_ok(raw: object) -> bool:
+    if isinstance(raw, bool):
+        return False
+    if isinstance(raw, int):
+        return raw >= 0
+    if isinstance(raw, str):
+        if not utils._MEM_RE.match(raw.strip()):
+            return False
+        try:
+            return utils.parse_mem_mb(raw, 0) >= 0
+        except (TypeError, ValueError):
+            return False
+    return False
+
+
 def _check_mapping(problems: list[str], label: str, value, *,
                    known: set[str] | frozenset[str] | None = None) -> dict:
     if value is None:
@@ -243,11 +258,9 @@ def check_profiles(cfg: dict) -> list[str]:  # §PROFILES_AUTHORING_PROFILES_YAM
     hardware = _check_mapping(problems, "hardware", cfg.get("hardware"),
                               known=_HARDWARE_KEYS)
     margin = hardware.get("memory_margin_mib")
-    if margin is not None and (isinstance(margin, bool)
-                               or not isinstance(margin, int)
-                               or margin < 0):
+    if margin is not None and not _memory_margin_ok(margin):
         problems.append("hardware.memory_margin_mib: must be a non-negative "
-                        "integer")
+                        "integer MiB or a memory string (e.g. 256m, 1G)")
     measure = hardware.get("baseline_measure")
     if measure is not None and not isinstance(measure, bool):
         problems.append("hardware.baseline_measure: must be a boolean")
@@ -313,11 +326,19 @@ class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
 
     @property
     def memory_margin_mib(self) -> int:
-        """Fixed MiB added to the VRAM reserve (``hardware.memory_margin_mib``)."""
+        """Fixed MiB added to the VRAM reserve (``hardware.memory_margin_mib``).
+
+        An int is MiB; a string takes the usual memory suffixes and is parsed
+        with no VRAM hint, so a bare string is MiB too.
+        """
         raw = (self._cfg.get("hardware") or {}).get("memory_margin_mib")
         if raw is None:
             return _MEMORY_MARGIN_MIB
-        return int(raw)
+        if not _memory_margin_ok(raw):
+            raise ValueError(
+                f"hardware.memory_margin_mib: {raw!r} is not a non-negative "
+                "integer or memory string")
+        return raw if isinstance(raw, int) else utils.parse_mem_mb(raw, 0)
 
     # ── fleet-wide defaults ──
 
