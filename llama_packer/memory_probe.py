@@ -305,6 +305,7 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     if (ok and corr is not None
             and getattr(model, "mtp", None) is None):
         row = {k: v for k, v in corr.items() if k != "cache_type"}
+        row["witness_model_mib"] = int(bufs[(big, 1)]["weights"])
         row["ts"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
         _file_correction(
             f"{model.arch}|{cache_type}|{int(model.mtp_baked_in)}", row)

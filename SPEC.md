@@ -2081,7 +2081,10 @@ witness `shape` + `ts`, and the latest row per key wins; rows filed before
 those fields existed are grandfathered and apply to every shape. A row
 applies when its shape matches the current measurement shape, or when it is
 grandfathered; a shape mismatch leaves the estimate uncorrected and logs the
-usual one-time per-arch note. A corrected estimate is persisted per model as
+usual one-time per-arch note. A row measured on a larger witness can only
+reduce the compute term of a smaller consumer (weights are never reduced), so
+cross-size application over-reserves rather than under-reserves. A corrected
+estimate is persisted per model as
 a `fit-estimate` block, so a later probe row reaches models only when no
 matching block exists (file, shape, or cache-type change) or after
 `--remeasure`. Uncalibrated arches estimate uncorrected — one note per arch, never

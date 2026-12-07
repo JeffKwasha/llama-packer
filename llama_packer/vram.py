@@ -557,6 +557,7 @@ class FitParams:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
 
 
 _CORR_WARNED: set[str] = set()
+_FLOOR_WARNED: set[str] = set()
 _CORRECTIONS: dict | None = None
 
 
@@ -574,11 +575,14 @@ def _load_corrections() -> dict:
     return _CORRECTIONS
 
 
-def _apply_correction(params: FitParams, row: dict) -> FitParams:
+def _apply_correction(params: FitParams, row: dict,
+                      key: str = "") -> FitParams:
     """Apply a saved row's deltas to the trio estimate, floored at zero.
 
-    ``delta_fixed`` is a delta on the fixed total, so a negative remainder
-    beyond the compute term moves into the weight term instead of vanishing.
+    ``model_mib`` is never touched: it is the weight floor the host
+    accounting and draft ratio depend on.  When a negative ``delta_fixed``
+    exceeds the compute term the remainder is dropped, which over-reserves;
+    that is logged once per key rather than carried into the weight term.
     """
     def num(name: str) -> float:
         try:
@@ -588,12 +592,15 @@ def _apply_correction(params: FitParams, row: dict) -> FitParams:
 
     delta = int(num("delta_fixed"))
     compute_mib = max(0, params.compute_mib + delta)
-    model_mib = params.model_mib
-    if delta < -params.compute_mib:
-        model_mib = max(0, params.model_mib + params.compute_mib + delta)
+    dropped = max(0, -(params.compute_mib + delta))
+    if dropped and key not in _FLOOR_WARNED:
+        _FLOOR_WARNED.add(key)
+        logger.warning(
+            "%s: correction delta_fixed %d exceeds compute %d; %d MiB "
+            "dropped (the served total over-reserves)",
+            key or "correction", delta, params.compute_mib, dropped)
     return replace(
         params,
-        model_mib=model_mib,
         compute_mib=compute_mib,
         kv_per_token_mib=max(0.0, params.kv_per_token_mib + num("delta_c")),
         slot_mib=max(0.0, params.slot_mib + num("delta_d")),
@@ -1144,13 +1151,17 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
                  or self.model.serves_endpoint(RERANK))
         row = _load_corrections().get(key)
         shape = shape_key(llama_args)
-        if not self.model.on_cpu and isinstance(row, dict) and (
+        if not quiet and isinstance(row, dict) and (
                 "shape" not in row or row.get("shape") == shape):
-            params = _apply_correction(params, row)
+            params = _apply_correction(params, row, key)
         elif quiet:
-            logger.debug("%s: estimate uncorrected (arch %r is not "
-                         "calibratable by --probe-memory)", self.model.stem,
-                         self.model.arch)
+            if self.model.on_cpu:
+                logger.debug("%s: no correction applied to the host estimate",
+                             self.model.stem)
+            else:
+                logger.debug("%s: estimate uncorrected (arch %r is not "
+                             "calibratable by --probe-memory)",
+                             self.model.stem, self.model.arch)
         elif key not in _CORR_WARNED:
             _CORR_WARNED.add(key)
             logger.warning("estimate uncorrected for arch %r (mtp=%s) — "

@@ -1128,6 +1128,7 @@ def _reset_corr(monkeypatch):
     from llama_packer import vram as vram_mod
     monkeypatch.setattr(vram_mod, "_CORRECTIONS", None)
     vram_mod._CORR_WARNED.clear()
+    vram_mod._FLOOR_WARNED.clear()
     return vram_mod
 
 
@@ -1193,11 +1194,21 @@ def test_fit_params_serve_warns_once_without_a_row(make_model, monkeypatch, capl
     assert caplog.text.count("estimate uncorrected") == 1
 
 
-def test_apply_correction_carries_the_fixed_remainder():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+def test_apply_correction_never_touches_weights(caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     from llama_packer.vram import _apply_correction
-    got = _apply_correction(_corr_params(), {"delta_fixed": -500})
+    got = _apply_correction(_corr_params(), {"delta_fixed": -500}, "m|q8_0|1")
     assert got.compute_mib == 0
-    assert got.model_mib == 700
+    assert got.model_mib == 1000
+    small = _corr_params()
+    small = small.__class__(model_mib=400, kv_per_token_mib=0.0,
+                            slot_mib=0.0, compute_mib=200,
+                            source="fit-estimate", cache_type="q8_0", shape="")
+    with caplog.at_level("WARNING"):
+        got = _apply_correction(small, {"delta_fixed": -1615}, "x|q8_0|0")
+        _apply_correction(small, {"delta_fixed": -1615}, "x|q8_0|0")
+    assert got.model_mib == 400
+    assert got.compute_mib == 0
+    assert caplog.text.count("1615") == 1
 
 
 def test_fit_params_serve_leaves_cpu_and_pooling_quiet(make_model, monkeypatch, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
@@ -1212,6 +1223,22 @@ def test_fit_params_serve_leaves_cpu_and_pooling_quiet(make_model, monkeypatch, 
         got = model.vram._fit_params_serve("unused", "q8_0", "")
     assert got.compute_mib == 200
     assert got.kv_per_token_mib == pytest.approx(0.5)
+    assert "estimate uncorrected" not in caplog.text
+
+
+def test_fit_params_serve_skips_a_pooling_gpu_row(make_model, monkeypatch, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    _reset_corr(monkeypatch)
+    model = make_model("p", tasks=["embeddings"])
+    monkeypatch.setattr(model.vram, "_measure_affine_trio",
+                        lambda *a, **k: _corr_params())
+    key = f"{model.arch}|q8_0|{int(model.mtp_baked_in)}"
+    _write_corrections({key: {"delta_fixed": 50, "delta_c": -0.1,
+                              "delta_d": 20}})
+    with caplog.at_level("WARNING"):
+        got = model.vram._fit_params_serve("unused", "q8_0", "")
+    assert got.compute_mib == 200
+    assert got.kv_per_token_mib == pytest.approx(0.5)
+    assert got.slot_mib == pytest.approx(100.0)
     assert "estimate uncorrected" not in caplog.text
 
 
