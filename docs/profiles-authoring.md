@@ -344,7 +344,7 @@ pools:
   fleet `defaults.spare` for that pool and reduces the emitted pool.
 - `reserve_extra:` and `pins:` are retired and error; see `SPEC.md`.
 
-The pool the router sees is `--vram` (or `hardware.vram`) minus the measured
+The pool the router sees is `--vram` (or `hardware.vram`) minus the
 reserve and that pool's spare.
 
 ### capacity: `capacity`

@@ -594,7 +594,7 @@ Profile `pools:` keys (optional; per pool id):
 - `reserve_extra:` and `pins:` are retired and error. Reserving memory for a
   named role or model is future work.
 
-The emitted `default` pool is `--vram` or `hardware.vram` minus the measured
+The emitted `default` pool is `--vram` or `hardware.vram` minus the
 reserve and the spare.
 
 ### device: Device (`device:`)
