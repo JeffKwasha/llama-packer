@@ -35,7 +35,7 @@ the run directory can load it.
   the tree it owns; models in the same role evict each other on request.
   The packaged defaults are data; rename or replace them.
 - **Task** — a named kind of work bound to an API endpoint.
-- **Pool** — a memory allowance with a measured reserve and an operator
+- **Pool** — a memory allowance with a reserve and an operator
   spare. Models sharing it must fit; the router unloads one to make room.
 
 ## file: Minimal file
@@ -97,7 +97,7 @@ capacity:
 
 pools:
   default:
-    spare: 2G               # added to the measured reserve
+    spare: 2G               # added to the reserve
 
 hardware:
   vram: 32G
@@ -335,14 +335,14 @@ for something llama-packer does not model. Keys per pool id (`default`,
 ```yaml
 pools:
   default:
-    spare: 2G               # added to the measured reserve
+    spare: 2G               # added to the reserve
   ram:
     spare: 2G               # keep 2G of host RAM free
 ```
 
-- `spare:` — added to the measured reserve for that pool. It overrides the
+- `spare:` — added to the reserve for that pool. It overrides the
   fleet `defaults.spare` for that pool and reduces the emitted pool.
-- `reserve_extra:` and `pins:` are retired and error.
+- `reserve_extra:` and `pins:` are retired and error; see `SPEC.md`.
 
 The pool the router sees is `--vram` (or `hardware.vram`) minus the measured
 reserve and that pool's spare.
@@ -384,17 +384,15 @@ hardware:
 `baseline` is a total non-model VRAM figure (driver, scanout, compositor,
 other tenants), not a video-slice add-on. `baseline_measure: false` turns off
 the pack-start used-VRAM read, leaving the buckets.
-`memory_margin` (default 256) is added to the VRAM reserve once, never per
-model or per set; the host pool has no margin.
+`memory_margin` is added to the VRAM reserve once, never per model or per
+set: `256m` when set, and the built-in default is 256 MiB when absent. The
+host pool has no margin. `unified_system` is `8G` when set; when unset the
+default is 8192 MiB.
 
-Memory keys carry no unit suffix in their names, and their values require
-one: `k`, `m`, or `G`, case-insensitive (`vram: 48G`, `spare: 512m`,
-`memory_margin: 256m`). A bare number is rejected for `vram`, `baseline`,
-`unified_system`, `memory_margin`, `system_ram`, `host_pool` (absolute form),
-and `spare`. `host_pool` also accepts `auto` and a percentage.
-Context/token keys (`min_context`, ...) are a separate family: a suffix is
-optional and a bare number is tokens; `ttl`, `batch`, and `ubatch` are plain
-numbers.
+Memory values require a unit suffix (`k`, `m`, or `G`, case-insensitive);
+a bare number is rejected for the memory keys. The full rule, including
+`host_pool`/`host_pressure` exceptions and the separate token-key family, is
+in [SPEC §Memory values](../SPEC.md#memory-values).
 
 ### overrides: `overrides`
 
@@ -445,30 +443,13 @@ macros:
 
 ## get: How much memory models get
 
-Two deductions come off the top of the GPU: a **reserve** for the OS and
-display, and **spare** for other programs that come and go.
-
-```
-other_use     = measured, or hardware.baseline, or static buckets
-reserve       = other_use + 256 MiB margin
-model memory  = total GPU memory - reserve - spare
-```
-
-`other_use` is total non-model VRAM: the driver, scanout, the idle
-compositor, and other tenants. It is measured at pack start (used VRAM minus
-the packer's own loaded servers), declared with `hardware.baseline`
-(a total, not an add-on), or estimated from the buckets
-(256 driver + 512 compositor + detected scanout). If something is *always* on
-the GPU (a VM, a game left running), set `hardware.baseline`; for ordinary
-headroom, raise `spare`.
-
-A 32 GiB card with 1 GiB spare, no declared baseline, and a 4K display:
-
-```
-other_use     = 1437 MiB (measured) or 863 MiB (buckets: 256 + 512 + 95)
-reserve       = other_use + 256 MiB
-model memory  = 32768 MiB - reserve - 1024 MiB spare
-```
+Two deductions come off the top of the GPU: a **reserve** (total non-model
+VRAM plus one allocator margin) and **spare** for other programs that come
+and go. The reserve sources and formula are in
+[SPEC §Context calculation formula](../SPEC.md#formula-context-calculation-formula);
+in one line, `model memory = total GPU memory - reserve - spare`. If
+something is *always* on the GPU (a VM, a game left running), set
+`hardware.baseline`; for ordinary headroom, raise `spare`.
 
 `spare` is on top of the reserve. That memory is divided among the models
 kept loaded, and is meant to be used up: a nearly full pool is normal, not a

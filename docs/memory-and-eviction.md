@@ -7,18 +7,17 @@ a set is a permission, and its numbers make the permitted combination fit.
 ## Pools: Pools
 
 ```
-available(pool) = physical(pool) − (measured reserve + spare)
+available(pool) = physical(pool) − (reserve + spare)
 ```
 
-- The reserve on a GPU pool is total non-model VRAM plus one allocator
-  margin: measured at pack start, declared with `hardware.baseline`, or
-  the static buckets (driver, compositor, detected scanout). On a
-  unified-memory host it is `hardware.unified_system` plus the margin.
-  There is no clamp to the card.
+- The reserve is other-use plus one allocator margin. Other-use is an
+  explicit `hardware.baseline`, the unified `hardware.unified_system` knob,
+  the pack-start measurement (used VRAM minus loaded llama-swap model rows),
+  or the static buckets, in SPEC's precedence order (see
+  [SPEC §Context calculation formula](../SPEC.md#formula-context-calculation-formula)).
+  The host pool has no margin.
 - `spare` is the operator's addition, one value per pool
-  (`pools.<id>.spare`). It is the only reserve knob. There is no `reserve:`
-  key: replacing the measured floor is unsafe, and adding to it is what
-  `spare` means.
+  (`pools.<id>.spare`). It is the only reserve knob.
 - `default` is the GPU pool; `ram` is the host pool. A serving's cost is a
   tuple built from the host's pools, `cpu` first, then one field per discrete
   GPU or one shared field for unified memory, plus fake limits such as a
@@ -49,60 +48,10 @@ score = sqrt(ctx / task_min_context) * slots ** parallel_power
 
 ## Sets: floors first, then the auction
 
-A serving's floor is the memory it needs at its task's `min_context` and
-`min_parallel`, through the measured memory law. The context is priced at the
-first emitted step (a multiple of 4096) at or above `min_context`. A role's
-floor is the maximum floor of all models in the role.
-
-A set's floor follows its expression, component-wise:
-
-```
-floor(A & B)       = floor(A) + floor(B)
-floor(A | B)       = max(floor(A), floor(B))
-floor(A & (B | C)) = floor(A) + max(floor(B), floor(C))
-```
-
-If a component of `floor(set)` exceeds `available`, the set is dropped and
-logged as an error.
-
-The rest of the set is the auction:
-
-```
-auction(set) = available − floor(set)          # one device pool
-```
-
-The auction runs on the pool the model's device names. On every other pool
-the role is `min`: it pays its static footprint and accepts nothing above
-it. A GPU model's host floor is at least 128 MiB. A role whose memory does
-not grow with context, such as a fixed RAG window or a whisper backend, uses
-`share: min`.
-
-Each member requests a share of it, by weight:
-
-| `share:` | weight | accepts surplus |
-|---|---|---|
-| `min` | 0 | no |
-| `0` | 0 | yes |
-| `27` | 27 (relative, uncapped) | yes |
-| `27%` | 27 (a 27-point claim; warned if claims sum above 100) | yes |
-| `fill` | residual 100-point space, split among fills | yes |
-
-```
-weight(fill, set)  = max(0, 100 − Σ other weights in set) / n_fills
-request(role, set) = weight / Σ weights in set × auction(set)
-offer(role, set)   = floor + request
-allocation(role)   = min over its sets of offer
-```
-
-Every claimant is normalised by the sum of its weight. A plain number is a
-relative weight; `N%` is a claim of N points in the same space. `fill` takes
-whatever points are left, claims last, and receives surplus nobody else
-accepts.
-
-Each set is priced on its own. A role's limit is the minimum across the sets
-it belongs to, so adding a set can only lower it. An offer in one set does
-not change its offer in another; each set logs its own unallocated
-headroom.
+Floors, set-expression pricing, and the auction are in
+[docs/allocation.md](allocation.md): a role's floor is its largest serving,
+a set's floor follows its expression, and the remainder is shared by each
+member's `share:` claim.
 
 A model then solves inside its role's allocation. One role runs one serving
 at a time: in capacity mode every role is a pool of value 1 and every entry
@@ -221,7 +170,8 @@ pressure can still evict it.
 A sidecar `device: 1` pins the serving to the second GPU. The cost tuple
 carries one field per pool the host exposes; today the emitted pool set is
 the aggregate `default`, so size the aggregate honestly. Per-card emission
-and unified memory are future work.
+is future work; unified-memory detection is implemented (SPEC §Hardware
+Detection).
 
 ## Verify: Verify
 

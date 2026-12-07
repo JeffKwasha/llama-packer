@@ -84,14 +84,14 @@ The input config, resolved from `--profiles` (default `./profiles.yaml`, falling
 | `profiles` | Named sampling overrides layered on `defaults`; **required** (at least one) | [Sampling Modes](#sampling-modes) |
 | `overrides` | Pattern-scoped serving rules (`backend`, `chat_template`, `loras`, …) | [Override Rules](#override-rules) |
 | `matrix` | Sizing knobs and the authored `sets` | [VRAM Allocation](#vram-allocation) |
-| `hardware` | `vram`, `baseline`, `unified_system`, `gpu_family` overrides | [Hardware Detection](#hardware-detection) |
+| `hardware` | Reserve and memory overrides (`vram`, `baseline`, `baseline_measure`, `unified_system`, `memory_margin`, `system_ram`, `host_pool`, `host_pressure`, `fast_storage`, `cgroup_dir`, `gpu_family`) | [Hardware Detection](#hardware-detection) |
 | `vllm` | Backend resources: `image`, `bin`, `container_args` (legacy `docker_args`/`podman_args`), `container_port`, `container_vendor`, optional `gpu_mem_util` / `hf_cache` | [vLLM Backend](#vllm-backend) |
 | `backends` | Ordered enable/prefer list of backend names (absent = all, registration order) | [Backend Selection](#backend-selection) |
 | `llama_server` / `vllm` / `sd` / `whisper` | Per-backend fleet-wide `args:` flags and `bin:` path (performance tuning) | [Global backend args](#global-backend-args) |
 | `models_dirs` | Model root directories (CLI `--models-dir` wins) | [Model Discovery and Stub Sidecars](#model-discovery-and-stub-sidecars) |
 | `hf_home` | HF_HOME root (the dir containing `hub/`) for hub snapshot resolution (CLI `--hf-home` wins) | [Model Discovery and Stub Sidecars](#model-discovery-and-stub-sidecars), [Path Macros](#path-macros-macros-block-and-configenv) |
 | `tasks` | Named kinds of work, their endpoint/role and demand floors | [Tasks](#tasks-tasks) |
-| `id_tokens` | Fleet token registry that shortens stem-derived model ids, plus the opt-in legacy alias flag | [Token registry](docs/profiles-authoring.md#reference-key-reference) |
+| `id_tokens` | Fleet token registry that shortens stem-derived model ids, plus the opt-in legacy alias flag | [Token registry](docs/profiles-authoring.md#id_tokens-id_tokens) |
 | `roles` | Operator-defined purposes, owned trees, placement and allocation policy | [Roles](#roles-roles) |
 | `pools` | Per-pool solve spare, unmodelled reservations, pins | [Capacity routing](#capacity-routing) |
 | `capacity` | `pp_tps` / `drive_mbps` inputs to eviction cost | [Capacity routing](#capacity-routing) |
@@ -244,23 +244,19 @@ names both the artifact and the last log line that carries the cause. A
 crash therefore costs a re-measure, never the evidence of why it happened.
 
 **Validation probe.** `llama-packer --probe-memory [ARCH...]` sweeps one
-representative per GGUF arch family at p ∈ {1,2,4,8}, derives `(c, D)`, and
-reports the max residual against the law (FAIL above 0.5%) — the fast
-sanity check when a new architecture family appears. The underlying helpers
-(`llama_packer.memory_probe`) are importable by other tools.
+representative per GGUF arch family over the six-point grid `(design,1)`,
+`(design/2,1)`, `(design/4,1)`, `(small,2)`, `(small/2,2)`, `(small,1)` with
+`small = min(design, _MEASURE_CTX_CAP)`, derives `(c, D)`, and reports the max
+residual against the law. A report passes when the max relative residual is
+≤ 0.5% or the max absolute residual is ≤ 16 MiB; a zero-KV witness fits as
+zero terms rather than failing. This is the fast sanity check when a new
+architecture family appears; the underlying helpers
+(`llama_packer.memory_probe`) are importable by other tools. Corrections filed
+by a passing probe are described under **Serve corrections**.
 
 A measurement logs `measuring VRAM` at INFO before the subprocess starts. A
 `derived:` block that already answers the request is reused silently: no
 subprocess runs and no measurement is logged.
-
-A passing probe also files a per-arch serve correction (serve truth minus the
-fit-params estimate) in the machine-local `serve-corrections.json` (llama-packer's cache dir), keyed
-`arch|cache_type|mtp`; the latest row per key wins. **The `mtp` dimension is the baked-in-draft shape only**
-(`Model.mtp_baked_in`): a model with a `speculative:` companion is costed from
-file size by `effective_static` instead, so a companion witness's delta — which
-carries the companion's own weights and KV — would double-count there and
-over-reserve every baked-in model of the same arch. Such a probe reports the
-measurement but files no row, and the arch stays uncorrected for that shape.
 
 ### accounting: Companion (mmproj / MTP) VRAM accounting
 
@@ -299,7 +295,7 @@ reserve = other_use_mib + margin_mib
 available = vram_total - reserve - spare
 remaining = available - model_mib - compute_mib        # includes companions
 X_max = (remaining - p*D) / (c*p)                      # affine solve
-X = floor(X_max / CTX_ROUND_TO) * CTX_ROUND_TO             # round down to 8192 boundary
+X = floor(X_max / _CTX_ROUND_TO) * _CTX_ROUND_TO             # round down to 4096 boundary
 X = max(X, MIN_CTX_SIZE)                                   # floor at 4096
 X = min(X, gguf_context_length)                            # cap at GGUF architectural max
 X = min(X, sidecar_context_length)                         # cap at sidecar ceiling
@@ -470,13 +466,13 @@ That tie rule is the whole of "coding drops vision to maximise context, and only
 ## Allocation: VRAM Allocation
 
 One allocation algebra, two routers. The algebra lives in
-[docs/allocation.md](allocation.md); this section states the parts that
+[docs/allocation.md](docs/allocation.md); this section states the parts that
 appear in the emitted config.
 
 ### Pools: Pools
 
 ```
-available(pool) = physical(pool) − (measured reserve + spare)
+available(pool) = physical(pool) − (reserve + spare)
 ```
 
 - The VRAM reserve is `other_use_mib + margin_mib` (formula §Context
@@ -588,7 +584,7 @@ models:
 
 Profile `pools:` keys (optional; per pool id):
 
-- `spare:` — added to the measured reserve for that pool.
+- `spare:` — added to the reserve for that pool.
 - `reserve_extra:` and `pins:` are retired and error. Reserving memory for a
   named role or model is future work.
 
@@ -688,13 +684,6 @@ The router follows from the input, not from a key:
 
 - `matrix.sets:` present → matrix. Each set is its own budget.
 - absent or empty → capacity.
-
-### Remainder: Remainder
-
-```
-reserve   = other_use_mib + margin_mib
-available = vram_total - reserve - spare
-```
 
 Each role is solved inside its allocation from the auction. A model that
 cannot meet its task floor emits nothing for that task; the fallback
@@ -2082,7 +2071,11 @@ when its shape matches the current measurement shape; a row without a shape
 field is treated as absent, so the estimate stays uncorrected and logs the
 usual one-time per-arch note. A row measured on a larger witness can only
 reduce the compute term of a smaller consumer (weights are never reduced), so
-cross-size application over-reserves rather than under-reserves. A corrected
+cross-size application over-reserves rather than under-reserves. **The `mtp`
+dimension is the baked-in-draft shape only** (`Model.mtp_baked_in`): a
+companion witness reports its measurement but files no row, because its delta
+carries the companion's weights and KV and would double-count under the
+`mtp=0` key; the arch stays uncorrected for that shape. A corrected
 estimate is persisted per model as
 a `fit-estimate` block, so a later probe row reaches models only when no
 matching block exists (file, shape, or cache-type change) or after
@@ -2118,7 +2111,7 @@ report — every write it withheld — *is* the output of the run.
 | Constant | Default | Meaning |
 |----------|---------|---------|
 | `_DEFAULT_CONTEXT_LENGTH` | 32768 | Fallback when no `.md` sidecar or GGUF context exists |
-| `_CTX_ROUND_TO` | 8192 | Round context size down to nearest boundary |
+| `_CTX_ROUND_TO` | 4096 | Round context size down to nearest boundary |
 | `_MIN_CTX_SIZE` | 4096 | Hard floor for context size |
 | `_MIN_AGENTIC_CTX` | 131072 | Min useful chat context; mmproj dropped below this (`--min-context`) |
 | `_RESERVE_DRIVER_MIB` | 256 | Fixed driver/kernel VRAM allowance (ring buffers, doorbells, carveout, firmware) |
@@ -2126,15 +2119,15 @@ report — every write it withheld — *is* the output of the run.
 | `_RESERVE_SCANOUT_FALLBACK_MIB` | 64 | Scanout when `/sys/class/drm` cannot be read (else detected) |
 | `_MEMORY_MARGIN_MIB` | 256 | Allocator/driver overhead outside llama.cpp buffers, added once per pool |
 
-In `llama_packer/utils.py`; the companion/MTP and cache-precision constants are in `llama_packer/vram.py` / `utils.py`:
+In `llama_packer/consts.py`. The companion/MTP constants are in `llama_packer/vram.py`:
 
 | Constant | Defined in | Meaning |
 |----------|-----------|---------|
 | `_MMPROJ_COMPUTE_MB` | `vram.py` | Fixed compute buffer for mmproj companions (150) |
 | `_DRAFT_COMPUTE_MB` | `vram.py` | Fixed compute overhead for MTP draft companions (64) |
 | `_DRAFT_CTX_SAFETY` | `vram.py` | Safety factor on the MTP draft per-token KV estimate (1.6) |
-| `_KV_CACHE_BYTES` | `utils.py` | Bytes/element per KV-cache precision; the set of sizeable `cache_type` values (see [Cache precision](#cache-precision-cache_type)) |
-| `_MTP_SPEC_TYPE` | `utils.py` | Default MTP speculative type (`"draft-mtp"`) |
+| `_KV_CACHE_BYTES` | `consts.py` | Bytes/element per KV-cache precision; the set of sizeable `cache_type` values (see [Cache precision](#cache-precision-cache_type)) |
+| `_MTP_SPEC_TYPE` | `consts.py` | Default MTP speculative type (`"draft-mtp"`) |
 | `_MTP_DRAFT_N_MAX` | `utils.py` | Default max draft tokens for MTP (2) |
 
 ## 6: Future Work — Log-Derived Real Throughput (Phase 6)

@@ -66,10 +66,7 @@ What you probably saw was the per-arch note
 
     estimate uncorrected for arch 'qwen35' (mtp=False) — --probe-memory qwen35 calibrates
 
-which is informational: uncalibrated arches estimate uncorrected (the
-estimate errs slightly optimistic about allocator overhead). The
-corrections are in the durable machine-local
-`serve-corrections.json` in llama-packer's cache dir (`~/.cache/llama-packer/`) — rows carry the witness `shape` and `ts`. Also:
+which is informational: uncalibrated arches estimate uncorrected and normal packing still works. `--probe-memory` files shape-matched correction rows in `$LLAMA_PACKER_CACHE_DIR/serve-corrections.json` (default `~/.cache/llama-packer/serve-corrections.json`); a row applies only when its `shape` matches, and a row without one is inert. See [SPEC → Serve corrections](SPEC.md#serve-corrections). Also:
 `llama-packer --remeasure` ignores saved blocks for one run without
 touching any files.
 

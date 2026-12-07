@@ -165,27 +165,11 @@ native-vision model can only use the `image_max_tokens` fallback.
 
 ## formula: VRAM budget formula
 
-The full per-slot context solve in `solve_context`:
-
-```
-available    = vram_total - reserve - spare
-remaining    = available - model_mib - compute_mib
-ctx          = remaining / (kv_per_token × parallel + slot_mib)
-```
-
-Where:
-
-| Term | Meaning |
-|---|---|
-| `vram_total` | Total VRAM budget for this model (from `--vram` or fleet matrix) |
-| `reserve` | `other_use_mib + margin_mib` — total non-model VRAM plus one allocator margin, never scaled to the card |
-| `spare` | Operator-declared spare (`--spare`) |
-| `model_mib` | Weights (main + mmproj if `include_mmproj`) |
-| `compute_mib` | Fixed compute overhead (main + mmproj if `include_mmproj`) |
-| `kv_per_token` | KV cache bytes per token per layer (main + mmproj if `include_mmproj`) |
-| `slot_mib` | Per-slot fixed overhead |
-| `parallel` | Number of slots (each slot gets `ctx` tokens; total pool = `parallel × ctx`) |
-
+The per-slot solve is `available = vram_total - reserve - spare`, then the
+affine solve for `ctx`; the reserve, its sources, and the one allocator margin
+are in [SPEC §Context calculation formula](../SPEC.md#formula-context-calculation-formula).
+This page only adds the vision floor: `image_max_tokens` may raise the
+rounded-down context when the budget affords it, and warns when it cannot.
 When `include_mmproj=False`, the projector's contributions to `model_mib`,
 `compute_mib`, and `kv_per_token` are all zero — that is the entire mechanism
 by which shedding vision buys context.

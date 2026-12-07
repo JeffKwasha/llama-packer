@@ -12,15 +12,11 @@ available(pool) = physical(pool) − reserve(pool)
 ```
 
 - `reserve` is memory not available to allocation: one term per pool, never
-  subtracted a second time. On the GPU pool it is total non-model VRAM
-  (measured, declared, or the driver/compositor/scanout buckets) plus one
-  allocator margin; on a CPU pool it is host pressure, with no margin.
-- The operator adds to the measured reserve with `spare`, one value per pool.
-  There is no `reserve:` key: replacing the measured floor is unsafe, and
-  adding to it is what `spare` already means.
-- `reserve_extra` and `pins` are retired and error. Reserving memory for a
-  named role or model is future work and must name the device tuple it
-  reserves.
+  subtracted a second time. Its VRAM form (other-use plus margin) and source
+  precedence are in SPEC §Context calculation formula; the host pool has no
+  margin.
+- The operator adds to the reserve with `spare`, one value per pool.
+- Retired pool keys fail `profiles.yaml` validation; see `SPEC.md`.
 - Pools are independent. Settings and CLI arguments name the pool whose
   spare they change (`default` or its device alias `gpu0`, `ram` or
   `system`). `--spare-pool POOL=MiB` sets one pool and is repeatable.
@@ -29,8 +25,8 @@ available(pool) = physical(pool) − reserve(pool)
   for unified memory, plus any fake resource that exists to impose a limit
   (a role pool of 1 is one). A namedtuple is created from those ids, so
   every number has a name. `cpu` is emitted as `ram`; a single GPU as
-  `default`. Detecting unified memory is future work; today the pools are
-  discrete.
+  `default`. Unified-memory detection is implemented; it publishes one
+  shared `default` pool (see SPEC §Hardware Detection).
 - The allocation controls (`min`, `0`, a weight, `fill`) apply only on the
   model's device pool. On every other pool the role is `min`: it pays its
   static footprint and accepts nothing above it. A GPU model's host floor

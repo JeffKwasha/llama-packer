@@ -131,7 +131,8 @@ Alias names come from `setParamsByID` keys and may be any short string.
 Native per-model `aliases:` are routable names too; under the packer's
 `includeAliasesInList: true` they appear as their own `type=alias` rows in
 `/v1/models` (also listed in `meta.llamaswap.aliases` on the model row), and
-`${MODEL_ID}` sampling is not applied to them.
+`${MODEL_ID}` sampling is not applied to them. The migration caveat for
+legacy aliases is in [SPEC → Modes](../SPEC.md#modes-sampling-modes).
 
 ### pressure: Idle vs pressure
 

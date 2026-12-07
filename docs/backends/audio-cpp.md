@@ -238,17 +238,3 @@ cannot load GGML `.bin`. whisper is transcribe-only; audio.cpp adds voice
 generation (TTS, zero-shot cloning, voice conversion, speech-to-speech)
 whisper fundamentally cannot provide. Keep `whisper-server` for whisper
 maturity; use `audio-cpp` for breadth or a unified TTS+ASR service.
-
-## sources: History / sources
-
-The research brief this landed from is preserved in git history: upstream
-`app/server/README.md`, `docs/gguf.md`, `docs/build/linux.md`, and the working
-config in llama-swap issue #36 (`@dkruyt`, 2026-07-03).
-
-**2026-09-16 rework (0.8.0):** all emitted-key claims verified against the
-0.8.0 server README + current binary (AMD R9700 / RADV Vulkan): `hip`/`rocm`
-backend, `lazy_load`, `default_voice_preset`/`voice_presets`,
-`load_options`/`session_options`, `model_spec_override`, embedded package
-specs in standalone GGUFs, symlinked-blob rejection. Verified on hardware:
-kokoro `tts`, chatterbox_turbo `tts`, chatterbox `clon`, parakeet_tdt `asr`,
-nemotron_asr `asr`.
