@@ -235,7 +235,7 @@ def _auto_par(table, **kw):
     pl.knobs = _MK(auto_parallel_max=8, parallel_power=0.75)
     pl.vram_total = 48 * 1024
     pl.fit_bin = "unused"
-    pl.memory_margin = 0.04
+    pl.memory_margin_mib = 256
     pl.baseline_mb = 0
     pl.chat_ctx = 262144
     pl.profiles = _profiles_stub()

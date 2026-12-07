@@ -14,12 +14,16 @@ import subprocess
 import pytest
 
 from llama_packer import hardware
-from llama_packer.consts import _RESERVE_SYSTEM
 from llama_packer.hardware import (
     _UNIFIED_SYSTEM_RESERVE_DEFAULT,
     GpuProfile,
     HostProfile,
 )
+
+
+@pytest.fixture(autouse=True)
+def _no_live_swap(monkeypatch):
+    monkeypatch.setattr(hardware, "_fetch_models_payload", lambda *a, **k: None)
 
 
 
@@ -274,16 +278,67 @@ def test_baseline_from_nvidia(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     assert hardware.detect_vram_baseline_mb() == 512
 
 
-def test_baseline_nvidia_not_supported_is_zero(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
+def test_baseline_nvidia_not_supported_is_none(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(1),
                                                nvidia=Completed(0, "Not Supported"))))
-    assert hardware.detect_vram_baseline_mb() == 0
+    assert hardware.detect_vram_baseline_mb() is None
 
 
-def test_baseline_no_tools_is_zero(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
+def test_baseline_no_tools_is_none(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware.subprocess, "run", stub_run(tool_dispatch()))
-    assert hardware.detect_vram_baseline_mb() == 0
+    assert hardware.detect_vram_baseline_mb() is None
+
+
+def test_scanout_sums_connected_displays(tmp_path):  # §SPEC_SPECIFICATION_DETECTION
+    on = tmp_path / "card0-HDMI-A-1"
+    on.mkdir()
+    (on / "status").write_text("connected\n")
+    (on / "modes").write_text("3840x2160\n1920x1080\n")
+    off = tmp_path / "card0-DP-1"
+    off.mkdir()
+    (off / "status").write_text("disconnected\n")
+    (off / "modes").write_text("")
+    assert hardware.detect_scanout_mib(tmp_path) == 95
+
+
+def test_scanout_missing_dir_falls_back(tmp_path):  # §SPEC_SPECIFICATION_DETECTION
+    assert (hardware.detect_scanout_mib(tmp_path / "absent")
+            == hardware._RESERVE_SCANOUT_FALLBACK_MIB)
+
+
+def test_scanout_bad_mode_falls_back(tmp_path):  # §SPEC_SPECIFICATION_DETECTION
+    d = tmp_path / "card0-HDMI-A-1"
+    d.mkdir()
+    (d / "status").write_text("connected\n")
+    (d / "modes").write_text("garbage\n")
+    assert (hardware.detect_scanout_mib(tmp_path)
+            == hardware._RESERVE_SCANOUT_FALLBACK_MIB)
+
+
+def test_loaded_model_mib_counts_loaded_gpu_models_once():  # §SPEC_SPECIFICATION_DETECTION
+    payload = {"data": [
+        {"id": "chat-a", "status": {"value": "loaded"},
+         "meta": {"llamaswap": {"type": "model"},
+                  "packing": {"vram_mib": 20000}}},
+        {"id": "chat-a:t", "status": {"value": "loaded"},
+         "meta": {"llamaswap": {"type": "alias", "modelID": "chat-a"},
+                  "packing": {"vram_mib": 20000}}},
+        {"id": "embed-a", "status": {"value": "loaded"},
+         "meta": {"llamaswap": {"type": "model"},
+                  "packing": {"device": "cpu", "ram_mib": 900}}},
+        {"id": "idle-a", "status": {"value": "unloaded"},
+         "meta": {"llamaswap": {"type": "model"},
+                  "packing": {"vram_mib": 9000}}},
+    ]}
+    assert hardware.loaded_model_mib(payload) == 20000
+
+
+def test_other_use_precedence():  # §SPEC_SPECIFICATION_DETECTION
+    assert hardware.other_use_mib(6144, 1437, 0) == (6144, "explicit")
+    assert hardware.other_use_mib(None, 1437, 400) == (1037, "measured")
+    assert hardware.other_use_mib(None, None, 0) == (None, "buckets")
+    assert hardware.other_use_mib(None, 400, 1000) == (0, "measured")
 
 
 
@@ -377,35 +432,42 @@ def test_from_args_cli_baseline_beats_yaml():  # §SPEC_SPECIFICATION_ALLOCATION
     assert p.baseline_mb == 2 * 1024
 
 
-def test_from_args_unified_folds_default_system_reserve(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
+def test_from_args_unified_sets_default_system_knob(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
+    monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: None)
     p = GpuProfile.from_args()
-    assert p.baseline_mb == max(0, _UNIFIED_SYSTEM_RESERVE_DEFAULT - _RESERVE_SYSTEM)
+    assert p.baseline_mb == 0
+    assert p.unified_system_mb == _UNIFIED_SYSTEM_RESERVE_DEFAULT
 
 
 def test_from_args_unified_system_knob_cli_beats_yaml(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
+    monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: None)
     p = GpuProfile.from_args(unified_system_mb="16G",
                              yaml_hw={"unified_system_mb": "32G"})
-    assert p.baseline_mb == 16 * 1024 - _RESERVE_SYSTEM
+    assert p.unified_system_mb == 16 * 1024
 
 
 def test_from_args_explicit_baseline_disables_unified_folding(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
+    monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: None)
     p = GpuProfile.from_args(baseline="2G")
     assert p.baseline_mb == 2 * 1024
+    assert p.unified_system_mb is None
 
 
 
-def test_detect_discrete_keeps_measured_baseline(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
+def test_detect_discrete_reports_measured_other_use(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (24576, False))
     monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: 777)
     p = GpuProfile.detect()
-    assert (p.vram_mb, p.baseline_mb) == (24576, 777)
+    assert (p.vram_mb, p.other_use_mib, p.other_use_source) == (
+        24576, 777, "measured")
 
 
-def test_detect_unified_folds_system_reserve(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
+def test_detect_unified_sets_system_knob(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
     monkeypatch.setattr(hardware, "_detect_pool_mb", lambda: (122880, True))
-    monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: 0)
+    monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: None)
     p = GpuProfile.detect()
-    assert p.baseline_mb == max(0, _UNIFIED_SYSTEM_RESERVE_DEFAULT - _RESERVE_SYSTEM)
+    assert p.baseline_mb == 0
+    assert p.unified_system_mb == _UNIFIED_SYSTEM_RESERVE_DEFAULT

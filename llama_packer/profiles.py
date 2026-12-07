@@ -16,6 +16,7 @@ import re
 from llama_packer import ids, roles, utils
 from llama_packer.endpoints import EMBEDDINGS, RERANK
 from llama_packer.consts import DEFAULT_SACRIFICE_ORDER, _MIN_AGENTIC_CTX
+from llama_packer.consts import _MEMORY_MARGIN_MIB
 from llama_packer.tasks import validate_short_ids
 
 logger = logging.getLogger(__name__)
@@ -65,9 +66,9 @@ _MATRIX_KEYS = {
 _POOL_KEYS = {"vram", "spare"}
 _CAPACITY_KEYS = {"pp_tps", "drive_mbps"}
 _HARDWARE_KEYS = {
-    "vram", "baseline_mb", "unified_system_mb", "gpu_family",
-    "memory_margin", "fast_storage", "host_pool", "system_ram",
-    "host_pressure", "cgroup_dir",
+    "vram", "baseline_mb", "baseline_measure", "unified_system_mb",
+    "gpu_family", "memory_margin_mib", "fast_storage", "host_pool",
+    "system_ram", "host_pressure", "cgroup_dir",
 }
 _BACKEND_KEYS = {
     "llama_server": {"bin", "args", "batch", "ubatch"},
@@ -239,8 +240,17 @@ def check_profiles(cfg: dict) -> list[str]:  # §PROFILES_AUTHORING_PROFILES_YAM
 
     _check_mapping(problems, "capacity", cfg.get("capacity"),
                    known=_CAPACITY_KEYS)
-    _check_mapping(problems, "hardware", cfg.get("hardware"),
-                   known=_HARDWARE_KEYS)
+    hardware = _check_mapping(problems, "hardware", cfg.get("hardware"),
+                              known=_HARDWARE_KEYS)
+    margin = hardware.get("memory_margin_mib")
+    if margin is not None and (isinstance(margin, bool)
+                               or not isinstance(margin, int)
+                               or margin < 0):
+        problems.append("hardware.memory_margin_mib: must be a non-negative "
+                        "integer")
+    measure = hardware.get("baseline_measure")
+    if measure is not None and not isinstance(measure, bool):
+        problems.append("hardware.baseline_measure: must be a boolean")
 
     if cfg.get("device_roles") is not None:
         problems.append("device_roles: retired; put device: on the role "
@@ -300,6 +310,18 @@ class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
         :class:`llama_packer.tasks.TaskCatalogue`.
         """
         return self.tasks_list
+
+    @property
+    def memory_margin_mib(self) -> int:
+        """Fixed MiB added to the VRAM reserve (``hardware.memory_margin_mib``)."""
+        raw = (self._cfg.get("hardware") or {}).get("memory_margin_mib")
+        if raw is None:
+            return _MEMORY_MARGIN_MIB
+        try:
+            value = int(raw)
+        except (TypeError, ValueError):
+            return _MEMORY_MARGIN_MIB
+        return value if value >= 0 else _MEMORY_MARGIN_MIB
 
     # ── fleet-wide defaults ──
 

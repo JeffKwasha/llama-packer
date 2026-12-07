@@ -149,8 +149,9 @@ Unified-memory hosts (NVIDIA GB10/DGX Spark, Apple Silicon, Intel integrated) re
 `N/A` from `nvidia-smi`, so detection uses total system RAM as the pool and
 reserves a fixed system slice (`hardware.unified_system_mb`, default 8 GiB) —
 not 50% of RAM, since these machines exist to run models. The knob folds into
-the reserve (reserve = exactly the knob, not knob + fixed 2 GiB); override per
-host via `profiles.yaml` `hardware.unified_system_mb` or `--unified-system-mb`.
+the reserve (reserve = the knob plus `margin_mib`, not knob + fixed 2 GiB);
+override per host via `profiles.yaml` `hardware.unified_system_mb` or
+`--unified-system-mb`.
 It is a guesstimate, not a measurement: in-use memory on a unified host already
 includes the slices we reserve, so used-vs-free is not counted twice.
 
@@ -292,8 +293,8 @@ is `--kv-unified-per-slot X` (shared pool `parallel * X`) and
 already, so no flag translation is needed there.
 
 ```
-reserve = RESERVE_SYSTEM(1024) + max(RESERVE_VIDEO(1024), baseline_mb)
-available = (vram_total - reserve - spare) / (1 + memory_margin)
+reserve = other_use_mib + margin_mib
+available = vram_total - reserve - spare
 remaining = available - model_mib - compute_mib        # includes companions
 X_max = (remaining - p*D) / (c*p)                      # affine solve
 X = floor(X_max / CTX_ROUND_TO) * CTX_ROUND_TO             # round down to 8192 boundary
@@ -304,11 +305,55 @@ X = min(X, max_context)                                    # cap at CLI --max-co
 ```
 
 If the design context fits (`(c*design + D) * p ≤ remaining`), it is used
-directly without scaling down. `memory_margin` (profiles.yaml
-`hardware.memory_margin`, default 0.01) inflates every measured term so
-measurement residual errs toward reserving more.
+directly without scaling down.
 
-`baseline_mb` is the VRAM already consumed by the driver/compositor/other processes. It is **opt-in**: set via `--baseline` or `profiles.yaml` `hardware.baseline_mb`, and defaults to **0**. The fixed `_RESERVE_VIDEO` (1024 MiB) already covers driver/compositor overhead, so auto-detection of `used_vram` is intentionally NOT performed — llama-swap keeps model servers loaded, and counting that usage would make the budget assume a blank GPU and collapse every context to the minimum. The effective reserve is the fixed system reserve (1024) plus the larger of the fixed video reserve (1024) and any explicit `baseline_mb`. `--spare` is subtracted on top of this reserve. CPU-placed models (`device: cpu`) are excluded from VRAM budgeting entirely: they charge `ram` and solve inside the role's host allocation (§Host pool).
+`other_use_mib` is total non-model VRAM (driver, scanout, compositor, other
+tenants), from the first available source:
+
+| Source | Value | When |
+|---|---|---|
+| explicit | `hardware.baseline_mb` / `--baseline`, a TOTAL other-use figure | whenever set |
+| measured | used VRAM (`amd-smi`/`nvidia-smi`) minus loaded llama-swap model rows, clamped at 0 | default, `hardware.baseline_measure` not false |
+| buckets | driver 256 + compositor 512 + detected scanout | no explicit baseline and no measurement |
+
+The measured sum counts `packing.vram_mib` over `/v1/models` rows that are
+`loaded` and of `meta.llamaswap.type == model`, deduping aliases by canonical
+id; CPU models contribute 0. It is read once at pack start, before any
+measurement server starts. An unreachable llama-swap assumes 0 loaded models
+with a warning naming the endpoint; `LLAMA_SWAP_URL` overrides
+`http://127.0.0.1:8123`. Scanout is triple-buffered
+(`width*height*4*3`) over connected DRM displays; no connected display is 0,
+and any read failure falls back to 64 MiB.
+
+`margin_mib` defaults to 256; `profiles.yaml` `hardware.memory_margin_mib`
+overrides it. The margin is counted exactly once per pool construction, never
+per model, per role, or per set: charges everywhere are raw measured values
+and no inflation exists anywhere in the code. It covers allocator/driver
+overhead outside llama.cpp's own buffers, measured at 88 MiB on a 28975 MiB
+allocation (Vulkan/radv, this fleet) — a fixed per-pool allowance because
+that overhead does not scale proportionally with pool size; 256 MiB is
+roughly 3x the measured overhead. The host pool carries no margin: the host
+budget is a conservative auto-derived cap with its own headroom, and the
+margin is a VRAM allocator allowance only.
+
+Requirements are requirements: the reserve is measured or declared, never
+scaled to fit the card. A card too small for reserve + spare fails at pack
+time by design (the degenerate-budget guard).
+
+`baseline_mb` is the operator's total non-model VRAM. It is set via
+`--baseline` or `profiles.yaml` `hardware.baseline_mb`, and defaults to
+**0**, which keeps the measured or bucket estimate. It is for known
+allocations by non-model tenants (another application permanently holding X
+MiB); variable desktop tenants (compositor growth, browser GPU processes)
+are covered by `spare` or an updated baseline, not by the fixed buckets.
+Measuring `used_vram` at pack start is safe because the loaded model servers
+are subtracted from it; counting them would make the budget assume a blank
+GPU and collapse every context to the minimum. `--spare` is subtracted on top
+of the reserve. On a unified host reserve = `unified_system_mb` + `margin_mib`
+(the knob bundles driver, scanout and compositor RAM by definition), and
+used-vs-free cannot attribute slices there. CPU-placed models
+(`device: cpu`) are excluded from VRAM budgeting entirely: they charge `ram`
+and solve inside the role's host allocation (§Host pool).
 
 **Design context:** When the affine pair is measured, it uses the model's GGUF architectural context length as the reference point (or sidecar `context_length`, or 32768 default). Sidecar `context_length` is the model's **design maximum** — a ceiling applied when serving (line 255), never a floor. The served size is solved from the VRAM budget, the task's demand and `parallel_power`; `min_context:` is the key that states a floor. Reading `context_length` as a pin (its own floor) made a 262144 design max an unreachable floor, forced the model to parallel 1, and left the only remedy editing the sidecar — rewriting a claim about the model to express an operating decision. If the design context fits within the remaining budget, it is used directly without scaling down.
 
@@ -378,7 +423,7 @@ When an explicit reservation (`--spare`, `--baseline`, or their `profiles.yaml` 
 - **Vision is a rung, not a fallback.** There is no "vision → text" retry and
   no companion to suppress: the shed order already decides whether dropping the
   projector is worth it, and a rung that does not fit is simply not a candidate.
-- **Squeeze description note.** When the solve flags `vram_squeezed` and serves strictly below the model's design context *and* the reservation is user-declared — `spare_mb > 0` (pool-adjusted) or `baseline_mb > _RESERVE_VIDEO` (1024 MiB floor) — the entry description gains a trailing note: `(over configured VRAM limits — serving at X of Y design tokens; re-run without --spare/--baseline for full context)`. Equal-to-design solves stay silent (no "serving at N of N"), and a baseline at or below the fixed floor never fires (it is already covered by the reserve). With no reservation, no note is emitted.
+- **Squeeze description note.** When the solve flags `vram_squeezed` and serves strictly below the model's design context *and* the reservation is user-declared — `spare_mb > 0` (pool-adjusted) or an explicit `baseline_mb > 0` — the entry description gains a trailing note: `(over configured VRAM limits — serving at X of Y design tokens; re-run without --spare/--baseline for full context)`. Equal-to-design solves stay silent (no "serving at N of N"). With no reservation, no note is emitted.
 - **Degenerate refusal.** If `vram_total − reserve − spare ≤ 0`, the run fatals *before* any VRAM work (exit 1) and does **not** overwrite an existing `config.yaml`. Same guard applies when the reservation leaves zero model entries.
 
 The top-level `ttl` is 3600 seconds. llama-swap unloads a model after that
@@ -429,11 +474,12 @@ appear in the emitted config.
 available(pool) = physical(pool) − (measured reserve + spare)
 ```
 
-- The measured reserve is the OS plus driver/compositor/scanout floor. The
-  fixed system reserve is 1024 MiB and the video reserve is the larger of
-  1024 MiB and `hardware.baseline_mb`; a unified host uses
-  `hardware.unified_system_mb`. Detection of `used_vram` is deliberately off:
-  the servers it would count are the ones this packer starts.
+- The VRAM reserve is `other_use_mib + margin_mib` (formula §Context
+  calculation formula): total non-model VRAM from an explicit baseline, a
+  pack-start measurement net of loaded model servers, or the
+  driver/compositor/scanout buckets, plus one 256 MiB allocator margin per
+  pool construction. It is never scaled to fit the card. The host pool has no
+  margin term.
 - `spare` is the operator's addition, one value per pool
   (`pools.<id>.spare`), or the fleet `spare` when the pool has none.
 - `default` is the GPU pool and `ram` the host pool. A serving's cost is a
@@ -2066,8 +2112,10 @@ report — every write it withheld — *is* the output of the run.
 | `_CTX_ROUND_TO` | 8192 | Round context size down to nearest boundary |
 | `_MIN_CTX_SIZE` | 4096 | Hard floor for context size |
 | `_MIN_AGENTIC_CTX` | 131072 | Min useful chat context; mmproj dropped below this (`--min-context`) |
-| `_RESERVE_SYSTEM` | 1024 | MB reserved for OS/driver/scratch buffers |
-| `_RESERVE_VIDEO` | 1024 | MB reserved for GPU video output framebuffer |
+| `_RESERVE_DRIVER_MIB` | 256 | Fixed driver/kernel VRAM allowance (ring buffers, doorbells, carveout, firmware) |
+| `_RESERVE_COMPOSITOR_MIB` | 512 | Fixed idle desktop surface allowance |
+| `_RESERVE_SCANOUT_FALLBACK_MIB` | 64 | Scanout when `/sys/class/drm` cannot be read (else detected) |
+| `_MEMORY_MARGIN_MIB` | 256 | Allocator/driver overhead outside llama.cpp buffers, added once per pool |
 
 In `llama_packer/utils.py`; the companion/MTP and cache-precision constants are in `llama_packer/vram.py` / `utils.py`:
 

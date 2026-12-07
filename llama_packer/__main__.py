@@ -17,6 +17,7 @@ from pathlib import Path
 
 import yaml
 
+from llama_packer import allocation
 from llama_packer import Model, __version__, find_bin_dir, ids, utils
 from llama_packer import model as _modelmod
 from llama_packer.hardware import GpuProfile, HostProfile, detect_gpu_vendor
@@ -31,7 +32,7 @@ from llama_packer.utils import (
 )
 from llama_packer import roles
 from llama_packer.consts import (
-    _MIN_AGENTIC_CTX, _MEMORY_MARGIN, _RESERVE_SYSTEM, _RESERVE_VIDEO,
+    _MIN_AGENTIC_CTX,
     VLLM_DEFAULT_IMAGE, VLLM_DEFAULT_BIN, VLLM_DEFAULT_DOCKER_ARGS,
     VLLM_DEFAULT_CONTAINER_PORT, VLLM_DEFAULT_GPU_MEM_UTIL,
 )
@@ -851,7 +852,10 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
         template_vars["gpu_mem_util"] = str(vllm_cfg["gpu_mem_util"])
     else:
         spare_mb = Profiles(profiles_cfg).global_spare_mb(args.spare, gpu.vram_mb)
-        reserve = _RESERVE_SYSTEM + max(_RESERVE_VIDEO, gpu.baseline_mb)
+        reserve = allocation.vram_reserve_mib(
+            gpu.other_use_mib,
+            Profiles(profiles_cfg).memory_margin_mib, gpu.scanout_mib,
+            gpu.unified_system_mb)
         available = gpu.vram_mb - reserve - spare_mb
         if gpu.vram_mb > 0:
             util = max(0.0, min(1.0, available / gpu.vram_mb))
@@ -869,30 +873,26 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
     # working config is never overwritten by an empty one.
     spare_check_mb = Profiles(profiles_cfg).global_spare_mb(args.spare,
                                                             gpu.vram_mb)
-    reserve_check = _RESERVE_SYSTEM + max(_RESERVE_VIDEO, gpu.baseline_mb)
+    reserve_check = allocation.vram_reserve_mib(
+        gpu.other_use_mib,
+        Profiles(profiles_cfg).memory_margin_mib, gpu.scanout_mib,
+        gpu.unified_system_mb)
     available_check = gpu.vram_mb - reserve_check - spare_check_mb
     if gpu.vram_mb > 0 and available_check <= 0:
-        fatal("VRAM budget exhausted: %d MiB total - %d MiB reserve - "
-              "%d MiB spare = %d MiB available. Nothing can load; "
-              "not overwriting the existing config. Reduce --spare or "
-              "--baseline.",
-              gpu.vram_mb, reserve_check, spare_check_mb,
+        fatal("VRAM budget exhausted: %d MiB total - %d MiB reserve "
+              "(other_use %d %s + margin %d) - %d MiB spare = %d MiB "
+              "available. Nothing can load; not overwriting the existing "
+              "config. Reduce --spare, set an explicit baseline, or change "
+              "the hardware entry.",
+              gpu.vram_mb, reserve_check,
+              (gpu.other_use_mib if gpu.other_use_mib is not None
+               else allocation.bucket_other_use_mib(gpu.scanout_mib)),
+              gpu.other_use_source,
+              Profiles(profiles_cfg).memory_margin_mib, spare_check_mb,
               int(available_check))
 
     # Build config (progress bar appears only once the denominator is
     # known — total=len(models); without rich / non-TTY it is a no-op).
-    # Memory margin: inflate every measured term so the affine residual
-    # errs toward reserving more (profiles.yaml hardware.memory_margin).
-    margin = _MEMORY_MARGIN
-    raw_margin = (profiles_cfg.get("hardware") or {}).get("memory_margin")
-    if raw_margin is not None:
-        try:
-            margin = float(raw_margin)
-            if margin < 0:
-                raise ValueError
-        except (TypeError, ValueError):
-            fatal("profiles.yaml hardware.memory_margin: %r is not a "
-                  "non-negative number", raw_margin)
     cap_cfg = Profiles(profiles_cfg).capacity_cfg
     drive_mbps = int(cap_cfg.get("drive_mbps") or _drive_speed(models, args))
     try:
@@ -911,9 +911,12 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
             spare=args.spare, max_context=max_ctx,
             matrix_cfg=matrix_cfg,
             baseline_mb=gpu.baseline_mb,
+            scanout_mib=gpu.scanout_mib,
+            unified_system_mb=gpu.unified_system_mb,
+            other_use_mib=gpu.other_use_mib,
+            other_use_source=gpu.other_use_source,
             min_context=min_ctx if min_ctx is not None else _MIN_AGENTIC_CTX,
             min_context_explicit=min_ctx is not None,
-            memory_margin=margin,
             host_pool_mb=host.pool_mb,
             drive_mbps=drive_mbps,
             pp_tps=pp_tps,

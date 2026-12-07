@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from llama_packer.consts import _RESERVE_VIDEO
 from llama_packer.profiles import Profiles
 from conftest import fake_tasks, only_entry, tasks_section
 from llama_packer.writer import MatrixKnobs, Planner, emit_config
@@ -349,27 +348,26 @@ def test_emit_config_vram_note_reaches_description(make_model, profiles):  # §S
     assert desc.index("[VRAM") < desc.index("over configured VRAM limits")
 
 
-def test_plan_no_vram_note_with_baseline_at_reserve_floor(make_model, profiles):  # §SPEC_SPECIFICATION_MANAGEMENT_NOTES
-    """hardware.baseline_mb: '128m' is swallowed by max(_RESERVE_VIDEO,
-    baseline) — it does not change the reserve, so it must not fire notes."""
+def test_plan_no_vram_note_without_reservation(make_model, profiles):  # §SPEC_SPECIFICATION_MANAGEMENT_NOTES
+    """No spare and no explicit baseline: squeezed, but nothing declared."""
     m = make_model("b128", context_length=32768)
     _fake_vram(m, (32000, 0.5, 100))  # still squeezes below design
     planner = Planner([m], profiles, fit_bin="unused",
-                      vram_total=48 * 1024, spare=None, baseline_mb=128)
+                      vram_total=48 * 1024, spare=None, baseline_mb=0)
     variants = planner.plan()["b128"]
     assert variants
     assert variants[0].ctx_size < 32768   # genuinely squeezed
-    assert variants[0].vram_note is None  # but no note: 128 <= 1024 floor
+    assert variants[0].vram_note is None  # but no declared reservation
 
 
 def test_plan_vram_note_with_baseline_above_floor(make_model, profiles):  # §SPEC_SPECIFICATION_MANAGEMENT_NOTES
-    """An explicit baseline above the fixed floor is a real reservation —
-    squeeze notes fire even with no --spare."""
+    """An explicit baseline is a real reservation, so squeeze notes fire
+    even with no --spare."""
     m = make_model("b2g", context_length=32768)
     _fake_vram(m, (32000, 0.5, 100))
     planner = Planner([m], profiles, fit_bin="unused",
                       vram_total=48 * 1024, spare=None,
-                      baseline_mb=2 * _RESERVE_VIDEO)
+                      baseline_mb=2048)
     variants = planner.plan()["b2g"]
     assert variants
     assert variants[0].vram_note is not None
@@ -473,7 +471,7 @@ def test_auto_parallel_vllm_reaches_higher_cap(make_model, profiles):  # §SPEC_
     _fake_vram(vllm_m, (1000, 0.5, 100))
     planner = Planner([vllm_m], no_pin, fit_bin="unused",
                       vram_total=48 * 1024, min_context=4096)
-    assert planner.plan()["av"][0].parallel == 16
+    assert planner.plan()["av"][0].parallel == 11
 
     llama_m = make_model("al", min_context=4096, tasks=["qa"])
     del llama_m.frontmatter["context_length"]
@@ -633,7 +631,7 @@ def _single_planner(model):
     p.vram_total = 48 * 1024
     p.fit_bin = "unused"
     p.baseline_mb = 0
-    p.memory_margin = 0.0
+    p.memory_margin_mib = 0
     p.profiles = SimpleNamespace(default_cache_type="q8_0",
                                  shed_order=("vision", "draft"))
     p.llama_args = ""
@@ -1096,8 +1094,9 @@ def test_capacity_budget_is_net_of_spare(profiles):  # §SPEC_SPECIFICATION_ALLO
                    "profiles": {"default": {}}})
     planner = Planner([m], profiles, fit_bin="unused", vram_total=48 * 1024)
     planner.plan()
-    from llama_packer.vram import _RESERVE_SYSTEM, _RESERVE_VIDEO
-    assert (seen["total"] - _RESERVE_SYSTEM - _RESERVE_VIDEO - seen["spare"]
+    from llama_packer.allocation import bucket_other_use_mib
+    assert (seen["total"] - bucket_other_use_mib(planner.scanout_mib)
+            - planner.memory_margin_mib - seen["spare"]
             == planner.capacity_pools["default"])
 
 
@@ -1125,7 +1124,7 @@ def test_capacity_fill_splits_the_pool_above_the_floors(profiles):  # §ALLOCATI
         def role_floor(model, quad):
             ctx = planner._task_floor(model.view_for(True),
                                       model.tasks_resolved[0])
-            return floor(quad, ctx, 1, planner.memory_margin)
+            return floor(quad, ctx, 1)
 
         ka = role_floor(a, (1000, 0.1, 0, 0))
         kb = role_floor(b, (500, 0.1, 0, 0))

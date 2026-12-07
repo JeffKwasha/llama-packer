@@ -34,11 +34,9 @@ from llama_packer.consts import (
     _KV_CACHE_BYTES,
     _LLAMA_CPP_DEFAULT_BATCH,
     _LLAMA_CPP_DEFAULT_UBATCH,
-    _MEMORY_MARGIN,
     _MIN_AGENTIC_CTX,
     _MIN_CTX_SIZE,
-    _RESERVE_SYSTEM,
-    _RESERVE_VIDEO,
+    _RESERVE_SCANOUT_FALLBACK_MIB,
 )
 from llama_packer import allocation, ids, roles
 from llama_packer.profiles import Profiles
@@ -1278,9 +1276,12 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         max_context: int | None = None,
         matrix_cfg: dict | None = None,
         baseline_mb: int = 0,
+        scanout_mib: int = _RESERVE_SCANOUT_FALLBACK_MIB,
+        unified_system_mb: int | None = None,
+        other_use_mib: int | None = None,
+        other_use_source: str = "buckets",
         min_context: int = _MIN_AGENTIC_CTX,
         min_context_explicit: bool = False,
-        memory_margin: float = _MEMORY_MARGIN,
         llama_args: str = "",
         host_pool_mb: int | None = None,
         progress_cb=None,
@@ -1303,9 +1304,16 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         self.tasks = TaskCatalogue.from_cfg(
             getattr(profiles, "tasks_cfg", None))
         self.baseline_mb = baseline_mb
+        self.scanout_mib = scanout_mib
+        self.unified_system_mb = unified_system_mb
+        self.other_use_mib = (other_use_mib if other_use_mib is not None
+                              else (baseline_mb or None))
+        self.other_use_source = (other_use_source if other_use_mib is not None
+                                 else ("explicit" if self.other_use_mib
+                                       is not None else "buckets"))
         self.min_context = min_context
         self.min_context_explicit = min_context_explicit
-        self.memory_margin = memory_margin
+        self.memory_margin_mib = profiles.memory_margin_mib
         self.ledger = PoolLedger(vram_total, self.profiles.pools_cfg)
         # ``pools.ram.spare`` is the host-pool equivalent of the GPU spare:
         # keep that much out of both the ledger and the emitted pool.
@@ -1318,7 +1326,9 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         # used (total minus reserve and spare); the host limit is the
         # detected/declared host pool.  One size-1 pool per scheduling role
         # makes "one served entry per role" a capacity constraint.
-        reserve = _RESERVE_SYSTEM + max(_RESERVE_VIDEO, baseline_mb)
+        reserve = allocation.vram_reserve_mib(
+            self.other_use_mib, self.memory_margin_mib, scanout_mib,
+            unified_system_mb)
         spare_mb = profiles.global_spare_mb(self.spare, vram_total)
         default_spare = self.ledger.spare_for("default", spare_mb)
         pools: dict[str, int] = {}
@@ -1330,6 +1340,14 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         for role in roles.names():
             pools[role] = 1
         self.capacity_pools = pools
+        logger.info(
+            "pools: VRAM %d MiB total = reserve %d (other_use %d %s "
+            "+ margin %d) + spare %d -> %d available; RAM %d MiB",
+            vram_total, reserve,
+            (self.other_use_mib if self.other_use_mib is not None
+             else allocation.bucket_other_use_mib(scanout_mib)),
+            self.other_use_source, self.memory_margin_mib, default_spare,
+            pools.get("default", 0), pools.get("ram", 0))
         # Auction budgets for the authored sets, keyed by (role, pool).
         self.role_budget: dict[tuple[str, str], int] = {}
         self.matrix_sets_approved: dict[str, str] = {}
@@ -1368,7 +1386,10 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             baseline_mb=self.baseline_mb,
             cache_type=cache_type,
             design_ctx=design_ctx,
-            memory_margin=self.memory_margin,
+            memory_margin_mib=self.memory_margin_mib,
+            scanout_mib=self.scanout_mib,
+            unified_system_mb=self.unified_system_mb,
+            other_use_mib=self.other_use_mib,
             llama_args=measurement_args(self.profiles, model,
                                         self.llama_args, profile,
                                         ctx_size=served_ctx(model, self.tasks)),
@@ -1699,13 +1720,12 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                                 else ((min_ctx + _CTX_ROUND_TO - 1)
                                       // _CTX_ROUND_TO) * _CTX_ROUND_TO)
                 need = allocation.floor_mb(
-                    quad, served_floor, task.min_parallel or 1,
-                    self.memory_margin)
+                    quad, served_floor, task.min_parallel or 1)
                 if need > best:
                     best, best_task = need, task
             if best == 0:
                 best = allocation.floor_mb(
-                    quad, _MIN_CTX_SIZE, 1, self.memory_margin)
+                    quad, _MIN_CTX_SIZE, 1)
             previous = role_floor[pool].get(m.role, 0)
             if best > previous:
                 role_source[(m.role, pool)] = (
@@ -2012,8 +2032,9 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                         host = self.host_pool_mb or self.vram_total
                         spare_eff = max(0, host - budget)
                     else:
-                        reserve = _RESERVE_SYSTEM + max(_RESERVE_VIDEO,
-                                                        self.baseline_mb)
+                        reserve = allocation.vram_reserve_mib(
+                            self.other_use_mib, self.memory_margin_mib,
+                            self.scanout_mib, self.unified_system_mb)
                         spare_eff = max(0, self.vram_total - reserve - budget)
                 else:
                     spare_mb = self.ledger.spare_for(pool_id, spare_mb)
@@ -2157,7 +2178,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 if (est_error is None
                         and getattr(view.vram, "vram_squeezed", False)
                         and ctx_size < context_length
-                        and (spare_mb > 0 or self.baseline_mb > _RESERVE_VIDEO)):
+                        and (spare_mb > 0 or self.baseline_mb > 0)):
                     vram_note = (
                         f"(over configured VRAM limits — serving at "
                         f"{ctx_size:,} of {context_length:,} design tokens; "
@@ -2248,22 +2269,20 @@ def served_ctx(model: Model, tasks: TaskCatalogue | None = None,  # §SPEC_SPECI
 
 
 def _capacity_fields(model: Model, variant: "Variant", pools: dict[str, int],
-                     drive_mbps: int, pp_tps: float,
-                     memory_margin: float) -> dict:
+                     drive_mbps: int, pp_tps: float) -> dict:
     """Capacity-router fields for one entry: pools it charges, eviction cost.
 
-    ``capacities`` is what llama-swap enforces; it must carry the same
-    measurement margin the solve used or the router can admit an overcommit.
-    A size-1 pool per scheduling role makes "one served entry per role" a
-    capacity constraint, so the requested model evicts its siblings without
-    any set vocabulary.
+    ``capacities`` is what llama-swap enforces, and it carries the raw
+    measured charge: the pool it is compared against already has the
+    measurement margin folded into its reserve.  A size-1 pool per
+    scheduling role makes "one served entry per role" a capacity constraint,
+    so the requested model evicts its siblings without any set vocabulary.
     """
     caps: dict[str, int] = {}
     estimate = max(1, int(model.size_mb or 0) + HOST_PROCESS_MIB)
     if model.on_cpu:
         if variant.mem_ram_mib is not None and "ram" in pools:
-            caps["ram"] = max(1, int(round(
-                variant.mem_ram_mib * (1.0 + memory_margin))))
+            caps["ram"] = max(1, int(round(variant.mem_ram_mib)))
         elif "ram" in pools:
             caps["ram"] = min(pools["ram"], estimate)
     else:
@@ -2274,12 +2293,10 @@ def _capacity_fields(model: Model, variant: "Variant", pools: dict[str, int],
             if "default" in pools:
                 caps["default"] = min(pools["default"], estimate)
         elif vram and "default" in pools:
-            caps["default"] = max(1, int(round(
-                vram * (1.0 + memory_margin))))
+            caps["default"] = max(1, int(round(vram)))
         if variant.mem_ram_mib and variant.mem_ram_mib > 0 \
                 and "ram" in pools:
-            caps["ram"] = max(1, int(round(
-                variant.mem_ram_mib * (1.0 + memory_margin))))
+            caps["ram"] = max(1, int(round(variant.mem_ram_mib)))
         elif "ram" in pools:
             caps["ram"] = min(pools["ram"], HOST_PROCESS_MIB)
     role = model.role
@@ -2313,7 +2330,6 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
                 matrix_sets: dict[str, str] | None = None,
                 drive_mbps: int = 100,
                 pp_tps: float = 1000.0,
-                memory_margin: float = _MEMORY_MARGIN,
                 task_ttl: dict[str, int] | None = None) -> EmittedConfig:
     entries: dict[str, dict] = {}
     owner: dict[str, str] = {}  # entry id → model stem (collision detection)
@@ -2405,8 +2421,7 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
                     roles.get(view.role).ttl if roles.get(view.role) else None),
             )
             entry.update(_capacity_fields(
-                view, v, capacity_pools or {}, drive_mbps, pp_tps,
-                memory_margin))
+                view, v, capacity_pools or {}, drive_mbps, pp_tps))
             if entry_id in entries:
                 raise ValueError(
                     f"duplicate entry id {entry_id!r}: model {model.stem!r} "
@@ -2497,12 +2512,11 @@ def _verify_no_overallocation(config: EmittedConfig, plan: dict,
     it is logged at ERROR, the entry is removed, and the pack still emits
     everything that does fit -- impossible to miss, not fatal.
     """
-    from llama_packer.vram import _RESERVE_SYSTEM, _RESERVE_VIDEO
-
-    reserve = _RESERVE_SYSTEM + max(_RESERVE_VIDEO, planner.baseline_mb)
+    reserve = allocation.vram_reserve_mib(
+        planner.other_use_mib, planner.memory_margin_mib,
+        planner.scanout_mib, planner.unified_system_mb)
     spare_mb = planner.profiles.global_spare_mb(planner.spare, planner.vram_total)
-    available = int((planner.vram_total - reserve - spare_mb)
-                    / (1.0 + planner.memory_margin))
+    available = int(planner.vram_total - reserve - spare_mb)
 
     by_stem = {m.stem: m for m in models}
     # entry_ids_by_stem is the emitter's own answer to "which model produced
@@ -2559,9 +2573,12 @@ def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
     max_context: int | None = None,
     matrix_cfg: dict | None = None,
     baseline_mb: int = 0,
+    scanout_mib: int = _RESERVE_SCANOUT_FALLBACK_MIB,
+    unified_system_mb: int | None = None,
+    other_use_mib: int | None = None,
+    other_use_source: str = "buckets",
     min_context: int = _MIN_AGENTIC_CTX,
     min_context_explicit: bool = False,
-    memory_margin: float = _MEMORY_MARGIN,
     host_pool_mb: int | None = None,
     drive_mbps: int = 100,
     pp_tps: float = 1000.0,
@@ -2590,8 +2607,6 @@ def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
             explicit ``--min-context`` flag (as opposed to the default): the
             explicit flag overrides the per-model floor cascade's default
             rows, the default does not.
-        memory_margin: Fraction inflated against every measured VRAM term
-            when solving (accuracy safety against measurement residual).
     """
     profiles = profiles_cfg if isinstance(profiles_cfg, Profiles) else Profiles(profiles_cfg)
 
@@ -2607,8 +2622,11 @@ def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
         max_context=max_context,
         matrix_cfg=matrix_cfg,
         baseline_mb=baseline_mb,
+        scanout_mib=scanout_mib,
+        unified_system_mb=unified_system_mb,
+        other_use_mib=other_use_mib,
+        other_use_source=other_use_source,
         min_context=min_context, min_context_explicit=min_context_explicit,
-        memory_margin=memory_margin,
         llama_args=template_vars.get("llama_args", ""),
         host_pool_mb=host_pool_mb,
         progress_cb=progress_cb,
@@ -2620,7 +2638,6 @@ def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
                                          else planner.capacity_pools),
                          matrix_sets=matrix_sets,
                          drive_mbps=drive_mbps, pp_tps=pp_tps,
-                         memory_margin=memory_margin,
                          task_ttl=_task_ttl(profiles))
     _verify_no_overallocation(config, plan, supported, planner)
     return config

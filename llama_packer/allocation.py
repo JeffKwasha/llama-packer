@@ -8,6 +8,10 @@ import re
 from collections import namedtuple
 from dataclasses import dataclass
 
+from llama_packer.consts import (_MEMORY_MARGIN_MIB, _RESERVE_COMPOSITOR_MIB,
+                                 _RESERVE_DRIVER_MIB,
+                                 _RESERVE_SCANOUT_FALLBACK_MIB)
+
 log = logging.getLogger(__name__)
 
 
@@ -200,8 +204,34 @@ def auction(budget: int, sets: dict[str, Expr], floors: dict[str, int],  # §ALL
     return alloc, unallocated
 
 
+def bucket_other_use_mib(  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
+        scanout_mib: int = _RESERVE_SCANOUT_FALLBACK_MIB) -> int:
+    """Estimated non-model VRAM: driver + compositor + scanout buckets."""
+    return _RESERVE_DRIVER_MIB + _RESERVE_COMPOSITOR_MIB + scanout_mib
+
+
+def vram_reserve_mib(  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
+        other_use_mib: int | None = None,
+        margin_mib: int = _MEMORY_MARGIN_MIB,
+        scanout_mib: int = _RESERVE_SCANOUT_FALLBACK_MIB,
+        unified_system_mb: int | None = None) -> int:
+    """VRAM reserve for one pool construction.
+
+    Unified: the system knob (which bundles driver, scanout and compositor
+    RAM) plus the margin.  Discrete: total non-model VRAM (measured,
+    declared, or the driver/compositor/scanout buckets) plus the margin.
+    Requirements are requirements: the reserve is never scaled down to fit
+    the card.
+    """
+    if unified_system_mb is not None:
+        return unified_system_mb + margin_mib
+    other = (other_use_mib if other_use_mib is not None
+             else bucket_other_use_mib(scanout_mib))
+    return other + margin_mib
+
+
 def floor_mb(quad: tuple[int, float, float, int], min_context: int,  # §ALLOCATION_ALLOCATION_FLOOR
-             min_parallel: int, margin: float = 0.0) -> int:
+             min_parallel: int) -> int:
     """One serving's floor in MiB from its affine quad.
 
     ``quad`` is ``(model_mib, kv_per_token, slot_mib, compute_mib)``.
@@ -209,17 +239,16 @@ def floor_mb(quad: tuple[int, float, float, int], min_context: int,  # §ALLOCAT
     model_mib, kv, slot, compute = quad
     raw = (model_mib + compute + kv * min_context * min_parallel
            + slot * min_parallel)
-    return math.ceil(raw * (1.0 + margin))
+    return math.ceil(raw)
 
 
-def role_floors(entries: dict[str, list[tuple]], margin: float = 0.0  # §ALLOCATION_ALLOCATION_FLOOR
-                ) -> dict[str, int]:
+def role_floors(entries: dict[str, list[tuple]]) -> dict[str, int]:  # §ALLOCATION_ALLOCATION_FLOOR
     """Per-role floor: the maximum floor of the role's model/task pairs.
 
     ``entries`` maps a role to ``(quad, min_context, min_parallel)`` triples.
     """
     return {
-        role: max(floor_mb(quad, ctx, parallel, margin)
+        role: max(floor_mb(quad, ctx, parallel)
                   for quad, ctx, parallel in demands)
         for role, demands in entries.items()
     }

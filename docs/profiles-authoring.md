@@ -368,10 +368,11 @@ Physical overrides for the pool and host budget.
 ```yaml
 hardware:
   vram: 48G
-  baseline_mb: 512m
+  baseline_mb: 512m        # TOTAL other-use; replaces the measured value
+  baseline_measure: true   # read used VRAM at pack start (default true)
   unified_system_mb: 8192
   gpu_family: rdna4
-  memory_margin: 0.04
+  memory_margin_mib: 256
   fast_storage: /mnt/@/ssd_ai
   host_pool: auto
   system_ram: 64G
@@ -380,8 +381,13 @@ hardware:
 ```
 
 `vram`, `baseline_mb`, `unified_system_mb`, `gpu_family`, and
-`memory_margin` are the commonly used ones; `host_*`, `system_ram`, and
+`memory_margin_mib` are the commonly used ones; `host_*`, `system_ram`, and
 `cgroup_dir` tune the RAM pool for `device: cpu` models.
+`baseline_mb` is a total non-model VRAM figure (driver, scanout, compositor,
+other tenants), not a video-slice add-on. `baseline_measure: false` turns off
+the pack-start used-VRAM read, leaving the buckets.
+`memory_margin_mib` (default 256) is added to the VRAM reserve once, never per
+model or per set; the host pool has no margin.
 
 ### overrides: `overrides`
 

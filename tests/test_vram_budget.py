@@ -467,7 +467,7 @@ def test_solve_context_slot_mib_charged_per_slot(make_model):  # §SPEC_SPECIFIC
 def test_solve_context_floors_at_min(make_model, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     import logging
 
-    fm = {"model_mib": 30000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
+    fm = {"model_mib": 32000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
           "compute_mib": 0, "cache_type": "q8_0",
           "source": "llama-server", "shape": ""}
     model = make_model("c", **{"derived": fm})
@@ -478,12 +478,12 @@ def test_solve_context_floors_at_min(make_model, caplog):  # §SPEC_SPECIFICATIO
     # the verdict (the model cannot load — the planner disables it).
     msg = next(r.message for r in caplog.records
                if "need" in r.message and "budget" in r.message)
-    assert "30000" in msg          # needs MiB
-    assert "29696" in msg          # budgeted MiB (32768 - 2048 - 1024)
+    assert "32000" in msg         # needs MiB
+    assert "30912" in msg         # budgeted MiB (32768 - 832 - 1024)
     assert "cannot load" in msg
     # The budget verdict is recorded for the planner's gating check.
     assert model.vram.over_budget_reason is not None
-    assert "30000" in model.vram.over_budget_reason
+    assert "32000" in model.vram.over_budget_reason
     assert model.vram.vram_squeezed is False
 
 
@@ -589,14 +589,15 @@ def test_solve_context_flags_reset_between_calls(make_model, fit_params_block): 
     assert ctx >= _MIN_CTX_SIZE
 
 
-def test_solve_context_memory_margin_shrinks_ctx(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
+def test_solve_context_memory_margin_mib_shrinks_ctx(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     fm = {"model_mib": 50000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
           "compute_mib": 1000, "cache_type": "q8_0", "source": "llama-server", "shape": ""}
     model = make_model("mm", **{"derived": fm})
-    plain = model.vram.solve_context(65536, fit_bin="unused", memory_margin=0.0)
-    margined = model.vram.solve_context(65536, fit_bin="unused", memory_margin=0.01)
-    # available = 63520 (plain) vs 63520/1.01 = 62891.1 (margined)
-    # plain: remaining 12520 -> 25040 -> 24576; margined: 11891 -> 23782 -> 20480
+    plain = model.vram.solve_context(65536, fit_bin="unused", memory_margin_mib=0)
+    margined = model.vram.solve_context(65536, fit_bin="unused",
+                                        memory_margin_mib=2048)
+    # available = 64704 (plain) vs 62656 (832 buckets + 2048 MiB)
+    # plain: remaining 13704 -> 27408 -> 24576; margined: 11656 -> 23312 -> 20480
     assert plain == 24576
     assert margined == 20480
 
@@ -820,8 +821,8 @@ def test_solve_context_image_floor_unaffordable_warns(make_model, tmp_path, capl
     with caplog.at_level(logging.WARNING):
         ctx = model.view_for(True).vram.solve_context(
             32768, fit_bin="unused", include_mmproj=True)
-    # floor 16384 > affordable 9140: ctx raised to what fits (9140), warning
-    assert ctx == 9140
+    # floor 16384 > affordable 11572: ctx raised to what fits, warning
+    assert ctx == 11572
     assert any("large images may still not fit" in r.message
                for r in caplog.records)
 

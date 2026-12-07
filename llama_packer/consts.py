@@ -59,18 +59,18 @@ ESTIMATE_ERROR_REASON = (
 # VRAM reservation (MB)
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
-# Fixed base the OS/driver/compositor holds before any model loads: 2048 MiB.
-# Variable tenants are the *slack* the operator covers with ``--spare`` /
-# ``profiles.yaml hardware.spare``.
-_RESERVE_SYSTEM = 1024
-_RESERVE_VIDEO = 1024
+# Non-model VRAM buckets (MiB), used when nothing is measured or declared:
+# driver/kernel fixed allocations (ring buffers, doorbells, carveout,
+# firmware), idle desktop surfaces, and scanout fallback when
+# /sys/class/drm cannot be read (connected displays are detected).
+_RESERVE_DRIVER_MIB = 256
+_RESERVE_COMPOSITOR_MIB = 512
+_RESERVE_SCANOUT_FALLBACK_MIB = 64
 
-# Fraction inflated against every measured VRAM term when solving, so the
-# law errs toward reserving more.  Beyond measurement residual this covers
-# the VRAM the backend allocator consumes outside llama.cpp's own buffers
-# (driver overhead, fragmentation — ~4% observed on Vulkan/radv) plus the
-# desktop/compositor.  profiles.yaml `hardware.memory_margin` overrides.
-_MEMORY_MARGIN = 0.04
+# Allocator/driver overhead outside llama.cpp's own buffers, measured at
+# 88 MiB on a 29 GB allocation (Vulkan/radv): fixed per pool, not a
+# proportion; 256 MiB is ~3x. hardware.memory_margin_mib overrides.
+_MEMORY_MARGIN_MIB = 256
 
 # Serve-shaped measurement (VramBudget llama-server pair): the pair runs at
 # min(design context, this cap) — small enough that both members fit VRAM,

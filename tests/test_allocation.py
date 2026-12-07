@@ -7,7 +7,8 @@ import logging
 import pytest
 
 from llama_packer.allocation import (PoolSchema, auction, floor_mb,
-                                     floor_of, parse, role_floors)
+                                     floor_of, parse, role_floors,
+                                     vram_reserve_mib)
 from llama_packer.roles import Share
 
 FILL = Share("fill")
@@ -169,7 +170,6 @@ def test_floor_mb_from_the_quad():  # §ALLOCATION_ALLOCATION_FLOOR
     quad = (1000, 0.1, 50, 100)
     assert floor_mb(quad, 1000, 1) == 1250
     assert floor_mb(quad, 1000, 2) == 1400
-    assert floor_mb(quad, 1000, 2, 0.04) == 1456
 
 
 def test_role_floor_is_the_maximum_model_floor():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
@@ -177,3 +177,11 @@ def test_role_floor_is_the_maximum_model_floor():  # §SPEC_SPECIFICATION_ALLOCA
     entries = {"a": [(quad, 1000, 1), (quad, 1000, 2)],
                "b": [(quad, 500, 1)]}
     assert role_floors(entries) == {"a": 1400, "b": 1200}
+
+
+def test_reserve_is_other_use_plus_one_margin():  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
+    assert vram_reserve_mib(other_use_mib=400) == 656
+    assert vram_reserve_mib(other_use_mib=1437) == 1693
+    assert vram_reserve_mib(unified_system_mb=8192) == 8448
+    assert vram_reserve_mib() == 256 + 512 + 64 + 256
+    assert vram_reserve_mib(other_use_mib=40000) == 40256

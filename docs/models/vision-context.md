@@ -178,7 +178,7 @@ Where:
 | Term | Meaning |
 |---|---|
 | `vram_total` | Total VRAM budget for this model (from `--vram` or fleet matrix) |
-| `reserve` | `_RESERVE_SYSTEM + max(_RESERVE_VIDEO, baseline_mb)` — driver/compositor overhead |
+| `reserve` | `other_use_mib + margin_mib` — total non-model VRAM plus one allocator margin, never scaled to the card |
 | `spare` | Operator-declared spare (`--spare`) |
 | `margin` | Safety margin on measured constants |
 | `model_mib` | Weights (main + mmproj if `include_mmproj`) |
