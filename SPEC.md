@@ -254,7 +254,7 @@ A measurement logs `measuring VRAM` at INFO before the subprocess starts. A
 subprocess runs and no measurement is logged.
 
 A passing probe also files a per-arch serve correction (serve truth minus the
-fit-params estimate) in the machine-local `serve-corrections.yaml`, keyed
+fit-params estimate) in the machine-local `serve-corrections.json` (llama-packer's cache dir), keyed
 `arch|cache_type|mtp`. **The `mtp` dimension is the baked-in-draft shape only**
 (`Model.mtp_baked_in`): a model with a `speculative:` companion is costed from
 file size by `effective_static` instead, so a companion witness's delta — which
@@ -2075,7 +2075,7 @@ derived:
 
 **Serve corrections.** Per-arch family rows measured by the opt-in
 `--probe-memory` (fit-params estimate vs real llama-server truth) are in
-the durable machine-local `serve-corrections.yaml` beside `profiles.yaml`
+the durable machine-local `serve-corrections.json` in llama-packer's cache dir
 (gitignored; `LLAMA_PACKER_CORRECTIONS` relocates it; the retired
 `~/.cache` JSON stays readable as a fallback). Each row records the
 witness `shape` + `ts`; rows measured under a different shape still apply

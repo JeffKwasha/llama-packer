@@ -64,13 +64,12 @@ normal pack-time path: the header-only llama-fit-params trio (~0.6 s × 3
 per model — a whole fleet re-measures in minutes, no VRAM used, no server).
 What you probably saw was the per-arch note
 
-    estimate uncorrected for arch 'qwen35' (mtp=False) — ctx/fit may
-    undercount draft and allocator terms; optional: --probe-memory qwen35 calibrates
+    estimate uncorrected for arch 'qwen35' (mtp=False) — --probe-memory qwen35 calibrates
 
 which is informational: uncalibrated arches estimate uncorrected (the
 estimate errs slightly optimistic about allocator overhead). The
-corrections are in the durable machine-local `serve-corrections.yaml`
-beside `profiles.yaml` — rows carry the witness `shape` and `ts`. Also:
+corrections are in the durable machine-local
+`serve-corrections.json` in llama-packer's cache dir (`~/.cache/llama-packer/`) — rows carry the witness `shape` and `ts`. Also:
 `llama-packer --remeasure` ignores saved blocks for one run without
 touching any files.
 
