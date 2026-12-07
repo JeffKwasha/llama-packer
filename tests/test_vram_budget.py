@@ -314,11 +314,22 @@ def test_parse_spill_mib_host_kv_is_spill():  # §SPEC_SPECIFICATION_ALLOCATION_
     assert parse_spill_mib(text) == pytest.approx(4352.00)
 
 
-def test_parse_spill_mib_cpu_map_beyond_tolerance():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
-    """CPU-mapped weights above the structural headroom = offload failure."""
+def test_parse_spill_mib_cpu_map_is_not_spill():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
+    """CPU_Mapped weights are deliberate mmap placement, whatever their size."""
+    text = """\
+0.02.680.381 I load_tensors:      Vulkan0 model buffer size = 24172.64 MiB
+0.02.680.381 I load_tensors:   CPU_Mapped model buffer size =   515.31 MiB
+0.02.680.382 I load_tensors:   CPU_Mapped model buffer size = 14648.77 MiB
+"""
+    assert parse_spill_mib(text) == 0.0
+
+
+def test_parse_spill_mib_exact_cpu_weights_beyond_tolerance():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
+    """Weights on the exact CPU device above the structural headroom spill."""
     text = """\
 0.00.437 I load_tensors:      Vulkan0 model buffer size =  8000.00 MiB
-0.24.044 I load_tensors:   CPU_Mapped model buffer size =  12000.00 MiB
+0.24.044 I load_tensors:          CPU model buffer size = 12000.00 MiB
+0.24.044 I load_tensors:   CPU_Mapped model buffer size =  6000.00 MiB
 0.28.744 I llama_kv_cache:    Vulkan0 KV buffer size =  1000.00 MiB
 """
     assert parse_spill_mib(text) == pytest.approx(12000.00 - 2048.0)

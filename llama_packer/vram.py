@@ -133,10 +133,14 @@ def parse_spill_mib(log_text: str) -> float:  # §SPEC_SPECIFICATION_MANAGEMENT_
 
     The per-run validity check for *capacity* spills: host-visible
     KV/RS pools (the pool did not fit beside whatever else holds VRAM —
-    the 2026-09-07 Dirk GTT spill) plus CPU-mapped weights beyond the
-    structural placement llama.cpp always uses on Vulkan (~1 GiB
-    observed in healthy runs).  Host compute/output staging is a normal
-    Vulkan cost and is not counted.  A ``-ngl 999`` launch that lost
+    the 2026-09-07 Dirk GTT spill) plus weights on the exact ``CPU`` device
+    beyond the structural placement llama.cpp always uses on Vulkan (~1 GiB
+    observed in healthy runs).  ``CPU_Mapped`` weights are exempt: that is
+    deliberate mmap placement (e.g. Engram per-layer embeddings, lazy with
+    or without a sidecar pin), not a capacity spill or a lost device.  The
+    device sums already exclude them, and their RAM charge lives in host
+    accounting (:func:`parse_host_buffers`).  Host compute/output staging is
+    a normal Vulkan cost and is not counted.  A ``-ngl 999`` launch that lost
     its device serves the whole-CPU shape, which this rejects as host
     KV spill — the measurement reports nothing instead of believing a
     swapped device.
@@ -180,9 +184,10 @@ def _buffer_walk(
     `_final_pass_scope` when *final_pass* — the projection double print
     the CPU backend repeats is excluded there, never on the device path
     (whose projection lines measure 0 on a real device).  Host KV/RS
-    lines double as the capacity-spill signature; CPU-mapped weight
-    lines are tracked separately (structural placement up to a
-    tolerance, offload failure beyond it).
+    lines double as the capacity-spill signature.  Only weights on the
+    exact ``CPU`` device count toward the CPU-weight spill total: a
+    ``CPU_Mapped`` buffer is deliberate mmap placement, not a spill (see
+    :func:`parse_spill_mib`), and it stays in the host sums either way.
     """
     if final_pass:
         log_text = _final_pass_scope(log_text)
@@ -204,7 +209,7 @@ def _buffer_walk(
             host[comp] += mib
             if comp in ("kv", "rs"):
                 host_kv_rs += mib
-            if comp == "weights" and dev.startswith("CPU"):
+            if comp == "weights" and dev == "CPU":
                 cpu_weights += mib
     return ({"weights": sum(weights.values()), **totals},
             host, host_kv_rs, cpu_weights)
