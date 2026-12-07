@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import time
 import traceback
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -556,6 +556,36 @@ class FitParams:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
 
 
 _CORR_WARNED: set[str] = set()
+_CORRECTIONS: dict | None = None
+
+
+def _load_corrections() -> dict:
+    """The saved serve-correction rows, loaded once per process."""
+    global _CORRECTIONS
+    if _CORRECTIONS is None:
+        path = gpu_state.cache_dir() / "serve-corrections.json"
+        try:
+            data = json.loads(path.read_text()) if path.exists() else {}
+        except (OSError, ValueError):
+            data = {}
+        _CORRECTIONS = data if isinstance(data, dict) else {}
+    return _CORRECTIONS
+
+
+def _apply_correction(params: FitParams, row: dict) -> FitParams:
+    """Apply a saved row's deltas to the trio estimate, floored at zero."""
+    def num(name: str) -> float:
+        try:
+            return float(row.get(name) or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    return replace(
+        params,
+        compute_mib=max(0, params.compute_mib + int(num("delta_fixed"))),
+        kv_per_token_mib=max(0.0, params.kv_per_token_mib + num("delta_c")),
+        slot_mib=max(0.0, params.slot_mib + num("delta_d")),
+    )
 
 
 # ── fit-params failure evidence ──────────────────────────────────────────
@@ -1091,7 +1121,12 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
             return None
         mtp_on = self.model.mtp_baked_in
         key = f"{self.model.arch}|{cache_type}|{int(mtp_on)}"
-        if key not in _CORR_WARNED:
+        row = _load_corrections().get(key)
+        shape = shape_key(llama_args)
+        if isinstance(row, dict) and ("shape" not in row
+                                      or row.get("shape") == shape):
+            params = _apply_correction(params, row)
+        elif key not in _CORR_WARNED:
             _CORR_WARNED.add(key)
             logger.warning("estimate uncorrected for arch %r (mtp=%s) — "
                            "--probe-memory %s calibrates",

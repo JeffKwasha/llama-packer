@@ -1115,3 +1115,79 @@ def test_serve_measurement_mirrors_draft_at_any_parallel(make_model):  # §SPEC_
     # probe keeps a dflash/dspark draft at every slot count, as emitted.
     model = make_model("m", mtp=True, mtp_spec_type="draft-dspark")
     assert "--spec-type" in model.vram._mtp_measure_flags()
+
+
+def _corr_params():
+    from llama_packer.vram import FitParams
+    return FitParams(model_mib=1000, kv_per_token_mib=0.5, slot_mib=100.0,
+                     compute_mib=200, source="fit-estimate",
+                     cache_type="q8_0", shape="")
+
+
+def _reset_corr(monkeypatch):
+    from llama_packer import vram as vram_mod
+    monkeypatch.setattr(vram_mod, "_CORRECTIONS", None)
+    vram_mod._CORR_WARNED.clear()
+    return vram_mod
+
+
+def _write_corrections(rows):
+    import json
+    from llama_packer import gpu_state
+    path = gpu_state.cache_dir() / "serve-corrections.json"
+    path.write_text(json.dumps(rows))
+
+
+def test_fit_params_serve_applies_a_matching_correction(make_model, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    _reset_corr(monkeypatch)
+    model = make_model("m")
+    monkeypatch.setattr(model.vram, "_measure_affine_trio",
+                        lambda *a, **k: _corr_params())
+    key = f"{model.arch}|q8_0|{int(model.mtp_baked_in)}"
+    _write_corrections({key: {"delta_fixed": 50, "delta_c": -0.1,
+                              "delta_d": 20, "shape": ""}})
+    got = model.vram._fit_params_serve("unused", "q8_0", "")
+    assert got.model_mib == 1000
+    assert got.compute_mib == 250
+    assert got.kv_per_token_mib == pytest.approx(0.4)
+    assert got.slot_mib == pytest.approx(120.0)
+    assert got.source == "fit-estimate"
+
+
+def test_fit_params_serve_applies_a_legacy_row_without_shape(make_model, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    _reset_corr(monkeypatch)
+    model = make_model("m")
+    monkeypatch.setattr(model.vram, "_measure_affine_trio",
+                        lambda *a, **k: _corr_params())
+    key = f"{model.arch}|q8_0|{int(model.mtp_baked_in)}"
+    _write_corrections({key: {"delta_fixed": 10, "delta_c": 0.0,
+                              "delta_d": 0.0}})
+    got = model.vram._fit_params_serve("unused", "q8_0", "")
+    assert got.compute_mib == 210
+
+
+def test_fit_params_serve_shape_mismatch_keeps_the_estimate_and_warns(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+        make_model, monkeypatch, caplog):
+    _reset_corr(monkeypatch)
+    model = make_model("m")
+    monkeypatch.setattr(model.vram, "_measure_affine_trio",
+                        lambda *a, **k: _corr_params())
+    key = f"{model.arch}|q8_0|{int(model.mtp_baked_in)}"
+    _write_corrections({key: {"delta_fixed": 50, "delta_c": -0.1,
+                              "delta_d": 20, "shape": "other"}})
+    with caplog.at_level("WARNING"):
+        got = model.vram._fit_params_serve("unused", "q8_0", "")
+    assert got.compute_mib == 200
+    assert got.kv_per_token_mib == pytest.approx(0.5)
+    assert "estimate uncorrected" in caplog.text
+
+
+def test_fit_params_serve_warns_once_without_a_row(make_model, monkeypatch, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    _reset_corr(monkeypatch)
+    model = make_model("m")
+    monkeypatch.setattr(model.vram, "_measure_affine_trio",
+                        lambda *a, **k: _corr_params())
+    with caplog.at_level("WARNING"):
+        model.vram._fit_params_serve("unused", "q8_0", "")
+        model.vram._fit_params_serve("unused", "q8_0", "")
+    assert caplog.text.count("estimate uncorrected") == 1

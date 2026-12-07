@@ -222,6 +222,43 @@ def test_affine_report_without_estimate_still_reports_residuals(tmp_path):  # §
     assert rep["ok"] is True
 
 
+def test_affine_report_files_a_correction_row(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
+    import json
+
+    from llama_packer import gpu_state
+
+    C64 = 1 / 64
+
+    class FakeVram:
+        def _run_measure_server(self, server_bin, cache_type, ctx, parallel,
+                                llama_args):
+            return {"weights": 1100.0,
+                    "kv": float(ctx // 64 + 150 * parallel),
+                    "rs": 0.0, "compute": 0.0, "output": 0.0}
+
+    m = _fake("m", tmp=tmp_path)
+    m.design_context = 32000
+    m._mtp_info = lambda: (False, 0)
+    m.vram = FakeVram()
+    m.vram._fit_params_serve = lambda *a, **k: SimpleNamespace(
+        model_mib=900, compute_mib=100, kv_per_token_mib=C64 / 2,
+        slot_mib=100.0)
+    path = gpu_state.cache_dir() / "serve-corrections.json"
+    path.write_text(json.dumps({"other|key": {"keep": 1}}))
+    rep = affine_report(m, "/bin/fit", "/bin/llama-server", "q8_0")
+    assert rep is not None and rep["ok"] is True
+    data = json.loads(path.read_text())
+    assert data["other|key"] == {"keep": 1}
+    row = data["qwen3|q8_0|1"]
+    assert row["delta_fixed"] == 100
+    assert row["delta_c"] == pytest.approx(C64 / 2)
+    assert row["delta_d"] == pytest.approx(50.0)
+    assert row["rep_stem"] == "m"
+    assert row["cache_type"] == "q8_0"
+    assert row["shape"] == ""
+    assert row["ts"]
+
+
 def test_affine_report_zero_pool_grid_is_a_perfect_fit(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     class FakeVram:
         def _run_measure_server(self, server_bin, cache_type, ctx, parallel,

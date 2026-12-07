@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import os
+import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -149,6 +152,26 @@ def _fit_affine(
     return det_fixed / det, det_c / det, det_d / det
 
 
+def _file_correction(key: str, row: dict) -> None:
+    """Merge one correction row into the cache table; latest row wins.
+
+    An IO failure must not fail the probe: the report is still the answer.
+    """
+    path = gpu_state.cache_dir() / "serve-corrections.json"
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    try:
+        data: dict = {}
+        if path.exists():
+            parsed = json.loads(path.read_text())
+            if isinstance(parsed, dict):
+                data = parsed
+        data[key] = row
+        tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        os.replace(tmp, path)
+    except (OSError, ValueError) as exc:
+        logger.warning("could not file serve correction %s: %s", key, exc)
+
+
 def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model: Model,
     fit_bin: str,
@@ -277,6 +300,10 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
                         model.stem, model.mtp.stem)
         else:
             logger.debug("%s: no companion to persist", model.stem)
+    if ok and corr is not None:
+        _file_correction(
+            f"{model.arch}|{cache_type}|{int(model.mtp_baked_in)}",
+            {**corr, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
     return {
         "model": model,
         "kv_per_token_mib": c,
