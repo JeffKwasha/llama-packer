@@ -1812,12 +1812,23 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                             f"set {name!r}: {leaf!r} has no {pool} floor")
                     table[leaf] = mb
                 need = allocation.floor_of(expr, table)
+                need_min = allocation.floor_of(expr, table, or_mode="min")
                 cap = self.capacity_pools.get(pool, 0)
-                if cap and need > cap:
+                if cap and need_min > cap:
                     logger.error(
-                        "matrix: set %r floor %d MiB exceeds %s %d; dropped",
-                        name, need, pool, cap)
+                        "matrix: set %r cheapest floor %d MiB exceeds %s %d; "
+                        "dropped", name, need_min, pool, cap)
                     bad = True
+                elif cap and need > cap:
+                    over = sorted(leaf for leaf, mb in table.items()
+                                  if mb > cap)
+                    logger.warning(
+                        "matrix: set %r worst-case floor %d MiB exceeds %s "
+                        "%d; approved by cheapest combination %d MiB. "
+                        "Unavailable under current load (they load when "
+                        "other-use drops): %s",
+                        name, need, pool, cap, need_min,
+                        ", ".join(over) or "(none)")
             if bad:
                 rejected[name] = inlined[name]
                 continue
@@ -1873,7 +1884,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                     shares[leaf] = share
             try:
                 alloc, left = allocation.auction(
-                    available, setmap, floors[pool], shares)
+                    available, setmap, floors[pool], shares, or_mode="min")
             except (KeyError, ValueError) as exc:
                 raise ValueError(f"set auction failed: {exc}") from None
             logger.info("matrix: %s auction %s -> %s (floor %d)",

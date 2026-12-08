@@ -504,13 +504,19 @@ A set's floor follows its expression:
 
 ```
 floor(A & B)       = floor(A) + floor(B)
-floor(A | B)       = max(floor(A), floor(B))
+floor(A | B)       = max(floor(A), floor(B))        # worst case
+floor_min(A | B)   = min(floor(A), floor(B))        # cheapest combination
 floor(A & (B | C)) = floor(A) + max(floor(B), floor(C))
 floor(+set)        = floor(set)
 ```
 
-If a component of `floor(set)` exceeds `available`, the set is dropped and
-logged as an error.
+A set is approved when its **cheapest feasible combination** fits every pool,
+even if its worst-case member does not. The members above the pool are
+unavailable at runtime under current load; they load once other-use drops, so
+the pack still succeeds and warns (naming the set, pool, worst case, cap, and
+the oversized members). The set is dropped only when the cheapest combination
+exceeds a pool, and the pack is fatal only when no set is approved. The
+auction prices each set by the cheapest combination for the same reason.
 
 ### auction: The auction
 

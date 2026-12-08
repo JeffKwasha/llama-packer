@@ -1386,3 +1386,41 @@ def test_matrix_set_unknown_literal_is_an_error(profiles):  # §PROFILES_AUTHORI
     planner = _set_planner({"rag": "chat & nope"}, [chat], profiles)
     with pytest.raises(ValueError, match="not a role"):
         planner.plan()
+
+
+def test_set_with_an_unaffordable_member_is_approved_by_cheapest(  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
+        profiles, caplog):
+    from llama_packer import roles
+    try:
+        roles.configure({"roles": {"small": {}, "big": {}}})
+        s = make("small-model", role="small", context_length=32768)
+        b = make("big-model", role="big", context_length=32768)
+        _fake_vram(s, (500, 0.1, 0))
+        _fake_vram(b, (7000, 0.1, 0))
+        planner = Planner([s, b], profiles, fit_bin="unused", vram_total=8192,
+                          matrix_cfg={"sets": {"mix": "small | big"}},
+                          min_context=4096)
+        with caplog.at_level(logging.WARNING, logger="llama_packer.writer"):
+            planner.plan()
+        assert "mix" in planner.matrix_sets_approved
+        assert any("approved by cheapest" in r.message
+                   for r in caplog.records), caplog.text
+    finally:
+        roles.configure(None)
+
+
+def test_set_below_the_cheapest_combination_is_dropped(profiles):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
+    from llama_packer import roles
+    try:
+        roles.configure({"roles": {"small": {}, "big": {}}})
+        s = make("small-model", role="small", context_length=32768)
+        b = make("big-model", role="big", context_length=32768)
+        _fake_vram(s, (8000, 0.1, 0))
+        _fake_vram(b, (9000, 0.1, 0))
+        planner = Planner([s, b], profiles, fit_bin="unused", vram_total=8192,
+                          matrix_cfg={"sets": {"mix": "small | big"}},
+                          min_context=4096)
+        with pytest.raises(ValueError, match="no set fits"):
+            planner.plan()
+    finally:
+        roles.configure(None)

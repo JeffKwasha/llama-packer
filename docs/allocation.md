@@ -58,15 +58,17 @@ A set's floor is computed by its expression, component-wise:
 
 ```
 floor(A & B)        = floor(A) + floor(B)
-floor(A | B)        = max(floor(A), floor(B))
+floor(A | B)        = max(floor(A), floor(B))      # worst case
+floor_min(A | B)    = min(floor(A), floor(B))      # cheapest combination
 floor(A & (B | C))  = floor(A) + max(floor(B), floor(C))
 floor(+set)         = floor(set)
 ```
 
-If any component of `floor(set)` exceeds `available`, the set cannot be
-placed. The simple rule: **drop the whole set and log an error**. The older
-rule drops the role that brings the pool back under `available`; the simple
-rule is preferred until the role-drop order is specified.
+A set is approved when its cheapest combination (`floor_min`) fits every
+pool; a worst-case member above the pool is unavailable at runtime until
+other-use drops, and the pack warns. A set whose cheapest combination
+exceeds a pool is dropped and logged; the pack is fatal only when no set is
+approved.
 
 A role holding models on different pools contributes its floor to each
 field, even though only one model runs. That over-reserves. Splitting the

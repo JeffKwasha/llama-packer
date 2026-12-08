@@ -51,7 +51,9 @@ score = sqrt(ctx / task_min_context) * slots ** parallel_power
 Floors, set-expression pricing, and the auction are in
 [docs/allocation.md](allocation.md): a role's floor is its largest serving,
 a set's floor follows its expression, and the remainder is shared by each
-member's `share:` claim.
+member's `share:` claim. A set is approved by its cheapest feasible
+combination, so an oversized member is merely unavailable under current load
+rather than dropping the whole set (SPEC §Allocation).
 
 A model then solves inside its role's allocation. One role runs one serving
 at a time: in capacity mode every role is a pool of value 1 and every entry

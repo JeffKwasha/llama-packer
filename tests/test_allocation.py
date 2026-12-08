@@ -184,3 +184,10 @@ def test_reserve_is_other_use_plus_one_margin():  # §SPEC_SPECIFICATION_MANAGEM
     assert vram_reserve_mib(1437) == 1693
     assert vram_reserve_mib(0) == 256
     assert vram_reserve_mib(40000) == 40256
+
+
+def test_floor_of_or_mode_is_the_combination_rule():  # §ALLOCATION_ALLOCATION_FLOOR
+    expr = parse("(a | b) & c")
+    floors = {"a": 100, "b": 10, "c": 5}
+    assert floor_of(expr, floors) == 105
+    assert floor_of(expr, floors, or_mode="min") == 15

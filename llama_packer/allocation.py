@@ -114,15 +114,21 @@ def leaves(expr: Expr) -> tuple[str, ...]:  # §ALLOCATION_ALLOCATION_MEMBERS
     return leaves(expr.left) + leaves(expr.right)
 
 
-def floor_of(expr: Expr, floors: dict[str, int]) -> int:  # §ALLOCATION_ALLOCATION_FLOOR
+def floor_of(expr: Expr, floors: dict[str, int], *,  # §ALLOCATION_ALLOCATION_FLOOR
+             or_mode: str = "max") -> int:
+    """A set's floor: sum for ``&``, and ``max`` (worst case) or ``min``
+    (cheapest feasible combination) for ``|``."""
     if isinstance(expr, Leaf):
         try:
             return floors[expr.name]
         except KeyError:
             raise KeyError(f"set leaf {expr.name!r} has no floor") from None
     if isinstance(expr, And):
-        return floor_of(expr.left, floors) + floor_of(expr.right, floors)
-    return max(floor_of(expr.left, floors), floor_of(expr.right, floors))
+        return (floor_of(expr.left, floors, or_mode=or_mode)
+                + floor_of(expr.right, floors, or_mode=or_mode))
+    left = floor_of(expr.left, floors, or_mode=or_mode)
+    right = floor_of(expr.right, floors, or_mode=or_mode)
+    return min(left, right) if or_mode == "min" else max(left, right)
 
 
 #: The weight-space whole; docs/allocation.md §The auction.
@@ -157,10 +163,16 @@ def resolve_shares(members, shares, set_name=""):  # §ALLOCATION_ALLOCATION_AUC
 
 
 def auction(budget: int, sets: dict[str, Expr], floors: dict[str, int],  # §ALLOCATION_ALLOCATION_AUCTION
-            shares: dict) -> tuple[dict[str, int], dict[str, int]]:
-    """Allocate each set, take the minimum per role; docs/allocation.md."""
+            shares: dict, *, or_mode: str = "max"
+            ) -> tuple[dict[str, int], dict[str, int]]:
+    """Allocate each set, take the minimum per role; docs/allocation.md.
+
+    ``or_mode`` prices each set's floor: ``max`` is the worst case, ``min``
+    the cheapest feasible combination (a set may permit members that do not
+    fit together).
+    """
     members = {name: leaves(expr) for name, expr in sets.items()}
-    ceilings = {name: budget - floor_of(expr, floors)
+    ceilings = {name: budget - floor_of(expr, floors, or_mode=or_mode)
                 for name, expr in sets.items()}
     for name, ceiling in ceilings.items():
         if ceiling < 0:
