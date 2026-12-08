@@ -166,15 +166,13 @@ def auction(budget: int, sets: dict[str, Expr], floors: dict[str, int],  # §ALL
             shares: dict) -> tuple[dict[str, int], dict[str, int]]:
     """Allocate each set, take the minimum per role; docs/allocation.md.
 
-    Each set is priced by its cheapest feasible combination: the set is a
-    permission, and its alternatives are not co-loaded.
+    Sets are priced by their largest-member floors: a set is a permission,
+    and a degraded one gets a zero ceiling and squeezes its oversized
+    variants downstream.
     """
     members = {name: leaves(expr) for name, expr in sets.items()}
-    ceilings = {name: budget - floor_of(expr, floors, or_mode="min")
+    ceilings = {name: max(0, budget - floor_of(expr, floors))
                 for name, expr in sets.items()}
-    for name, ceiling in ceilings.items():
-        if ceiling < 0:
-            raise ValueError(f"set {name!r} floor exceeds available")
 
     def order(roles):
         return sorted(roles, key=lambda r: (floors[r], r))

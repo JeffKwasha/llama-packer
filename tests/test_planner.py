@@ -1555,3 +1555,27 @@ def test_auction_budget_keeps_the_largest_cpu_member(profiles):  # §ALLOCATION_
         assert budget[("embeddings", "ram")] >= 933
     finally:
         roles.configure(None)
+
+
+def test_fill_share_prices_the_largest_embedding_member(profiles):  # §ALLOCATION_ALLOCATION_AUCTION
+    from llama_packer import roles
+    try:
+        roles.configure({"roles": {"chat": {"share": "fill"},
+                                   "embeddings": {"share": "min"}}})
+        chat = make("chat-model", role="chat", context_length=262144)
+        big = make("big-emb", role="embeddings", context_length=8192)
+        small = make("small-emb", role="embeddings", context_length=8192)
+        _fake_vram(chat, (2000, 0.0, 0))
+        _fake_vram(big, (2205, 0.0, 0))
+        _fake_vram(small, (500, 0.0, 0))
+        planner = Planner([chat, big, small], profiles, fit_bin="unused",
+                          vram_total=7088,
+                          matrix_cfg={"sets": {"s": "chat & embeddings"}},
+                          min_context=4096)
+        budget = planner._role_budgets()
+        assert budget[("embeddings", "default")] >= 2205
+        assert budget[("chat", "default")] <= 3795
+        assert (budget[("chat", "default")]
+                + budget[("embeddings", "default")] <= 6000)
+    finally:
+        roles.configure(None)

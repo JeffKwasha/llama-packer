@@ -518,10 +518,10 @@ warning still uses the largest member. The pack still succeeds and warns: the
 worst-case combination does not fit at
 current other-use, and it may fit with more free VRAM or less spare. The set
 is dropped only when the cheapest combination exceeds a pool, and the pack is
-fatal only when no set is approved. The auction prices each set's ceiling by
-the cheapest combination for the same reason, while a role's budget remains
-its largest serving floor, so every member of a role stays budgeted. A set is
-a permission, so its OR alternatives are not assumed co-loaded.
+fatal only when no set is approved. The auction prices each set by its
+largest-member floors, so a degraded set squeezes or drops its oversized
+variants through the bounded-context path. A set is a permission, so its OR
+alternatives are not assumed co-loaded.
 
 ### auction: The auction
 

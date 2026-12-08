@@ -159,10 +159,11 @@ def test_fill_is_the_last_acceptor_of_unclaimed_memory():  # §ALLOCATION_ALLOCA
     assert left == {"s": 0}
 
 
-def test_infeasible_floor_is_an_error():  # §SPEC_SPECIFICATION_ALLOCATION_SETS
-    with pytest.raises(ValueError, match="exceeds available"):
-        auction(8, {"s": parse("a & b")}, {"a": 5, "b": 5},
-                {"a": w(50), "b": w(50)})
+def test_infeasible_set_gets_a_zero_ceiling():  # §SPEC_SPECIFICATION_ALLOCATION_SETS
+    alloc, left = auction(8, {"s": parse("a & b")}, {"a": 5, "b": 5},
+                          {"a": w(50), "b": w(50)})
+    assert alloc == {"a": 5, "b": 5}
+    assert left == {"s": 0}
 
 
 def test_floor_mb_from_the_quad():  # §ALLOCATION_ALLOCATION_FLOOR

@@ -67,7 +67,8 @@ floor(+set)         = floor(set)
 
 Set approval, the warning, and the drop rule are in
 [SPEC §Allocation](../SPEC.md#allocation-vram-allocation): a set is approved by
-its cheapest feasible combination, and the auction prices it the same way.
+its cheapest feasible combination, and the auction prices sets by their
+largest-member floors.
 
 A role holding models on different pools contributes its floor to each
 field, even though only one model runs. That over-reserves. Splitting the
