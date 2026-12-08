@@ -163,16 +163,14 @@ def resolve_shares(members, shares, set_name=""):  # §ALLOCATION_ALLOCATION_AUC
 
 
 def auction(budget: int, sets: dict[str, Expr], floors: dict[str, int],  # §ALLOCATION_ALLOCATION_AUCTION
-            shares: dict, *, or_mode: str = "max"
-            ) -> tuple[dict[str, int], dict[str, int]]:
+            shares: dict) -> tuple[dict[str, int], dict[str, int]]:
     """Allocate each set, take the minimum per role; docs/allocation.md.
 
-    ``or_mode`` prices each set's floor: ``max`` is the worst case, ``min``
-    the cheapest feasible combination (a set may permit members that do not
-    fit together).
+    Each set is priced by its cheapest feasible combination: the set is a
+    permission, and its alternatives are not co-loaded.
     """
     members = {name: leaves(expr) for name, expr in sets.items()}
-    ceilings = {name: budget - floor_of(expr, floors, or_mode=or_mode)
+    ceilings = {name: budget - floor_of(expr, floors, or_mode="min")
                 for name, expr in sets.items()}
     for name, ceiling in ceilings.items():
         if ceiling < 0:

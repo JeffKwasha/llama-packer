@@ -1819,16 +1819,14 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                         "matrix: set %r cheapest floor %d MiB exceeds %s %d; "
                         "dropped", name, need_min, pool, cap)
                     bad = True
-                elif cap and need > cap:
-                    over = sorted(leaf for leaf, mb in table.items()
-                                  if mb > cap)
+                elif cap and need > cap and not bad:
                     logger.warning(
-                        "matrix: set %r worst-case floor %d MiB exceeds %s "
-                        "%d; approved by cheapest combination %d MiB. "
-                        "Unavailable under current load (they load when "
-                        "other-use drops): %s",
-                        name, need, pool, cap, need_min,
-                        ", ".join(over) or "(none)")
+                        "matrix: set %r worst-case combination %d MiB "
+                        "exceeds %s %d; approved by cheapest combination "
+                        "%d MiB. The worst-case combination does not fit at "
+                        "current other-use; it may fit with more free VRAM "
+                        "or less spare",
+                        name, need, pool, cap, need_min)
             if bad:
                 rejected[name] = inlined[name]
                 continue
@@ -1884,7 +1882,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                     shares[leaf] = share
             try:
                 alloc, left = allocation.auction(
-                    available, setmap, floors[pool], shares, or_mode="min")
+                    available, setmap, floors[pool], shares)
             except (KeyError, ValueError) as exc:
                 raise ValueError(f"set auction failed: {exc}") from None
             logger.info("matrix: %s auction %s -> %s (floor %d)",

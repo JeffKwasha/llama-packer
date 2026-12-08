@@ -504,19 +504,21 @@ A set's floor follows its expression:
 
 ```
 floor(A & B)       = floor(A) + floor(B)
-floor(A | B)       = max(floor(A), floor(B))        # worst case
-floor_min(A | B)   = min(floor(A), floor(B))        # cheapest combination
+floor(A | B)       = max(floor(A), floor(B))        # default, worst case
+floor(A | B)       = min(floor(A), floor(B))        # floor_of(..., or_mode="min")
 floor(A & (B | C)) = floor(A) + max(floor(B), floor(C))
+floor(A & (B | C)) = floor(A) + min(floor(B), floor(C))   # min mode
 floor(+set)        = floor(set)
 ```
 
-A set is approved when its **cheapest feasible combination** fits every pool,
-even if its worst-case member does not. The members above the pool are
-unavailable at runtime under current load; they load once other-use drops, so
-the pack still succeeds and warns (naming the set, pool, worst case, cap, and
-the oversized members). The set is dropped only when the cheapest combination
-exceeds a pool, and the pack is fatal only when no set is approved. The
-auction prices each set by the cheapest combination for the same reason.
+A set is approved when its **cheapest feasible combination** (the
+min-mode floor) fits every pool, even if its worst-case combination does not.
+The pack still succeeds and warns: the worst-case combination does not fit at
+current other-use, and it may fit with more free VRAM or less spare. The set
+is dropped only when the cheapest combination exceeds a pool, and the pack is
+fatal only when no set is approved. The auction prices each set by the
+cheapest combination for the same reason; a set is a permission, so its OR
+alternatives are not assumed co-loaded.
 
 ### auction: The auction
 

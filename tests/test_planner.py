@@ -1403,8 +1403,51 @@ def test_set_with_an_unaffordable_member_is_approved_by_cheapest(  # §PROFILES_
         with caplog.at_level(logging.WARNING, logger="llama_packer.writer"):
             planner.plan()
         assert "mix" in planner.matrix_sets_approved
-        assert any("approved by cheapest" in r.message
-                   for r in caplog.records), caplog.text
+        msg = next(r.message for r in caplog.records
+                   if "approved by cheapest" in r.message)
+        assert "worst-case combination" in msg
+        assert "Unavailable" not in msg
+    finally:
+        roles.configure(None)
+
+
+def test_warning_names_the_combination_not_a_member(  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
+        profiles, caplog):
+    from llama_packer import roles
+    try:
+        roles.configure({"roles": {"a": {}, "b": {}, "c": {}}})
+        ma = make("ma", role="a", context_length=32768)
+        mb = make("mb", role="b", context_length=32768)
+        mc = make("mc", role="c", context_length=32768)
+        _fake_vram(ma, (5000, 0.0, 0))
+        _fake_vram(mb, (3000, 0.0, 0))
+        _fake_vram(mc, (1000, 0.0, 0))
+        planner = Planner([ma, mb, mc], profiles, fit_bin="unused",
+                          vram_total=8192,
+                          matrix_cfg={"sets": {"mix": "a & (b | c)"}},
+                          min_context=4096)
+        with caplog.at_level(logging.WARNING, logger="llama_packer.writer"):
+            planner.plan()
+        assert "mix" in planner.matrix_sets_approved
+        msg = next(r.message for r in caplog.records
+                   if "approved by cheapest" in r.message)
+        assert "8000" in msg and "6000" in msg
+        assert "Unavailable" not in msg and "(none)" not in msg
+    finally:
+        roles.configure(None)
+
+
+def test_single_leaf_set_over_the_cap_is_dropped_and_fatal(profiles):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
+    from llama_packer import roles
+    try:
+        roles.configure({"roles": {"a": {}}})
+        m = make("ma", role="a", context_length=32768)
+        _fake_vram(m, (8000, 0.0, 0))
+        planner = Planner([m], profiles, fit_bin="unused", vram_total=8192,
+                          matrix_cfg={"sets": {"solo": "a"}},
+                          min_context=4096)
+        with pytest.raises(ValueError, match="no set fits"):
+            planner.plan()
     finally:
         roles.configure(None)
 

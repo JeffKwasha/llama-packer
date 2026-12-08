@@ -58,17 +58,16 @@ A set's floor is computed by its expression, component-wise:
 
 ```
 floor(A & B)        = floor(A) + floor(B)
-floor(A | B)        = max(floor(A), floor(B))      # worst case
-floor_min(A | B)    = min(floor(A), floor(B))      # cheapest combination
+floor(A | B)        = max(floor(A), floor(B))      # default, worst case
+floor(A | B)        = min(floor(A), floor(B))      # floor_of(..., or_mode="min")
 floor(A & (B | C))  = floor(A) + max(floor(B), floor(C))
+floor(A & (B | C))  = floor(A) + min(floor(B), floor(C))   # min mode
 floor(+set)         = floor(set)
 ```
 
-A set is approved when its cheapest combination (`floor_min`) fits every
-pool; a worst-case member above the pool is unavailable at runtime until
-other-use drops, and the pack warns. A set whose cheapest combination
-exceeds a pool is dropped and logged; the pack is fatal only when no set is
-approved.
+Set approval, the warning, and the drop rule are in
+[SPEC §Allocation](../SPEC.md#allocation-vram-allocation): a set is approved by
+its cheapest feasible combination, and the auction prices it the same way.
 
 A role holding models on different pools contributes its floor to each
 field, even though only one model runs. That over-reserves. Splitting the
