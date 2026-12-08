@@ -1579,3 +1579,78 @@ def test_fill_share_prices_the_largest_embedding_member(profiles):  # §ALLOCATI
                 + budget[("embeddings", "default")] <= 6000)
     finally:
         roles.configure(None)
+
+
+
+def test_degraded_budget_is_capped_and_a_mid_variant_solves(profiles):  # §ALLOCATION_ALLOCATION_AUCTION
+    from llama_packer import roles
+    try:
+        roles.configure({"roles": {"chat": {"share": "min"}}})
+        mid = make("mid", role="chat", context_length=32768)
+        big = make("big", role="chat", context_length=32768)
+        _fake_vram(mid, (20000, 0.0, 100))
+        _fake_vram(big, (28698, 0.0, 100))
+        planner = Planner([mid, big], profiles, fit_bin="unused",
+                          vram_total=27203 + 1088,
+                          matrix_cfg={"sets": {"s": "chat"}},
+                          min_context=4096)
+        budget = planner._role_budgets()[("chat", "default")]
+        assert budget == 27203
+        ctx = planner._bounded_ctx(mid, parallel=1, cache_type="q8_0",
+                                   spare_mb=0, include_mmproj=True)
+        assert ctx >= 4096
+        big_ctx = planner._bounded_ctx(big, parallel=1, cache_type="q8_0",
+                                       spare_mb=0, include_mmproj=True)
+        assert big_ctx == 4096
+        assert big.vram.over_budget_reason is not None
+    finally:
+        roles.configure(None)
+
+
+def test_gaming_shape_budgets_sum_within_the_pool(profiles):  # §ALLOCATION_ALLOCATION_AUCTION
+    from llama_packer import roles
+    try:
+        roles.configure({"roles": {"chat": {"share": "fill"},
+                                   "embeddings": {"share": "min"}}})
+        chat = make("chat-model", role="chat", context_length=32768)
+        small = make("small-chat", role="chat", context_length=32768)
+        emb = make("cpu-emb", role="embeddings", device="cpu",
+                   context_length=4096)
+        _fake_vram(chat, (28698, 0.0, 100))
+        _fake_vram(small, (2362, 0.0, 100))
+        _fake_vram(emb, (933, 0.0, 100))
+        planner = Planner([chat, small, emb], profiles, fit_bin="unused",
+                          vram_total=27203 + 1088, host_pool_mb=8000,
+                          matrix_cfg={"sets": {"work": "chat & embeddings"}},
+                          min_context=4096)
+        budget = planner._role_budgets()
+        gpu = sum(v for (role, pool), v in budget.items()
+                  if pool == "default")
+        assert gpu <= 27203
+    finally:
+        roles.configure(None)
+
+
+def test_spare_does_not_raise_the_role_budget(profiles):  # §ALLOCATION_ALLOCATION_AUCTION
+    from llama_packer import roles
+    try:
+        roles.configure({"roles": {"chat": {"share": "min"}}})
+        big = make("big", role="chat", context_length=32768)
+        mid = make("mid", role="chat", context_length=32768)
+        tiny = make("tiny", role="chat", context_length=32768)
+        _fake_vram(big, (28698, 0.0, 100))
+        _fake_vram(mid, (28000, 0.0, 100))
+        _fake_vram(tiny, (1000, 0.0, 100))
+        planner = Planner([big, mid, tiny], profiles, fit_bin="unused",
+                          vram_total=27203 + 1088 + 2048, spare="2G",
+                          matrix_cfg={"sets": {"s": "chat"}},
+                          min_context=4096)
+        budget = planner._role_budgets()[("chat", "default")]
+        assert budget <= 27203
+        spare_eff = max(0, planner.vram_total - planner.reserve_mib - budget)
+        ctx = planner._bounded_ctx(mid, parallel=1, cache_type="q8_0",
+                                   spare_mb=spare_eff, include_mmproj=True)
+        assert ctx == 4096
+        assert mid.vram.over_budget_reason is not None
+    finally:
+        roles.configure(None)

@@ -1901,6 +1901,9 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 role = role_of_leaf(leaf)
                 if role is None:
                     continue
+                cap = self.capacity_pools.get(pool, 0)
+                if cap:
+                    mb = min(mb, cap)
                 budget[(role, pool)] = min(
                     budget.get((role, pool), mb), mb)
             if any(mb > 0 for mb in left.values()):
