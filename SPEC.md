@@ -513,7 +513,9 @@ floor(+set)        = floor(set)
 
 A set is approved when its **cheapest feasible combination** (the
 min-mode floor) fits every pool, even if its worst-case combination does not.
-The pack still succeeds and warns: the worst-case combination does not fit at
+For approval a role's floor is its cheapest member's floor; the worst-case
+warning still uses the largest member. The pack still succeeds and warns: the
+worst-case combination does not fit at
 current other-use, and it may fit with more free VRAM or less spare. The set
 is dropped only when the cheapest combination exceeds a pool, and the pack is
 fatal only when no set is approved. The auction prices each set by the

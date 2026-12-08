@@ -1467,3 +1467,54 @@ def test_set_below_the_cheapest_combination_is_dropped(profiles):  # §PROFILES_
             planner.plan()
     finally:
         roles.configure(None)
+
+
+def test_deployed_shape_approves_by_cheapest_member(profiles, caplog):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
+    big = make("big-chat", role="chat", context_length=32768)
+    small = make("small-chat", role="chat", context_length=32768)
+    emb = make("emb-model", role="embeddings", context_length=8192)
+    _fake_vram(big, (28698, 0.0, 0))
+    _fake_vram(small, (2362, 0.0, 0))
+    _fake_vram(emb, (0, 0.0, 0))
+    planner = Planner(
+        [big, small, emb], profiles, fit_bin="unused",
+        vram_total=27280 + 1088,
+        matrix_cfg={"sets": {
+            "work": "chat & (embeddings | rerank | s2t)"}},
+        min_context=4096)
+    with caplog.at_level(logging.WARNING, logger="llama_packer.writer"):
+        planner.plan()
+    assert "work" in planner.matrix_sets_approved
+    msg = next(r.message for r in caplog.records
+               if "approved by cheapest" in r.message)
+    assert "28698" in msg
+    assert "2362" in msg
+
+
+def test_deployed_shape_below_the_cheapest_member_is_fatal(profiles):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
+    big = make("big-chat", role="chat", context_length=32768)
+    small = make("small-chat", role="chat", context_length=32768)
+    _fake_vram(big, (28698, 0.0, 0))
+    _fake_vram(small, (2362, 0.0, 0))
+    planner = Planner(
+        [big, small], profiles, fit_bin="unused", vram_total=2000 + 1088,
+        matrix_cfg={"sets": {"work": "chat"}}, min_context=4096)
+    with pytest.raises(ValueError, match="no set fits"):
+        planner.plan()
+
+
+def test_ram_pool_approves_by_cheapest_cpu_member(profiles, caplog):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
+    big = make("big-cpu", role="embeddings", device="cpu",
+               context_length=4096)
+    small = make("small-cpu", role="embeddings", device="cpu",
+                 context_length=4096)
+    _fake_vram(big, (3000, 0.0, 0))
+    _fake_vram(small, (1000, 0.0, 0))
+    planner = Planner([big, small], profiles, fit_bin="unused",
+                      vram_total=48 * 1024, host_pool_mb=2000,
+                      matrix_cfg={"sets": {"e": "embeddings"}},
+                      min_context=4096)
+    with caplog.at_level(logging.WARNING, logger="llama_packer.writer"):
+        planner.plan()
+    assert "e" in planner.matrix_sets_approved
+    assert any("approved by cheapest" in r.message for r in caplog.records)

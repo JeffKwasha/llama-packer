@@ -1628,10 +1628,16 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                ((self.matrix_cfg or {}).get("sets") or {}).items()}
         inlined = _inline_set_refs(raw)
         role_floor: dict[str, dict[str, int]] = {"default": {}, "ram": {}}
+        role_floor_min: dict[str, dict[str, int]] = {"default": {}, "ram": {}}
         role_source: dict[tuple[str, str], tuple[int, str, str]] = {}
         role_pools: dict[str, set[str]] = {}
         model_floor: dict[str, tuple[str, int]] = {}
         leaf_role: dict[str, str] = {}
+
+        def bump(pool: str, role: str, mb: int) -> None:
+            role_floor[pool][role] = max(role_floor[pool].get(role, 0), mb)
+            prev = role_floor_min[pool].get(role)
+            role_floor_min[pool][role] = mb if prev is None else min(prev, mb)
 
         def model_keys(m):
             keys = {m.stem, m.template_id,
@@ -1661,10 +1667,9 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 previous = role_floor[pool].get(m.role, 0)
                 if est > previous:
                     role_source[(m.role, pool)] = (est, m.stem, "unmeasured")
-                role_floor[pool][m.role] = max(previous, est)
+                bump(pool, m.role, est)
                 if not m.on_cpu:
-                    role_floor["ram"][m.role] = max(
-                        role_floor["ram"].get(m.role, 0), HOST_PROCESS_MIB)
+                    bump("ram", m.role, HOST_PROCESS_MIB)
                 for key in model_keys(m):
                     model_floor[key] = (pool, est)
                     model_floor[key.lower()] = (pool, est)
@@ -1700,7 +1705,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             if best > previous:
                 role_source[(m.role, pool)] = (
                     best, m.stem, best_task.id if best_task else "")
-            role_floor[pool][m.role] = max(previous, best)
+            bump(pool, m.role, best)
             if not m.on_cpu:
                 files = m.size_mb or 0
                 if m.mmproj is not None and m.mmproj.gguf_path is not None:
@@ -1708,8 +1713,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 if m.mtp is not None and m.mtp.gguf_path is not None:
                     files += m.mtp.size_mb
                 host = max(HOST_PROCESS_MIB, int(files - quad[0]))
-                role_floor["ram"][m.role] = max(
-                    role_floor["ram"].get(m.role, 0), host)
+                bump("ram", m.role, host)
                 for key in model_keys(m):
                     model_floor[key + "#ram"] = ("ram", host)
                     model_floor[key.lower() + "#ram"] = ("ram", host)
@@ -1730,10 +1734,12 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                     return role
             return None
 
-        def floor_of_leaf(pool: str, leaf: str) -> int | None:
+        def floor_of_leaf(pool: str, leaf: str, *,
+                          cheapest: bool = False) -> int | None:
             leaf = leaf.lower()
             if leaf in roles.names():
-                return role_floor[pool].get(leaf, 0)
+                table = role_floor_min if cheapest else role_floor
+                return table[pool].get(leaf, 0)
             found = model_floor.get(leaf)
             if found is not None and pool == "ram":
                 host = model_floor.get(leaf + "#ram")
@@ -1805,14 +1811,18 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             bad = False
             for pool in ("default", "ram"):
                 table = {}
+                table_min = {}
                 for leaf in leaves:
                     mb = floor_of_leaf(pool, leaf)
-                    if mb is None:
+                    mb_min = floor_of_leaf(pool, leaf, cheapest=True)
+                    if mb is None or mb_min is None:
                         raise ValueError(
                             f"set {name!r}: {leaf!r} has no {pool} floor")
                     table[leaf] = mb
+                    table_min[leaf] = mb_min
                 need = allocation.floor_of(expr, table)
-                need_min = allocation.floor_of(expr, table, or_mode="min")
+                need_min = allocation.floor_of(
+                    expr, table_min, or_mode="min")
                 cap = self.capacity_pools.get(pool, 0)
                 if cap and need_min > cap:
                     logger.error(
@@ -1842,7 +1852,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         for name, text in approved.items():
             expr = allocation.parse(text)
             for pool in ("default", "ram"):
-                table = {leaf: floor_of_leaf(pool, leaf)
+                table = {leaf: floor_of_leaf(pool, leaf, cheapest=True)
                          for leaf in allocation.leaves(expr)}
                 by_pool.setdefault(pool, {})[name] = expr
                 floors[pool].update(table)
