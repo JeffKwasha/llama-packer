@@ -1634,11 +1634,6 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         model_floor: dict[str, tuple[str, int]] = {}
         leaf_role: dict[str, str] = {}
 
-        def bump(pool: str, role: str, mb: int) -> None:
-            role_floor[pool][role] = max(role_floor[pool].get(role, 0), mb)
-            prev = role_floor_min[pool].get(role)
-            role_floor_min[pool][role] = mb if prev is None else min(prev, mb)
-
         def model_keys(m):
             keys = {m.stem, m.template_id,
                     str(m.frontmatter.get("model_id", "")),
@@ -1646,6 +1641,9 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             keys.discard("")
             return keys
 
+        # One record per model.  Every dict below is derived from this list,
+        # so the max, min, and per-key views cannot drift apart.
+        records: list[dict] = []
         for m in self.models:
             pool = "ram" if m.on_cpu else "default"
             role_pools.setdefault(m.role, set()).add(pool)
@@ -1662,23 +1660,12 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 min_ctx = (max(self._task_floor(view, task)
                                for task in tasks)
                            if tasks else _MIN_CTX_SIZE)
-                est = max(HOST_PROCESS_MIB, int(m.size_mb or 0)
-                          + HOST_PROCESS_MIB + int(0.001 * min_ctx))
-                previous = role_floor[pool].get(m.role, 0)
-                if est > previous:
-                    role_source[(m.role, pool)] = (est, m.stem, "unmeasured")
-                bump(pool, m.role, est)
-                if not m.on_cpu:
-                    bump("ram", m.role, HOST_PROCESS_MIB)
-                for key in model_keys(m):
-                    model_floor[key] = (pool, est)
-                    model_floor[key.lower()] = (pool, est)
-                    if not m.on_cpu:
-                        model_floor[key + "#ram"] = ("ram", HOST_PROCESS_MIB)
-                        model_floor[key.lower() + "#ram"] = (
-                            "ram", HOST_PROCESS_MIB)
-                    leaf_role[key] = m.role
-                    leaf_role[key.lower()] = m.role
+                floor = max(HOST_PROCESS_MIB, int(m.size_mb or 0)
+                            + HOST_PROCESS_MIB + int(0.001 * min_ctx))
+                records.append({
+                    "model": m, "role": m.role, "pool": pool, "floor": floor,
+                    "ram": None if m.on_cpu else HOST_PROCESS_MIB,
+                    "task": "unmeasured"})
                 continue
             demands = m.tasks_resolved or ()
             best = 0
@@ -1699,13 +1686,8 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 if need > best:
                     best, best_task = need, task
             if best == 0:
-                best = allocation.floor_mb(
-                    quad, _MIN_CTX_SIZE, 1)
-            previous = role_floor[pool].get(m.role, 0)
-            if best > previous:
-                role_source[(m.role, pool)] = (
-                    best, m.stem, best_task.id if best_task else "")
-            bump(pool, m.role, best)
+                best = allocation.floor_mb(quad, _MIN_CTX_SIZE, 1)
+            host = None
             if not m.on_cpu:
                 files = m.size_mb or 0
                 if m.mmproj is not None and m.mmproj.gguf_path is not None:
@@ -1713,15 +1695,35 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 if m.mtp is not None and m.mtp.gguf_path is not None:
                     files += m.mtp.size_mb
                 host = max(HOST_PROCESS_MIB, int(files - quad[0]))
-                bump("ram", m.role, host)
-                for key in model_keys(m):
-                    model_floor[key + "#ram"] = ("ram", host)
-                    model_floor[key.lower() + "#ram"] = ("ram", host)
-            for key in model_keys(m):
-                model_floor[key] = (pool, best)
-                model_floor[key.lower()] = (pool, best)
-                leaf_role[key] = m.role
-                leaf_role[key.lower()] = m.role
+            records.append({
+                "model": m, "role": m.role, "pool": pool, "floor": best,
+                "ram": host, "task": best_task.id if best_task else ""})
+
+        for rec in records:
+            role, pool, floor = rec["role"], rec["pool"], rec["floor"]
+            previous = role_floor[pool].get(role, 0)
+            if floor > previous:
+                role_source[(role, pool)] = (floor, rec["model"].stem,
+                                             rec["task"])
+            role_floor[pool][role] = max(previous, floor)
+            prev_min = role_floor_min[pool].get(role)
+            role_floor_min[pool][role] = (floor if prev_min is None
+                                          else min(prev_min, floor))
+            if rec["ram"] is not None:
+                host = rec["ram"]
+                role_floor["ram"][role] = max(
+                    role_floor["ram"].get(role, 0), host)
+                prev_min = role_floor_min["ram"].get(role)
+                role_floor_min["ram"][role] = (
+                    host if prev_min is None else min(prev_min, host))
+            for key in model_keys(rec["model"]):
+                model_floor[key] = (pool, floor)
+                model_floor[key.lower()] = (pool, floor)
+                if rec["ram"] is not None:
+                    model_floor[key + "#ram"] = ("ram", rec["ram"])
+                    model_floor[key.lower() + "#ram"] = ("ram", rec["ram"])
+                leaf_role[key] = role
+                leaf_role[key.lower()] = role
 
         def role_of_leaf(leaf: str) -> str | None:
             low = leaf.lower()

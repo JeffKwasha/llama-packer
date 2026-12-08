@@ -330,17 +330,11 @@ def test_scanout_ignores_a_trailing_interlace_marker(tmp_path):  # §SPEC_SPECIF
 
 
 def test_loaded_model_mib_counts_loaded_gpu_models_once():  # §SPEC_SPECIFICATION_DETECTION
-    def row(model_id, kind, packing, status="loaded"):
-        return {"id": model_id, "status": {"value": status},
-                "meta": {"llamaswap": {"type": kind, "packing": packing},
-                         "n_ctx": 131072}}
-
-    payload = {"data": [
-        row("chat-a", "model", {"vram_mib": 29833, "device": "gpu"}),
-        row("chat-a:t", "alias", {"vram_mib": 29833, "device": "gpu"}),
-        row("embed-a", "model", {"device": "cpu", "ram_mib": 900}),
-        row("idle-a", "model", {"vram_mib": 9000}, status="unloaded"),
-    ]}
+    import json
+    from pathlib import Path
+    payload = json.loads(
+        (Path(__file__).parent / "fixtures" / "llama_swap_models.json")
+        .read_text())
     assert hardware.loaded_model_mib(payload) == 29833
 
 
