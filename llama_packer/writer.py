@@ -1901,8 +1901,15 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 role = role_of_leaf(leaf)
                 if role is None:
                     continue
+                # The auction prices a set's ceiling by its cheapest
+                # combination; a role's budget is still the largest serving it
+                # may have to place.  Raise to that floor, never past the pool.
+                value = max(mb, role_floor[pool].get(role, 0))
+                cap = self.capacity_pools.get(pool, 0)
+                if cap:
+                    value = min(value, cap)
                 budget[(role, pool)] = min(
-                    budget.get((role, pool), mb), mb)
+                    budget.get((role, pool), value), value)
             if any(mb > 0 for mb in left.values()):
                 logger.info("matrix: auction leaves %s", left)
         if budget:

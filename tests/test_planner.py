@@ -1518,3 +1518,40 @@ def test_ram_pool_approves_by_cheapest_cpu_member(profiles, caplog):  # §PROFIL
         planner.plan()
     assert "e" in planner.matrix_sets_approved
     assert any("approved by cheapest" in r.message for r in caplog.records)
+
+
+def test_auction_budget_keeps_the_largest_member(profiles):  # §ALLOCATION_ALLOCATION_AUCTION
+    from llama_packer import roles
+    try:
+        roles.configure({"roles": {"chat": {"share": "min"}}})
+        big = make("big", role="chat", context_length=32768)
+        small = make("small", role="chat", context_length=32768)
+        _fake_vram(big, (5000, 0.0, 0))
+        _fake_vram(small, (1000, 0.0, 0))
+        planner = Planner([big, small], profiles, fit_bin="unused",
+                          vram_total=48 * 1024,
+                          matrix_cfg={"sets": {"s": "chat"}},
+                          min_context=4096)
+        budget = planner._role_budgets()
+        assert budget[("chat", "default")] >= 5000
+    finally:
+        roles.configure(None)
+
+
+def test_auction_budget_keeps_the_largest_cpu_member(profiles):  # §ALLOCATION_ALLOCATION_AUCTION
+    from llama_packer import roles
+    try:
+        roles.configure({"roles": {"embeddings": {"share": "min"}}})
+        gpu = make("gpu-emb", role="embeddings", context_length=4096)
+        cpu = make("cpu-emb", role="embeddings", device="cpu",
+                   context_length=4096)
+        _fake_vram(gpu, (763, 0.0, 0))
+        _fake_vram(cpu, (933, 0.0, 0))
+        planner = Planner([gpu, cpu], profiles, fit_bin="unused",
+                          vram_total=48 * 1024, host_pool_mb=8000,
+                          matrix_cfg={"sets": {"s": "embeddings"}},
+                          min_context=4096)
+        budget = planner._role_budgets()
+        assert budget[("embeddings", "ram")] >= 933
+    finally:
+        roles.configure(None)
