@@ -1623,11 +1623,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
 
 
     def _role_budgets(self) -> dict[tuple[str, str], int]:
-        """Price authored sets, dropping any that cannot fit.
-
-        One per-model record feeds max, min, source, and per-key views so
-        those views cannot drift apart; pool membership is tracked separately.
-        """
+        """Price the authored sets, dropping any set that cannot fit."""
         raw = {str(n): str(e) for n, e in
                ((self.matrix_cfg or {}).get("sets") or {}).items()}
         inlined = _inline_set_refs(raw)
