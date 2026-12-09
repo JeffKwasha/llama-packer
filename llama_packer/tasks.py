@@ -287,7 +287,10 @@ def validate_short_ids(tasks_cfg: object) -> list[str]:  # §SPEC_SPECIFICATION_
     """Authoring-time problems in ``tasks.<id>.short`` values.
 
     Invalid task ids are out of scope here: the runtime ``_parse`` drops them
-    with a warning.
+    with a warning. Two collision checks are deliberate. ``first_for`` checks
+    the segment actually emitted; the full-slug scan checks an authored id
+    that a shortened other task never emits its full slug. Pairs already
+    reported are skipped.
     """
     if tasks_cfg is None:
         return []
@@ -309,10 +312,6 @@ def validate_short_ids(tasks_cfg: object) -> list[str]:  # §SPEC_SPECIFICATION_
                             "^[a-z0-9][a-z0-9_-]*$")
             continue
         declared[task_id] = short
-    # Two collision theories, deliberately both kept: the effective map is the
-    # segment actually emitted, while the full-slug loop is the authored id,
-    # which a shortened other task never emits.  Skip a pair the map already
-    # reported so one mistake gets one message.
     by_id: dict[str, str] = {}
     first_for: dict[str, str] = {}
     for name in tasks_cfg:
