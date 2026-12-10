@@ -63,6 +63,14 @@ with literal block scalars.
 
 ### tags: Entry description memory tag
 
+A `description` may carry a sampling tag before its memory tag:
+`[t<temperature> p<top_p> k<top_k> m<min_p> pp<presence_penalty>
+fp<frequency_penalty> rp<repeat_penalty>]` — fixed key order, one- or two-letter
+aliases, shortest exact numbers (`.7`, `20`). It lists only the overrides
+llama-swap applies to a request for the bare entry id (the default
+profile/mode); mode-specific overrides stay discoverable through their
+`${MODEL_ID}:<mode>` aliases.
+
 An emitted entry may end its `description` with a memory tag: `[VRAM <n> RAM <m>]`,
 `[RAM <m>]` for host-only servings, and with `+ <s>` after VRAM and `SSD <d>`
 after RAM when reserved spill/SSD memory is part of the plan. The numbers are
@@ -72,7 +80,7 @@ decimal above 1 GiB and integer MiB below it. An entry with no memory estimate
 instead of a numeric tag, so the picker says what to run rather than showing a
 number nobody measured. Re-tagging replaces the old tag rather than appending,
 for the probe marker too. An entry with no numbers, no estimate error, and no
-over-budget note keeps its authored description untouched.
+sampling tag keeps its authored description untouched.
 
 ## profiles.yaml: profiles.yaml
 
@@ -426,7 +434,6 @@ When an explicit reservation (`--spare`, `--baseline`, or their `profiles.yaml` 
 - **Vision is a rung, not a fallback.** There is no "vision → text" retry and
   no companion to suppress: the shed order already decides whether dropping the
   projector is worth it, and a rung that does not fit is simply not a candidate.
-- **Squeeze description note.** When the solve flags `vram_squeezed` and serves strictly below the model's design context *and* the reservation is user-declared — `spare_mb > 0` (pool-adjusted) or an explicit `baseline > 0` — the entry description gains a trailing note: `(over configured VRAM limits — serving at X of Y design tokens; re-run without --spare/--baseline for full context)`. Equal-to-design solves stay silent (no "serving at N of N"). With no reservation, no note is emitted.
 - **Degenerate refusal.** If `vram_total − reserve − spare ≤ 0`, the run fatals *before* any VRAM work (exit 1) and does **not** overwrite an existing `config.yaml`. Same guard applies when the reservation leaves zero model entries.
 
 The top-level `ttl` is 3600 seconds. llama-swap unloads a model after that

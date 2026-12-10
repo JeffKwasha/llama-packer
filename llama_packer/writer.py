@@ -52,7 +52,6 @@ logger = logging.getLogger(__name__)
 #: A server process always has a small host footprint.
 HOST_PROCESS_MIB = 128
 
-# llama-server ``--reasoning-format`` modes (see its CLI help).
 _REASONING_FORMATS = frozenset({"none", "deepseek", "deepseek-legacy", "auto"})
 _REASONING_FLAG_KEYS = ("reasoning-format", "reasoning-preserve")
 
@@ -120,6 +119,35 @@ _PROBE_TAG = "[--probe-memory required]"
 _MEM_TAG_RE = re.compile(
     r"\s*\[(?:(?:VRAM|RAM)\b[^\]]*|--probe-memory required)\]\s*$")
 
+_SAMPLING_ALIASES = (
+    ("temperature", "t"),
+    ("top_p", "p"),
+    ("top_k", "k"),
+    ("min_p", "m"),
+    ("presence_penalty", "pp"),
+    ("frequency_penalty", "fp"),
+    ("repeat_penalty", "rp"),
+)
+_SAMPLING_TAG_RE = re.compile(
+    r"\s*\[(?:t|p|k|m|pp|fp|rp)[-\d.]+(?:\s+(?:t|p|k|m|pp|fp|rp)[-\d.]+)*\]\s*$")
+
+
+def _sampling_tag(params: dict | None) -> str | None:
+    """Compact ``[t.7 m.01 pp.4]`` tag for one serving's sampling overrides."""
+    if not params:
+        return None
+    parts = []
+    for key, alias in _SAMPLING_ALIASES:
+        if key not in params:
+            continue
+        text = f"{params[key]:g}"
+        if text.startswith("0."):
+            text = text[1:]
+        elif text.startswith("-0."):
+            text = "-" + text[2:]
+        parts.append(f"{alias}{text}")
+    return f"[{' '.join(parts)}]" if parts else None
+
 
 def _with_mem_tag(description: str | None, tag: str | None) -> str | None:
     """Description with a fresh memory tag appended (idempotent).
@@ -144,7 +172,6 @@ def _filter_supported(models: list[Model], default_cache_type: str = "q8_0") -> 
     supported: list[Model] = []
     for model in models:
         if getattr(model, "_override_error", None):
-            # Already logged (and the model flagged) during scope finalization.
             continue
 
         backend = get_backend(model.backend)
@@ -182,8 +209,6 @@ def _filter_supported(models: list[Model], default_cache_type: str = "q8_0") -> 
         if has_mmproj:
             block = model.mmproj_overlay
             if not block:
-                # Legacy companion (no declared purpose): keep the
-                # historical warning.
                 if "image" not in caps_l and "video" not in caps_l:
                     logger.warning(
                         "sidecar %s: mmproj companion present but neither 'image' nor 'video' "
@@ -359,7 +384,6 @@ def _build_entry(
     mem_vram_mib: float | None = None,
     mem_ram_mib: float | None = None,
     kv_per_token_mib: float | None = None,
-    vram_note: str | None = None,
     ttl: int | None = None,
 ) -> tuple[str, dict]:
     """Build a single llama-swap config entry for a model+profile group.
@@ -388,9 +412,6 @@ def _build_entry(
     this serving (reported verbatim as a trailing description tag via
     :func:`format_mem_tag`). A non-None ``estimate_error`` replaces that tag
     with ``[--probe-memory required]``; no numbers at all emits no tag.
-    ``vram_note`` (when set) is appended after the mem tag: the entry
-    serves below its design context because ``--spare``/``--baseline``
-    constrained the budget.
     """
     model = model.view_for(include_mmproj)
     base_id = model.template_id
@@ -414,11 +435,7 @@ def _build_entry(
         if old_id != entry_id:
             legacy_alias = old_id
 
-    # Build the launch command via the model's backend.  The backend is chosen
-    # by override rules (model.backend), and validation/skip of unsupported
-    # format/role combos happens in build_config's pre-pass.
     backend = get_backend(model.backend)
-    # Verbose trace: what backend was picked and why (visible with -V/-VV)
     if logger.isEnabledFor(logging.INFO):
         arch = str(model.frontmatter.get("architecture") or model.frontmatter.get("base_model") or "")
         fmt = model.gguf_path.suffix if model.gguf_path else ("hf_repo" if model.hf_repo else "no-file")
@@ -435,7 +452,6 @@ def _build_entry(
     )
     cmd_str = _strip_repeat_ws(cmd_str)
 
-    # Profile params → setParamsByID
     set_params: dict[str, dict] = {}
     for pname, resolved_prof in profiles_group:
         overrides = {}
@@ -471,7 +487,6 @@ def _build_entry(
     is_video_arch = "video" in arch or arch in {"wan", "hunyuan-video", "h3", "mochi", "cosmos"}
     if model.serves_endpoint(IMAGES):
         in_mods = ["text", "image"]
-        # architecture or explicit video token decides output modality
         if "video" in caps_l or is_video_arch:
             out_mods = ["video"]
         else:
@@ -493,7 +508,6 @@ def _build_entry(
             in_mods.append("audio")
         if "speech" in caps_l:
             out_mods.append("audio")
-        # omni models with video capability can also generate video
         if "video" in caps_l and (is_video_arch or arch == "omni" or "omni" in arch):
             if "video" not in out_mods:
                 out_mods.append("video")
@@ -575,9 +589,11 @@ def _build_entry(
         mem_tag = _PROBE_TAG
     elif mem_ram_mib is not None:
         mem_tag = format_mem_tag(mem_vram_mib, mem_ram_mib)
-    desc = _with_mem_tag(model.description, mem_tag)
-    if vram_note:
-        desc = f"{desc} {vram_note}".strip() if desc else vram_note
+    authored = _MEM_TAG_RE.sub("", model.description or "")
+    authored = _SAMPLING_TAG_RE.sub("", authored).rstrip() or None
+    sampling = _sampling_tag(set_params.get("${MODEL_ID}"))
+    base = " ".join(part for part in (authored, sampling) if part) or None
+    desc = _with_mem_tag(base, mem_tag)
     if desc is not None:
         entry["description"] = desc
     # capabilities.context carries the served window (what clients size
@@ -652,7 +668,6 @@ def _build_entry(
         env_var = detect_gpu_env_var()
         entry["env"] = [f"{env_var}={dev}"]
 
-    # Per-model concurrency limit.
     conc = model.concurrency
     if conc is not None:
         entry["concurrencyLimit"] = conc
@@ -684,9 +699,6 @@ def _build_entry(
         entry["proxy"] = "http://127.0.0.1:${PORT}"
 
     return entry_id, entry
-
-
-# ── Planning ──────────────────────────────────────────────────────────────
 
 
 @dataclass(frozen=True)
@@ -850,9 +862,6 @@ class Rung:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     demand: Task
 
 
-
-
-
 def _strip_parens(expr: str) -> str:
     """Drop one layer of balanced outer parentheses."""
     s = expr.strip()
@@ -954,8 +963,6 @@ def served_flags(model: "Model", include_mmproj: bool,  # §SPEC_SPECIFICATION_F
     if tools_demoted:
         caps = [c for c in caps if c != "tools"]
     return flags_label(caps)
-
-
 
 
 def _parse_bool_knob(key: str, v: object) -> bool:
@@ -1115,10 +1122,6 @@ class Variant:  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     #: The affine per-token KV constant (MiB/token) of this serving, or
     #: None for fixed-overhead backends — metadata.packing.kv_per_token.
     kv_per_token_mib: float | None = None
-    #: Non-None when the VRAM budget could not afford the design context
-    #: (``--spare``/``--baseline`` active): appended to the description so
-    #: the entry visibly carries its over-budget status.
-    vram_note: str | None = None
 
 
 def resolve_batch_ubatch(  # §LLAMA_SERVER_BACKEND_SHAPE
@@ -1393,7 +1396,6 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             cap = min(cap, self.max_context)
         return max(_MIN_CTX_SIZE, min(ctx, cap))
 
-    # ── auto-parallel: value-function (ctx, slots) solve ──
 
     def can_meet(self, model, demand: "Task") -> bool:
         have_vision = (model.mmproj is not None
@@ -1584,7 +1586,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         # is purely "can it hold the context at more of them". Keeping the
         # first maximum instead gave the parallel-1 entry, which is the
         # opposite of what a plentiful-VRAM model should do.
-        best: tuple[float, int, int] | None = None  # (score, p, ctx)
+        best: tuple[float, int, int] | None = None
         for p, ctx in cands:
             score = parallel_value(ctx, floor, p, power)
             if best is None or score >= best[0]:
@@ -1986,7 +1988,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         for i, model in enumerate(self.models, 1):
             logger.info("planning %d/%d: %s", i, n_models, model.stem)
             model.image_budget_warnings()
-            include_mmproj = True   # per-category now; see solve_rung
+            include_mmproj = True
             view = model.view_for(include_mmproj)
             context_length = view.design_context
             # Unestimable model: no measurement source worked. Serve at the
@@ -2001,7 +2003,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             for (parallel, cache_type, spare_mb, batch, ubatch), group in groups.items():
                 # Reset the per-group serving view: a prior group's
                 # vision→text fallback must not leak into this group.
-                include_mmproj = True   # per-category now; see solve_rung
+                include_mmproj = True
                 view = model.view_for(include_mmproj)
                 context_length = view.design_context
                 if (view.on_cpu and self.host_pool_mb is not None
@@ -2057,7 +2059,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                         parallel = self.profiles.default_parallel
                 group_parallel = parallel
                 if uncapped:
-                    parallel = 1   # single-seq ctx solve; emission drops it
+                    parallel = 1
                 # One solve per category, plus the fallback. Each declares
                 # its own floor and its own minimum slots, and each resolves
                 # its own (shed, ctx, parallel) against the same budget -- so
@@ -2158,24 +2160,6 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                         # unestimated.
                         serves = [(fallback, view, group_parallel, ctx_size)]
 
-                # Squeeze note: the budget could not afford the design
-                # context and an explicit reservation (--spare/--baseline)
-                # is what pushed it over — stamp the entry description.
-                # Gate on the user-declared spare (pool-adjusted, before the
-                # pool's extra reserve) or an explicit other-use declaration;
-                # and only when the served ctx is actually below design.
-                vram_note: str | None = None
-                if (est_error is None
-                        and getattr(view.vram, "vram_squeezed", False)
-                        and ctx_size < context_length
-                        and (spare_mb > 0
-                             or self.other_use_source == "explicit")):
-                    vram_note = (
-                        f"(over configured VRAM limits — serving at "
-                        f"{ctx_size:,} of {context_length:,} design tokens; "
-                        f"re-run without --spare/--baseline for full "
-                        f"context)")
-
                 # One Variant per served category. There is no
                 # main/companion pairing and no vision-less twin: two entries
                 # for one model is two categories in sidecars, and vision is a
@@ -2214,9 +2198,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                         category=demand,
                         estimate_error=est_error,
                         mem_vram_mib=mem[0], mem_ram_mib=mem[1],
-                        kv_per_token_mib=mem[2],
-                        vram_note=(vram_note if serve_ctx < context_length
-                                   else None)))
+                        kv_per_token_mib=mem[2]))
             if variants:
                 plan[model.stem] = variants
             if self.progress_cb is not None:
@@ -2405,7 +2387,6 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
                 batch=v.batch, ubatch=v.ubatch,
                 mem_vram_mib=v.mem_vram_mib, mem_ram_mib=v.mem_ram_mib,
                 kv_per_token_mib=v.kv_per_token_mib,
-                vram_note=v.vram_note,
                 ttl=resolve_entry_ttl(
                     view, demand,
                     _entry_task_ttl(view, demand, task_ttl),
@@ -2650,7 +2631,6 @@ def dump_yaml(payload: dict) -> str:  # §SPEC_SPECIFICATION_FORMAT
 
 
 def write_yaml(config: dict, path: Path | str) -> None:  # §SPEC_SPECIFICATION_FORMAT
-    """Write config to YAML file."""
     payload = config.plain() if isinstance(config, EmittedConfig) else config
     with open(path, "w") as f:
         f.write(dump_yaml(payload))
