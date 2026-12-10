@@ -97,7 +97,7 @@ def functions(path: Path) -> list[dict]:
                 continue  # a docstring-only body: nothing to mutate
             first = node.body[1]
         if yields and not returns:
-            kind = "empty_gen"  # a generator that yields nothing
+            kind = "empty_gen"
         elif not returns:
             kind = "noop"       # a side-effecting function: make it do nothing
         else:
@@ -169,7 +169,6 @@ def mutate(path: Path, fn: dict) -> str:
     lines = original.splitlines(keepends=True)
     kind = fn.get("kind", "value")
     if kind == "noop":
-        # the whole body goes: a side-effecting function that does nothing
         start = fn["insert_at"] - 1
         end = fn["end"]
         indent = re.match(r"\s*", lines[start]).group(0)

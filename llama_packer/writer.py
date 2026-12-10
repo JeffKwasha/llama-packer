@@ -34,13 +34,10 @@ from llama_packer.consts import (
     _KV_CACHE_BYTES,
     _LLAMA_CPP_DEFAULT_BATCH,
     _LLAMA_CPP_DEFAULT_UBATCH,
-    _MEMORY_MARGIN,
     _MIN_AGENTIC_CTX,
     _MIN_CTX_SIZE,
-    _RESERVE_SYSTEM,
-    _RESERVE_VIDEO,
 )
-from llama_packer import allocation, roles
+from llama_packer import allocation, ids, roles
 from llama_packer.profiles import Profiles
 from llama_packer.backends import (
     SETTING_KEYS,
@@ -55,7 +52,6 @@ logger = logging.getLogger(__name__)
 #: A server process always has a small host footprint.
 HOST_PROCESS_MIB = 128
 
-# llama-server ``--reasoning-format`` modes (see its CLI help).
 _REASONING_FORMATS = frozenset({"none", "deepseek", "deepseek-legacy", "auto"})
 _REASONING_FLAG_KEYS = ("reasoning-format", "reasoning-preserve")
 
@@ -119,7 +115,38 @@ def format_mem_tag(  # §SPEC_SPECIFICATION_FORMAT_TAGS
 # A previously emitted memory tag at the end of a description (stripped
 # before appending a fresh one, so copying a generated description back
 # into a sidecar never stacks tags on re-pack).
-_MEM_TAG_RE = re.compile(r"\s*\[(?:VRAM|RAM)\b[^\]]*\]\s*$")
+_PROBE_TAG = "[--probe-memory required]"
+_MEM_TAG_RE = re.compile(
+    r"\s*\[(?:(?:VRAM|RAM)\b[^\]]*|--probe-memory required)\]\s*$")
+
+_SAMPLING_ALIASES = (
+    ("temperature", "t"),
+    ("top_p", "p"),
+    ("top_k", "k"),
+    ("min_p", "m"),
+    ("presence_penalty", "pp"),
+    ("frequency_penalty", "fp"),
+    ("repeat_penalty", "rp"),
+)
+_SAMPLING_TAG_RE = re.compile(
+    r"\s*\[(?:t|p|k|m|pp|fp|rp)[-\d.]+(?:\s+(?:t|p|k|m|pp|fp|rp)[-\d.]+)*\]\s*$")
+
+
+def _sampling_tag(params: dict | None) -> str | None:
+    """Compact ``[t.7 m.01 pp.4]`` tag for one serving's sampling overrides."""
+    if not params:
+        return None
+    parts = []
+    for key, alias in _SAMPLING_ALIASES:
+        if key not in params:
+            continue
+        text = f"{params[key]:g}"
+        if text.startswith("0."):
+            text = text[1:]
+        elif text.startswith("-0."):
+            text = "-" + text[2:]
+        parts.append(f"{alias}{text}")
+    return f"[{' '.join(parts)}]" if parts else None
 
 
 def _with_mem_tag(description: str | None, tag: str | None) -> str | None:
@@ -145,7 +172,6 @@ def _filter_supported(models: list[Model], default_cache_type: str = "q8_0") -> 
     supported: list[Model] = []
     for model in models:
         if getattr(model, "_override_error", None):
-            # Already logged (and the model flagged) during scope finalization.
             continue
 
         backend = get_backend(model.backend)
@@ -183,8 +209,6 @@ def _filter_supported(models: list[Model], default_cache_type: str = "q8_0") -> 
         if has_mmproj:
             block = model.mmproj_overlay
             if not block:
-                # Legacy companion (no declared purpose): keep the
-                # historical warning.
                 if "image" not in caps_l and "video" not in caps_l:
                     logger.warning(
                         "sidecar %s: mmproj companion present but neither 'image' nor 'video' "
@@ -351,6 +375,7 @@ def _build_entry(
     include_mmproj: bool = True,
     name_suffix: str = "",
     entry_id_tail: str = "",
+    legacy_entry_id_tail: str = "",
     tools_demoted: bool = False,
     task_demands: tuple["Task", ...] = (),
     estimate_error: str | None = None,
@@ -359,7 +384,6 @@ def _build_entry(
     mem_vram_mib: float | None = None,
     mem_ram_mib: float | None = None,
     kv_per_token_mib: float | None = None,
-    vram_note: str | None = None,
     ttl: int | None = None,
 ) -> tuple[str, dict]:
     """Build a single llama-swap config entry for a model+profile group.
@@ -386,11 +410,8 @@ def _build_entry(
 
     ``mem_vram_mib``/``mem_ram_mib`` are the decided TOTAL allocation for
     this serving (reported verbatim as a trailing description tag via
-    :func:`format_mem_tag`; ``None``/``None`` or a non-None
-    ``estimate_error`` emits no tag).
-    ``vram_note`` (when set) is appended after the mem tag: the entry
-    serves below its design context because ``--spare``/``--baseline``
-    constrained the budget.
+    :func:`format_mem_tag`). A non-None ``estimate_error`` replaces that tag
+    with ``[--probe-memory required]``; no numbers at all emits no tag.
     """
     model = model.view_for(include_mmproj)
     base_id = model.template_id
@@ -404,12 +425,17 @@ def _build_entry(
     entry_id = base_id if (has_default or len(profiles_group) > 1) else f"{base_id}.{names[0]}"
     if entry_id_tail:
         entry_id = f"{entry_id}.{entry_id_tail}"
+    legacy_alias = None
+    if ids.legacy_aliases():
+        old_base = model.source_id
+        old_id = (old_base if (has_default or len(profiles_group) > 1)
+                  else f"{old_base}.{names[0]}")
+        if legacy_entry_id_tail:
+            old_id = f"{old_id}.{legacy_entry_id_tail}"
+        if old_id != entry_id:
+            legacy_alias = old_id
 
-    # Build the launch command via the model's backend.  The backend is chosen
-    # by override rules (model.backend), and validation/skip of unsupported
-    # format/role combos happens in build_config's pre-pass.
     backend = get_backend(model.backend)
-    # Verbose trace: what backend was picked and why (visible with -V/-VV)
     if logger.isEnabledFor(logging.INFO):
         arch = str(model.frontmatter.get("architecture") or model.frontmatter.get("base_model") or "")
         fmt = model.gguf_path.suffix if model.gguf_path else ("hf_repo" if model.hf_repo else "no-file")
@@ -426,7 +452,6 @@ def _build_entry(
     )
     cmd_str = _strip_repeat_ws(cmd_str)
 
-    # Profile params → setParamsByID
     set_params: dict[str, dict] = {}
     for pname, resolved_prof in profiles_group:
         overrides = {}
@@ -462,7 +487,6 @@ def _build_entry(
     is_video_arch = "video" in arch or arch in {"wan", "hunyuan-video", "h3", "mochi", "cosmos"}
     if model.serves_endpoint(IMAGES):
         in_mods = ["text", "image"]
-        # architecture or explicit video token decides output modality
         if "video" in caps_l or is_video_arch:
             out_mods = ["video"]
         else:
@@ -484,7 +508,6 @@ def _build_entry(
             in_mods.append("audio")
         if "speech" in caps_l:
             out_mods.append("audio")
-        # omni models with video capability can also generate video
         if "video" in caps_l and (is_video_arch or arch == "omni" or "omni" in arch):
             if "video" not in out_mods:
                 out_mods.append("video")
@@ -553,6 +576,8 @@ def _build_entry(
         metadata["default_mode"] = model.default_mode
 
     entry: dict = {"cmd": cmd_str}
+    if legacy_alias is not None:
+        entry["aliases"] = [legacy_alias]
     if set_params:
         # setParamsByID is a llama-swap *filter* and must be nested under
         # `filters:` — a top-level key is silently ignored.
@@ -560,11 +585,15 @@ def _build_entry(
     if model.name:
         entry["name"] = model.name + name_suffix
     mem_tag = None
-    if estimate_error is None and mem_ram_mib is not None:
+    if estimate_error is not None:
+        mem_tag = _PROBE_TAG
+    elif mem_ram_mib is not None:
         mem_tag = format_mem_tag(mem_vram_mib, mem_ram_mib)
-    desc = _with_mem_tag(model.description, mem_tag)
-    if vram_note:
-        desc = f"{desc} {vram_note}".strip() if desc else vram_note
+    authored = _MEM_TAG_RE.sub("", model.description or "")
+    authored = _SAMPLING_TAG_RE.sub("", authored).rstrip() or None
+    sampling = _sampling_tag(set_params.get("${MODEL_ID}"))
+    base = " ".join(part for part in (authored, sampling) if part) or None
+    desc = _with_mem_tag(base, mem_tag)
     if desc is not None:
         entry["description"] = desc
     # capabilities.context carries the served window (what clients size
@@ -639,7 +668,6 @@ def _build_entry(
         env_var = detect_gpu_env_var()
         entry["env"] = [f"{env_var}={dev}"]
 
-    # Per-model concurrency limit.
     conc = model.concurrency
     if conc is not None:
         entry["concurrencyLimit"] = conc
@@ -671,9 +699,6 @@ def _build_entry(
         entry["proxy"] = "http://127.0.0.1:${PORT}"
 
     return entry_id, entry
-
-
-# ── Planning ──────────────────────────────────────────────────────────────
 
 
 @dataclass(frozen=True)
@@ -837,9 +862,6 @@ class Rung:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     demand: Task
 
 
-
-
-
 def _strip_parens(expr: str) -> str:
     """Drop one layer of balanced outer parentheses."""
     s = expr.strip()
@@ -943,8 +965,6 @@ def served_flags(model: "Model", include_mmproj: bool,  # §SPEC_SPECIFICATION_F
     return flags_label(caps)
 
 
-
-
 def _parse_bool_knob(key: str, v: object) -> bool:
     """Parse an opt-in knob; warn and return False on garbage."""
     if isinstance(v, bool):
@@ -1035,8 +1055,7 @@ class PoolLedger:  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
 
     Single-pool math today (the detected total), keyed by pool id so
     per-GPU attribution slots in later: ``pool_id_for`` maps a model's
-    ``device:`` pin to ``gpuN``, unpinned models land on ``default``.  An
-    operator-declared ``pools: <id>: vram:`` overrides the pool size and a
+    ``device:`` pin to ``gpuN``, unpinned models land on ``default``.  A
     per-pool ``spare:`` overrides the global spare.
     """
 
@@ -1053,27 +1072,11 @@ class PoolLedger:  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
         except (TypeError, ValueError):
             return str(dev)
 
-    def pool_vram_mb(self, pool_id: str) -> int:
-        raw = self.pools_cfg.get(pool_id, {}).get("vram")
-        if raw is not None:
-            try:
-                return int(utils.parse_mem_mb(str(raw), self.vram_total_mb))
-            except (TypeError, ValueError, AssertionError):
-                logger.warning("pools: %s vram=%r unreadable; using detected "
-                               "total", pool_id, raw)
-        return self.vram_total_mb
-
     def spare_for(self, pool_id: str, global_spare_mb: int) -> int:
         raw = self.pools_cfg.get(pool_id, {}).get("spare")
         if raw is None:
             return global_spare_mb
-        try:
-            return int(utils.parse_mem_mb(str(raw),
-                                          self.pool_vram_mb(pool_id)))
-        except (TypeError, ValueError, AssertionError):
-            logger.warning("pools: %s spare=%r unreadable; using global",
-                           pool_id, raw)
-            return global_spare_mb
+        return utils.parse_mem_mb(str(raw), require_unit=True)
 
 
 @dataclass(frozen=True)
@@ -1119,10 +1122,6 @@ class Variant:  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     #: The affine per-token KV constant (MiB/token) of this serving, or
     #: None for fixed-overhead backends — metadata.packing.kv_per_token.
     kv_per_token_mib: float | None = None
-    #: Non-None when the VRAM budget could not afford the design context
-    #: (``--spare``/``--baseline`` active): appended to the description so
-    #: the entry visibly carries its over-budget status.
-    vram_note: str | None = None
 
 
 def resolve_batch_ubatch(  # §LLAMA_SERVER_BACKEND_SHAPE
@@ -1261,10 +1260,10 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         spare: str | None = None,
         max_context: int | None = None,
         matrix_cfg: dict | None = None,
-        baseline_mb: int = 0,
+        other_use_mib: int | None = None,
+        other_use_source: str | None = None,
         min_context: int = _MIN_AGENTIC_CTX,
         min_context_explicit: bool = False,
-        memory_margin: float = _MEMORY_MARGIN,
         llama_args: str = "",
         host_pool_mb: int | None = None,
         progress_cb=None,
@@ -1286,27 +1285,33 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         # of these; an unblessed tag is warned about and ignored.
         self.tasks = TaskCatalogue.from_cfg(
             getattr(profiles, "tasks_cfg", None))
-        self.baseline_mb = baseline_mb
         self.min_context = min_context
         self.min_context_explicit = min_context_explicit
-        self.memory_margin = memory_margin
+        self.memory_margin_mib = profiles.memory_margin_mib
+        if other_use_mib is None:
+            self.other_use_mib = allocation.bucket_other_use_mib()
+            self.other_use_source = other_use_source or "buckets"
+        else:
+            self.other_use_mib = other_use_mib
+            self.other_use_source = other_use_source or "explicit"
+        self.reserve_mib = allocation.vram_reserve_mib(
+            self.other_use_mib, self.memory_margin_mib)
         self.ledger = PoolLedger(vram_total, self.profiles.pools_cfg)
         # ``pools.ram.spare`` is the host-pool equivalent of the GPU spare:
         # keep that much out of both the ledger and the emitted pool.
         ram_spare = self.profiles.pools_cfg.get("ram", {}).get("spare")
         if ram_spare is not None and host_pool_mb is not None:
             host_pool_mb = max(0, host_pool_mb - utils.parse_mem_mb(
-                str(ram_spare), host_pool_mb))
+                str(ram_spare), host_pool_mb, require_unit=True))
         self.host_pool_mb = host_pool_mb
         # Capacity-router pools.  The GPU limit is the same budget the solve
         # used (total minus reserve and spare); the host limit is the
         # detected/declared host pool.  One size-1 pool per scheduling role
         # makes "one served entry per role" a capacity constraint.
-        reserve = _RESERVE_SYSTEM + max(_RESERVE_VIDEO, baseline_mb)
         spare_mb = profiles.global_spare_mb(self.spare, vram_total)
         default_spare = self.ledger.spare_for("default", spare_mb)
         pools: dict[str, int] = {}
-        gpu_pool = int(vram_total - reserve - default_spare)
+        gpu_pool = int(vram_total - self.reserve_mib - default_spare)
         if gpu_pool > 0:
             pools["default"] = gpu_pool
         if host_pool_mb is not None and host_pool_mb > 0:
@@ -1314,6 +1319,12 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         for role in roles.names():
             pools[role] = 1
         self.capacity_pools = pools
+        logger.info(
+            "pools: VRAM %d MiB total = reserve %d (other_use %d %s "
+            "+ margin %d) + spare %d -> %d available; RAM %d MiB",
+            vram_total, self.reserve_mib, self.other_use_mib,
+            self.other_use_source, self.memory_margin_mib, default_spare,
+            pools.get("default", 0), pools.get("ram", 0))
         # Auction budgets for the authored sets, keyed by (role, pool).
         self.role_budget: dict[tuple[str, str], int] = {}
         self.matrix_sets_approved: dict[str, str] = {}
@@ -1349,10 +1360,9 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             spare_mb=spare_mb,
             include_mmproj=include_mmproj,
             include_draft=include_draft,
-            baseline_mb=self.baseline_mb,
             cache_type=cache_type,
             design_ctx=design_ctx,
-            memory_margin=self.memory_margin,
+            reserve_mib=self.reserve_mib,
             llama_args=measurement_args(self.profiles, model,
                                         self.llama_args, profile,
                                         ctx_size=served_ctx(model, self.tasks)),
@@ -1386,7 +1396,6 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             cap = min(cap, self.max_context)
         return max(_MIN_CTX_SIZE, min(ctx, cap))
 
-    # ── auto-parallel: value-function (ctx, slots) solve ──
 
     def can_meet(self, model, demand: "Task") -> bool:
         have_vision = (model.mmproj is not None
@@ -1577,7 +1586,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         # is purely "can it hold the context at more of them". Keeping the
         # first maximum instead gave the parallel-1 entry, which is the
         # opposite of what a plentiful-VRAM model should do.
-        best: tuple[float, int, int] | None = None  # (score, p, ctx)
+        best: tuple[float, int, int] | None = None
         for p, ctx in cands:
             score = parallel_value(ctx, floor, p, power)
             if best is None or score >= best[0]:
@@ -1621,6 +1630,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                ((self.matrix_cfg or {}).get("sets") or {}).items()}
         inlined = _inline_set_refs(raw)
         role_floor: dict[str, dict[str, int]] = {"default": {}, "ram": {}}
+        role_floor_min: dict[str, dict[str, int]] = {"default": {}, "ram": {}}
         role_source: dict[tuple[str, str], tuple[int, str, str]] = {}
         role_pools: dict[str, set[str]] = {}
         model_floor: dict[str, tuple[str, int]] = {}
@@ -1633,6 +1643,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             keys.discard("")
             return keys
 
+        records: list[dict] = []
         for m in self.models:
             pool = "ram" if m.on_cpu else "default"
             role_pools.setdefault(m.role, set()).add(pool)
@@ -1649,24 +1660,12 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 min_ctx = (max(self._task_floor(view, task)
                                for task in tasks)
                            if tasks else _MIN_CTX_SIZE)
-                est = max(HOST_PROCESS_MIB, int(m.size_mb or 0)
-                          + HOST_PROCESS_MIB + int(0.001 * min_ctx))
-                previous = role_floor[pool].get(m.role, 0)
-                if est > previous:
-                    role_source[(m.role, pool)] = (est, m.stem, "unmeasured")
-                role_floor[pool][m.role] = max(previous, est)
-                if not m.on_cpu:
-                    role_floor["ram"][m.role] = max(
-                        role_floor["ram"].get(m.role, 0), HOST_PROCESS_MIB)
-                for key in model_keys(m):
-                    model_floor[key] = (pool, est)
-                    model_floor[key.lower()] = (pool, est)
-                    if not m.on_cpu:
-                        model_floor[key + "#ram"] = ("ram", HOST_PROCESS_MIB)
-                        model_floor[key.lower() + "#ram"] = (
-                            "ram", HOST_PROCESS_MIB)
-                    leaf_role[key] = m.role
-                    leaf_role[key.lower()] = m.role
+                floor = max(HOST_PROCESS_MIB, int(m.size_mb or 0)
+                            + HOST_PROCESS_MIB + int(0.001 * min_ctx))
+                records.append({
+                    "model": m, "role": m.role, "pool": pool, "floor": floor,
+                    "ram": None if m.on_cpu else HOST_PROCESS_MIB,
+                    "task": "unmeasured"})
                 continue
             demands = m.tasks_resolved or ()
             best = 0
@@ -1683,18 +1682,12 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                                 else ((min_ctx + _CTX_ROUND_TO - 1)
                                       // _CTX_ROUND_TO) * _CTX_ROUND_TO)
                 need = allocation.floor_mb(
-                    quad, served_floor, task.min_parallel or 1,
-                    self.memory_margin)
+                    quad, served_floor, task.min_parallel or 1)
                 if need > best:
                     best, best_task = need, task
             if best == 0:
-                best = allocation.floor_mb(
-                    quad, _MIN_CTX_SIZE, 1, self.memory_margin)
-            previous = role_floor[pool].get(m.role, 0)
-            if best > previous:
-                role_source[(m.role, pool)] = (
-                    best, m.stem, best_task.id if best_task else "")
-            role_floor[pool][m.role] = max(previous, best)
+                best = allocation.floor_mb(quad, _MIN_CTX_SIZE, 1)
+            host = None
             if not m.on_cpu:
                 files = m.size_mb or 0
                 if m.mmproj is not None and m.mmproj.gguf_path is not None:
@@ -1702,16 +1695,35 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 if m.mtp is not None and m.mtp.gguf_path is not None:
                     files += m.mtp.size_mb
                 host = max(HOST_PROCESS_MIB, int(files - quad[0]))
-                role_floor["ram"][m.role] = max(
-                    role_floor["ram"].get(m.role, 0), host)
-                for key in model_keys(m):
-                    model_floor[key + "#ram"] = ("ram", host)
-                    model_floor[key.lower() + "#ram"] = ("ram", host)
-            for key in model_keys(m):
-                model_floor[key] = (pool, best)
-                model_floor[key.lower()] = (pool, best)
-                leaf_role[key] = m.role
-                leaf_role[key.lower()] = m.role
+            records.append({
+                "model": m, "role": m.role, "pool": pool, "floor": best,
+                "ram": host, "task": best_task.id if best_task else ""})
+
+        for rec in records:
+            role, pool, floor = rec["role"], rec["pool"], rec["floor"]
+            previous = role_floor[pool].get(role, 0)
+            if floor > previous:
+                role_source[(role, pool)] = (floor, rec["model"].stem,
+                                             rec["task"])
+            role_floor[pool][role] = max(previous, floor)
+            prev_min = role_floor_min[pool].get(role)
+            role_floor_min[pool][role] = (floor if prev_min is None
+                                          else min(prev_min, floor))
+            if rec["ram"] is not None:
+                host = rec["ram"]
+                role_floor["ram"][role] = max(
+                    role_floor["ram"].get(role, 0), host)
+                prev_min = role_floor_min["ram"].get(role)
+                role_floor_min["ram"][role] = (
+                    host if prev_min is None else min(prev_min, host))
+            for key in model_keys(rec["model"]):
+                model_floor[key] = (pool, floor)
+                model_floor[key.lower()] = (pool, floor)
+                if rec["ram"] is not None:
+                    model_floor[key + "#ram"] = ("ram", rec["ram"])
+                    model_floor[key.lower() + "#ram"] = ("ram", rec["ram"])
+                leaf_role[key] = role
+                leaf_role[key.lower()] = role
 
         def role_of_leaf(leaf: str) -> str | None:
             low = leaf.lower()
@@ -1724,10 +1736,12 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                     return role
             return None
 
-        def floor_of_leaf(pool: str, leaf: str) -> int | None:
+        def floor_of_leaf(pool: str, leaf: str, *,
+                          cheapest: bool = False) -> int | None:
             leaf = leaf.lower()
             if leaf in roles.names():
-                return role_floor[pool].get(leaf, 0)
+                table = role_floor_min if cheapest else role_floor
+                return table[pool].get(leaf, 0)
             found = model_floor.get(leaf)
             if found is not None and pool == "ram":
                 host = model_floor.get(leaf + "#ram")
@@ -1799,19 +1813,32 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             bad = False
             for pool in ("default", "ram"):
                 table = {}
+                table_min = {}
                 for leaf in leaves:
                     mb = floor_of_leaf(pool, leaf)
-                    if mb is None:
+                    mb_min = floor_of_leaf(pool, leaf, cheapest=True)
+                    if mb is None or mb_min is None:
                         raise ValueError(
                             f"set {name!r}: {leaf!r} has no {pool} floor")
                     table[leaf] = mb
+                    table_min[leaf] = mb_min
                 need = allocation.floor_of(expr, table)
+                need_min = allocation.floor_of(
+                    expr, table_min, or_mode="min")
                 cap = self.capacity_pools.get(pool, 0)
-                if cap and need > cap:
+                if cap and need_min > cap:
                     logger.error(
-                        "matrix: set %r floor %d MiB exceeds %s %d; dropped",
-                        name, need, pool, cap)
+                        "matrix: set %r cheapest floor %d MiB exceeds %s %d; "
+                        "dropped", name, need_min, pool, cap)
                     bad = True
+                elif cap and need > cap and not bad:
+                    logger.warning(
+                        "matrix: set %r worst-case combination %d MiB "
+                        "exceeds %s %d; approved by cheapest combination "
+                        "%d MiB. The worst-case combination does not fit at "
+                        "current other-use; it may fit with more free VRAM "
+                        "or less spare",
+                        name, need, pool, cap, need_min)
             if bad:
                 rejected[name] = inlined[name]
                 continue
@@ -1876,6 +1903,9 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                 role = role_of_leaf(leaf)
                 if role is None:
                     continue
+                cap = self.capacity_pools.get(pool, 0)
+                if cap:
+                    mb = min(mb, cap)
                 budget[(role, pool)] = min(
                     budget.get((role, pool), mb), mb)
             if any(mb > 0 for mb in left.values()):
@@ -1958,7 +1988,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
         for i, model in enumerate(self.models, 1):
             logger.info("planning %d/%d: %s", i, n_models, model.stem)
             model.image_budget_warnings()
-            include_mmproj = True   # per-category now; see solve_rung
+            include_mmproj = True
             view = model.view_for(include_mmproj)
             context_length = view.design_context
             # Unestimable model: no measurement source worked. Serve at the
@@ -1973,7 +2003,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
             for (parallel, cache_type, spare_mb, batch, ubatch), group in groups.items():
                 # Reset the per-group serving view: a prior group's
                 # vision→text fallback must not leak into this group.
-                include_mmproj = True   # per-category now; see solve_rung
+                include_mmproj = True
                 view = model.view_for(include_mmproj)
                 context_length = view.design_context
                 if (view.on_cpu and self.host_pool_mb is not None
@@ -1996,8 +2026,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                         host = self.host_pool_mb or self.vram_total
                         spare_eff = max(0, host - budget)
                     else:
-                        reserve = _RESERVE_SYSTEM + max(_RESERVE_VIDEO,
-                                                        self.baseline_mb)
+                        reserve = self.reserve_mib
                         spare_eff = max(0, self.vram_total - reserve - budget)
                 else:
                     spare_mb = self.ledger.spare_for(pool_id, spare_mb)
@@ -2030,7 +2059,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                         parallel = self.profiles.default_parallel
                 group_parallel = parallel
                 if uncapped:
-                    parallel = 1   # single-seq ctx solve; emission drops it
+                    parallel = 1
                 # One solve per category, plus the fallback. Each declares
                 # its own floor and its own minimum slots, and each resolves
                 # its own (shed, ctx, parallel) against the same budget -- so
@@ -2131,23 +2160,6 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                         # unestimated.
                         serves = [(fallback, view, group_parallel, ctx_size)]
 
-                # Squeeze note: the budget could not afford the design
-                # context and an explicit reservation (--spare/--baseline)
-                # is what pushed it over — stamp the entry description.
-                # Gate on the user-declared spare (pool-adjusted, before the
-                # pool's extra reserve) or a baseline above the fixed floor;
-                # and only when the served ctx is actually below design.
-                vram_note: str | None = None
-                if (est_error is None
-                        and getattr(view.vram, "vram_squeezed", False)
-                        and ctx_size < context_length
-                        and (spare_mb > 0 or self.baseline_mb > _RESERVE_VIDEO)):
-                    vram_note = (
-                        f"(over configured VRAM limits — serving at "
-                        f"{ctx_size:,} of {context_length:,} design tokens; "
-                        f"re-run without --spare/--baseline for full "
-                        f"context)")
-
                 # One Variant per served category. There is no
                 # main/companion pairing and no vision-less twin: two entries
                 # for one model is two categories in sidecars, and vision is a
@@ -2186,9 +2198,7 @@ class Planner:  # §SPEC_SPECIFICATION_FORMAT_MODULE
                         category=demand,
                         estimate_error=est_error,
                         mem_vram_mib=mem[0], mem_ram_mib=mem[1],
-                        kv_per_token_mib=mem[2],
-                        vram_note=(vram_note if serve_ctx < context_length
-                                   else None)))
+                        kv_per_token_mib=mem[2]))
             if variants:
                 plan[model.stem] = variants
             if self.progress_cb is not None:
@@ -2232,22 +2242,20 @@ def served_ctx(model: Model, tasks: TaskCatalogue | None = None,  # §SPEC_SPECI
 
 
 def _capacity_fields(model: Model, variant: "Variant", pools: dict[str, int],
-                     drive_mbps: int, pp_tps: float,
-                     memory_margin: float) -> dict:
+                     drive_mbps: int, pp_tps: float) -> dict:
     """Capacity-router fields for one entry: pools it charges, eviction cost.
 
-    ``capacities`` is what llama-swap enforces; it must carry the same
-    measurement margin the solve used or the router can admit an overcommit.
-    A size-1 pool per scheduling role makes "one served entry per role" a
-    capacity constraint, so the requested model evicts its siblings without
-    any set vocabulary.
+    ``capacities`` is what llama-swap enforces, and it carries the raw
+    measured charge: the pool it is compared against already has the
+    measurement margin folded into its reserve.  A size-1 pool per
+    scheduling role makes "one served entry per role" a capacity constraint,
+    so the requested model evicts its siblings without any set vocabulary.
     """
     caps: dict[str, int] = {}
     estimate = max(1, int(model.size_mb or 0) + HOST_PROCESS_MIB)
     if model.on_cpu:
         if variant.mem_ram_mib is not None and "ram" in pools:
-            caps["ram"] = max(1, int(round(
-                variant.mem_ram_mib * (1.0 + memory_margin))))
+            caps["ram"] = max(1, int(round(variant.mem_ram_mib)))
         elif "ram" in pools:
             caps["ram"] = min(pools["ram"], estimate)
     else:
@@ -2258,12 +2266,10 @@ def _capacity_fields(model: Model, variant: "Variant", pools: dict[str, int],
             if "default" in pools:
                 caps["default"] = min(pools["default"], estimate)
         elif vram and "default" in pools:
-            caps["default"] = max(1, int(round(
-                vram * (1.0 + memory_margin))))
+            caps["default"] = max(1, int(round(vram)))
         if variant.mem_ram_mib and variant.mem_ram_mib > 0 \
                 and "ram" in pools:
-            caps["ram"] = max(1, int(round(
-                variant.mem_ram_mib * (1.0 + memory_margin))))
+            caps["ram"] = max(1, int(round(variant.mem_ram_mib)))
         elif "ram" in pools:
             caps["ram"] = min(pools["ram"], HOST_PROCESS_MIB)
     role = model.role
@@ -2297,7 +2303,6 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
                 matrix_sets: dict[str, str] | None = None,
                 drive_mbps: int = 100,
                 pp_tps: float = 1000.0,
-                memory_margin: float = _MEMORY_MARGIN,
                 task_ttl: dict[str, int] | None = None) -> EmittedConfig:
     entries: dict[str, dict] = {}
     owner: dict[str, str] = {}  # entry id → model stem (collision detection)
@@ -2307,9 +2312,12 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
     # distinct ids.  The first keeps the stable name; later duplicates append
     # their context label (deterministic given the plan's iteration order).
     used_tails: dict[str, set[str]] = {}
+    used_legacy_tails: dict[str, set[str]] = {}
 
-    def unique_tail(stem: str, tail: str, key: str) -> str:
-        taken = used_tails.setdefault(stem, set())
+    def unique_tail(stem: str, tail: str, key: str,
+                    taken_map: dict[str, set[str]] | None = None) -> str:
+        taken = (taken_map if taken_map is not None
+                 else used_tails).setdefault(stem, set())
         cand = tail
         n = 1
         while cand in taken:
@@ -2318,8 +2326,9 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
         taken.add(cand)
         return cand
 
-    def id_and_suffix(v: Variant, ctx: int, flags: str) -> tuple[str, str]:
-        """The ``.<category>.<flags>`` id tail and the display suffix.
+    def id_and_suffix(v: Variant, ctx: int, flags: str) -> tuple[str, str, str]:
+        """The ``.<category>.<flags>`` id tail, its pre-shorten form, and the
+        display suffix.
 
         *flags* is the served capability segment (:func:`served_flags`).
         """
@@ -2331,7 +2340,8 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
         # The category is operator-chosen; a name that does not survive id
         # slugging (or slugs empty) falls back to the context label so the id
         # stays within the model_id charset (opencode/llama-swap/shell-safe).
-        cat_id = utils.slugify(cat) if cat is not None else ""
+        cat_id = cats[0].id_segment if cat is not None else ""
+        old_cat_id = utils.slugify(cat) if cat is not None else ""
         if not cat_id:
             cat = None
         # The id never carries the solved context. A client that cached
@@ -2342,21 +2352,27 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
         # `metadata.ctx_size`, both of which a client re-reads.
         tail = "" if not cats else ".".join(
             x for x in (cat_id, flags) if x)
+        old_tail = "" if not cats else ".".join(
+            x for x in (old_cat_id, flags) if x)
         disp = f" · {cat}" if cat is not None else ""
         disp += f" {ctx_label(ctx)}"          # display only, never the id
         if flags:
             disp += f" [{flags}]"
-        return tail, disp
+        return tail, old_tail, disp
 
     for model in models:
         for v in plan.get(model.stem, []):
             view = model.view_for(v.include_mmproj)
             context_length = view.design_context
             flags = served_flags(view, v.include_mmproj, v.tools_demoted)
-            tail, disp = id_and_suffix(v, v.ctx_size, flags)
+            tail, old_tail, disp = id_and_suffix(v, v.ctx_size, flags)
             tail = unique_tail(model.stem, tail,
                                 f"{v.cache_type}"
                                 f"{'-vis' if v.include_mmproj else ''}")
+            old_tail = unique_tail(
+                model.stem, old_tail,
+                f"{v.cache_type}{'-vis' if v.include_mmproj else ''}",
+                used_legacy_tails)
             demand = v.task_demands[0] if v.task_demands else None
             entry_id, entry = _build_entry(
                 view, v.parallel, v.cache_type, v.profiles_group,
@@ -2364,21 +2380,20 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
                 include_mmproj=v.include_mmproj,
                 name_suffix=disp,
                 entry_id_tail=tail,
+                legacy_entry_id_tail=old_tail,
                 tools_demoted=v.tools_demoted,
                 task_demands=v.task_demands,
                 estimate_error=v.estimate_error,
                 batch=v.batch, ubatch=v.ubatch,
                 mem_vram_mib=v.mem_vram_mib, mem_ram_mib=v.mem_ram_mib,
                 kv_per_token_mib=v.kv_per_token_mib,
-                vram_note=v.vram_note,
                 ttl=resolve_entry_ttl(
                     view, demand,
                     _entry_task_ttl(view, demand, task_ttl),
                     roles.get(view.role).ttl if roles.get(view.role) else None),
             )
             entry.update(_capacity_fields(
-                view, v, capacity_pools or {}, drive_mbps, pp_tps,
-                memory_margin))
+                view, v, capacity_pools or {}, drive_mbps, pp_tps))
             if entry_id in entries:
                 raise ValueError(
                     f"duplicate entry id {entry_id!r}: model {model.stem!r} "
@@ -2386,6 +2401,33 @@ def emit_config(models: list[Model], plan: dict,  # §SPEC_SPECIFICATION_FORMAT
             entries[entry_id] = entry
             owner[entry_id] = model.stem
             ids_by_stem.setdefault(model.stem, []).append(entry_id)
+
+    set_param_aliases: dict[str, str] = {}
+    for eid, entry in entries.items():
+        for key in ((entry.get("filters") or {}).get("setParamsByID") or {}):
+            resolved = (eid + key[len("${MODEL_ID}"):]
+                        if key.startswith("${MODEL_ID}") else key)
+            set_param_aliases.setdefault(resolved, eid)
+    legacy_owners: dict[str, str] = {}
+    for eid, entry in entries.items():
+        for alias in entry.get("aliases") or ():
+            if alias in entries:
+                raise ValueError(
+                    f"legacy alias {alias!r} for model {owner[eid]!r} "
+                    f"collides with entry id {alias!r} of model "
+                    f"{owner[alias]!r}")
+            other = set_param_aliases.get(alias)
+            if other is not None:
+                raise ValueError(
+                    f"legacy alias {alias!r} for model {owner[eid]!r} "
+                    f"collides with a setParamsByID alias of model "
+                    f"{owner[other]!r}")
+            prev = legacy_owners.get(alias)
+            if prev is not None:
+                raise ValueError(
+                    f"duplicate legacy alias {alias!r}: models "
+                    f"{owner[prev]!r} and {owner[eid]!r}")
+            legacy_owners[alias] = eid
 
     config = EmittedConfig(entry_ids_by_stem=ids_by_stem,
                            capacity_pools=dict(capacity_pools or {}),
@@ -2435,19 +2477,14 @@ def _verify_no_overallocation(config: EmittedConfig, plan: dict,
     reopen the hole without anything noticing. So the last step recomputes
     each entry's footprint from the numbers actually written out -- its own
     ctx_size and parallel, under the same affine law -- and compares that
-    against the budget the planner was given.
+    against the pool the planner derived.
 
     A violation here is a bug, not an operator condition: a model that simply
     does not fit is handled upstream by omission, which is the contract. So
     it is logged at ERROR, the entry is removed, and the pack still emits
     everything that does fit -- impossible to miss, not fatal.
     """
-    from llama_packer.vram import _RESERVE_SYSTEM, _RESERVE_VIDEO
-
-    reserve = _RESERVE_SYSTEM + max(_RESERVE_VIDEO, planner.baseline_mb)
-    spare_mb = planner.profiles.global_spare_mb(planner.spare, planner.vram_total)
-    available = int((planner.vram_total - reserve - spare_mb)
-                    / (1.0 + planner.memory_margin))
+    available = int(planner.capacity_pools.get("default", 0))
 
     by_stem = {m.stem: m for m in models}
     # entry_ids_by_stem is the emitter's own answer to "which model produced
@@ -2503,10 +2540,10 @@ def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
     spare: str | None = None,
     max_context: int | None = None,
     matrix_cfg: dict | None = None,
-    baseline_mb: int = 0,
+    other_use_mib: int | None = None,
+    other_use_source: str | None = None,
     min_context: int = _MIN_AGENTIC_CTX,
     min_context_explicit: bool = False,
-    memory_margin: float = _MEMORY_MARGIN,
     host_pool_mb: int | None = None,
     drive_mbps: int = 100,
     pp_tps: float = 1000.0,
@@ -2526,7 +2563,6 @@ def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
         spare: Global spare VRAM string (overridden by profile.spare if present)
         max_context: Hard cap on context length
         matrix_cfg: Matrix configuration: the authored sets price the roles
-        baseline_mb: Driver/compositor VRAM already in use (added to reserve)
         min_context: Minimum useful context for chat models. When a chat model
             with an mmproj companion cannot reach this WITH vision, the vision
             projection is shed from the entry, which then carries no
@@ -2535,8 +2571,6 @@ def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
             explicit ``--min-context`` flag (as opposed to the default): the
             explicit flag overrides the per-model floor cascade's default
             rows, the default does not.
-        memory_margin: Fraction inflated against every measured VRAM term
-            when solving (accuracy safety against measurement residual).
     """
     profiles = profiles_cfg if isinstance(profiles_cfg, Profiles) else Profiles(profiles_cfg)
 
@@ -2551,9 +2585,9 @@ def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
         spare=spare,
         max_context=max_context,
         matrix_cfg=matrix_cfg,
-        baseline_mb=baseline_mb,
+        other_use_mib=other_use_mib,
+        other_use_source=other_use_source,
         min_context=min_context, min_context_explicit=min_context_explicit,
-        memory_margin=memory_margin,
         llama_args=template_vars.get("llama_args", ""),
         host_pool_mb=host_pool_mb,
         progress_cb=progress_cb,
@@ -2565,7 +2599,6 @@ def build_config(  # §SPEC_SPECIFICATION_FORMAT_MODULE
                                          else planner.capacity_pools),
                          matrix_sets=matrix_sets,
                          drive_mbps=drive_mbps, pp_tps=pp_tps,
-                         memory_margin=memory_margin,
                          task_ttl=_task_ttl(profiles))
     _verify_no_overallocation(config, plan, supported, planner)
     return config
@@ -2598,7 +2631,6 @@ def dump_yaml(payload: dict) -> str:  # §SPEC_SPECIFICATION_FORMAT
 
 
 def write_yaml(config: dict, path: Path | str) -> None:  # §SPEC_SPECIFICATION_FORMAT
-    """Write config to YAML file."""
     payload = config.plain() if isinstance(config, EmittedConfig) else config
     with open(path, "w") as f:
         f.write(dump_yaml(payload))

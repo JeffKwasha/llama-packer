@@ -50,20 +50,10 @@ from llama_packer import gpu_state
 
 logger = logging.getLogger("llama_packer.vram_log")
 
-#: The envelope is a slow sawtooth: a model file loads over **minutes**
-#: (platter read) and the desktop/browser footprint drifts **up over hours**,
-#: while release is fast and the result then plateaus for a long time.  A
-#: five-minute cadence samples that shape faithfully — the peaks are
-#: long-lived, so they are never aliased away, and the run-length counter
-#: collapses the plateau.  Faster sampling buys nothing the shape gives.
 _DEFAULT_INTERVAL = 300.0
 
-#: Default run-length threshold (MiB): a sample within this of the pending
-#: row increments its ``count`` instead of opening a new row.
 _DEFAULT_THRESHOLD = 128
 
-#: Default idle ceiling (MiB): while ``used_mib`` is at or below this, rows
-#: are held in RAM and not written, so an idle machine's disks are not woken.
 _DEFAULT_LOW_MIB = 2048
 
 _FIELDS = ("time", "total_mib", "used_mib", "free_mib", "gtt_mib", "count",

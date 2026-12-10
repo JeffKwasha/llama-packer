@@ -13,9 +13,12 @@ from __future__ import annotations
 import logging
 import re
 
-from llama_packer import roles, utils
+from llama_packer import ids, roles, utils
 from llama_packer.endpoints import EMBEDDINGS, RERANK
 from llama_packer.consts import DEFAULT_SACRIFICE_ORDER, _MIN_AGENTIC_CTX
+from llama_packer.consts import _MEMORY_MARGIN_MIB
+from llama_packer.hardware import classify_host_pool
+from llama_packer.tasks import validate_short_ids
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +28,7 @@ PROFILES_KEYS: frozenset[str] = frozenset({
     "defaults", "tasks", "models_dirs", "hf_home", "backends",
     "profiles", "llama_server", "vllm", "sd", "whisper", "audio_cpp",
     "hardware", "overrides", "matrix", "pools", "macros",
-    "shed", "capacity", "roles", "ttl", "min_context",
+    "shed", "capacity", "roles", "ttl", "min_context", "id_tokens",
 })
 
 
@@ -53,19 +56,20 @@ _PROFILE_KEYS = utils.SAMPLING_KEYS | {
 _TASK_KEYS = {
     "endpoint", "intent", "device", "min_context", "max_context",
     "min_parallel", "parallel_power", "ttl", "require", "keep", "sacrifice",
-    "role",  # retired; accepted with a warning for old files
+    "role",
+    "short",
 }
 _MATRIX_KEYS = {
     "tools_min_ctx", "auto_parallel_max",
     "vllm_auto_parallel_max", "auto_parallel",
     "parallel_power",
 }
-_POOL_KEYS = {"vram", "spare"}
+_POOL_KEYS = {"spare"}
 _CAPACITY_KEYS = {"pp_tps", "drive_mbps"}
 _HARDWARE_KEYS = {
-    "vram", "baseline_mb", "unified_system_mb", "gpu_family",
-    "memory_margin", "fast_storage", "host_pool", "system_ram",
-    "host_pressure", "cgroup_dir",
+    "vram", "baseline", "baseline_measure", "unified_system",
+    "gpu_family", "memory_margin", "fast_storage", "host_pool",
+    "system_ram", "host_pressure", "cgroup_dir",
 }
 _BACKEND_KEYS = {
     "llama_server": {"bin", "args", "batch", "ubatch"},
@@ -86,6 +90,14 @@ def _did_you_mean(name: str, known) -> str:
     close = difflib.get_close_matches(str(name), sorted(known), n=1,
                                       cutoff=0.7)
     return f" (did you mean {close[0]!r}?)" if close else ""
+
+
+def _memory_value_problem(raw: object) -> str | None:
+    try:
+        utils.parse_mem_mb(str(raw), 0, require_unit=True)
+    except (TypeError, ValueError) as exc:
+        return str(exc)
+    return None
 
 
 def _check_mapping(problems: list[str], label: str, value, *,
@@ -130,11 +142,15 @@ def check_profiles(cfg: dict) -> list[str]:  # §PROFILES_AUTHORING_PROFILES_YAM
         problems.append("profiles: empty; at least one profile is required")
     else:
         for name, body in profiles.items():
-            _check_mapping(problems, f"profiles.{name}", body,
-                           known=_PROFILE_KEYS | {"description"})
+            spec = _check_mapping(problems, f"profiles.{name}", body,
+                                  known=_PROFILE_KEYS | {"description"})
+            if spec.get("spare") is not None:
+                problem = _memory_value_problem(spec.get("spare"))
+                if problem:
+                    problems.append(f"profiles.{name}.spare: {problem}")
 
-    _check_mapping(problems, "defaults", cfg.get("defaults"),
-                   known=_PROFILE_KEYS)
+    defaults = _check_mapping(problems, "defaults", cfg.get("defaults"),
+                              known=_PROFILE_KEYS)
 
     role_table, role_problems = roles.parse_roles(cfg)
     problems.extend(role_problems)
@@ -149,6 +165,11 @@ def check_profiles(cfg: dict) -> list[str]:  # §PROFILES_AUTHORING_PROFILES_YAM
         if device_problem:
             problems.append(f"tasks.{name}.device: {spec.get('device')!r} "
                             f"is {device_problem}")
+    problems.extend(validate_short_ids(cfg.get("tasks")))
+
+    id_tokens = cfg.get("id_tokens")
+    if id_tokens is not None:
+        problems.extend(ids.validate(id_tokens))
 
     if cfg.get("models_dirs") is not None:
         roots = cfg["models_dirs"]
@@ -229,11 +250,46 @@ def check_profiles(cfg: dict) -> list[str]:  # §PROFILES_AUTHORING_PROFILES_YAM
     for name, spec in pools.items():
         body = _check_mapping(problems, f"pools.{name}", spec,
                               known=_POOL_KEYS)
+        raw = body.get("spare")
+        if raw is not None:
+            problem = _memory_value_problem(raw)
+            if problem:
+                problems.append(f"pools.{name}.spare: {problem}")
 
     _check_mapping(problems, "capacity", cfg.get("capacity"),
                    known=_CAPACITY_KEYS)
-    _check_mapping(problems, "hardware", cfg.get("hardware"),
-                   known=_HARDWARE_KEYS)
+    hardware = _check_mapping(problems, "hardware", cfg.get("hardware"),
+                              known=_HARDWARE_KEYS)
+    for key in ("vram", "baseline", "unified_system", "memory_margin",
+                "system_ram"):
+        raw = hardware.get(key)
+        if raw is None:
+            continue
+        problem = _memory_value_problem(raw)
+        if problem:
+            problems.append(f"hardware.{key}: {problem}")
+    host_pressure = hardware.get("host_pressure")
+    if host_pressure is not None:
+        text = str(host_pressure).strip().lower()
+        if text not in ("sysctl", "25%"):
+            problem = _memory_value_problem(host_pressure)
+            if problem:
+                problems.append(f"hardware.host_pressure: {problem}")
+    host_pool = hardware.get("host_pool")
+    if host_pool is not None:
+        kind, _value = classify_host_pool(host_pool)
+        if kind == "invalid":
+            problems.append(
+                f"hardware.host_pool: {host_pool!r} must be 'auto', a "
+                "percentage (0-100%), or a memory value with a unit suffix "
+                "(k, m, or G)")
+    measure = hardware.get("baseline_measure")
+    if measure is not None and not isinstance(measure, bool):
+        problems.append("hardware.baseline_measure: must be a boolean")
+    if defaults.get("spare") is not None:
+        problem = _memory_value_problem(defaults.get("spare"))
+        if problem:
+            problems.append(f"defaults.spare: {problem}")
 
     if cfg.get("device_roles") is not None:
         problems.append("device_roles: retired; put device: on the role "
@@ -266,8 +322,13 @@ def check_profiles(cfg: dict) -> list[str]:  # §PROFILES_AUTHORING_PROFILES_YAM
 
 
 def parse_spare_mb(spare_str: str | None, vram_total: int) -> int:  # §PROFILES_AUTHORING_PROFILES_YAML
-    """Parse a spare string ("4G", "512m", bare MB); empty/None -> 0."""
-    return utils.parse_mem_mb(str(spare_str), vram_total) if spare_str else 0
+    """Parse a spare value ("4G", "512m"); empty/None -> 0.
+
+    A unit suffix is required; a bare number is rejected.
+    """
+    if not spare_str:
+        return 0
+    return utils.parse_mem_mb(str(spare_str), vram_total, require_unit=True)
 
 
 class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
@@ -294,7 +355,18 @@ class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
         """
         return self.tasks_list
 
-    # ── fleet-wide defaults ──
+    @property
+    def memory_margin_mib(self) -> int:
+        """Fixed MiB added to the VRAM reserve (``hardware.memory_margin``).
+
+        The value requires a unit suffix (k, m, or G); a bare number is
+        rejected by the strict parse.
+        """
+        raw = (self._cfg.get("hardware") or {}).get("memory_margin")
+        if raw is None:
+            return _MEMORY_MARGIN_MIB
+        return utils.parse_mem_mb(str(raw), 0, require_unit=True)
+
 
     @property
     def default_cache_type(self) -> str:
@@ -334,14 +406,11 @@ class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
 
     @property
     def pools_cfg(self) -> dict:
-        """Raw ``pools:`` section: ``{pool_id: {vram, spare}}`` with
-        non-dict garbage dropped (warned, never fatal).
+        """Raw ``pools:`` section: ``{pool_id: {spare}}`` with non-dict
+        garbage dropped (warned, never fatal).
 
         Pools are VRAM ledgers keyed by id (``default``, ``ram``, or a
-        device id). ``vram:`` declares a pool's size (otherwise the detected
-        total); ``spare:`` overrides the global spare for that pool.
-        Resolution against pool sizes happens in the ledger
-        (:class:`writer.PoolLedger`), not here.
+        device id). ``spare:`` overrides the global spare for that pool.
         """
         raw = self._cfg.get("pools")
         if raw is None:
@@ -356,10 +425,7 @@ class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
                 continue
             key = {"gpu0": "default", "system": "ram"}.get(str(pid),
                                                            str(pid))
-            pools[key] = {
-                "vram": spec.get("vram"),
-                "spare": spec.get("spare"),
-            }
+            pools[key] = {"spare": spec.get("spare")}
         return pools
 
     @property
@@ -370,7 +436,6 @@ class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
         raw = self._cfg.get("llama_server")
         return dict(raw) if isinstance(raw, dict) else {}
 
-    # ── per-model selection ──
 
     def matched_for(self, model) -> list[tuple[str, dict]]:
         """(name, resolved-profile) pairs this model allows.

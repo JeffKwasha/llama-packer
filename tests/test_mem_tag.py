@@ -32,8 +32,6 @@ def _entry(make_model, stem="m", mem_vram=None, mem_ram=None, **frontmatter):
     )
 
 
-
-
 def test_fmt_mib_gb_and_mb():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     assert _fmt_mib(9318.0) == "9.1GB"
     assert _fmt_mib(1024.0) == "1.0GB"
@@ -42,8 +40,6 @@ def test_fmt_mib_gb_and_mb():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     # Small but nonzero stays visible (never "0.0GB").
     assert _fmt_mib(0.4) == "0MB"
     assert _fmt_mib(1.2 * 1024) == "1.2GB"
-
-
 
 
 def test_format_gpu_fit():  # §SPEC_SPECIFICATION_FORMAT_TAGS
@@ -69,12 +65,9 @@ def test_format_reserved_spill_ssd_grammar():  # §SPEC_SPECIFICATION_FORMAT_TAG
     assert tag == "[VRAM 22.0GB + 1.2GB RAM 512MB SSD 50.0GB]"
 
 
-
-
 def test_with_mem_tag_appends_and_idempotent():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     first = _with_mem_tag("Abliterated Gemma 3 12B.", "[VRAM 9.1GB RAM 1.2GB]")
     assert first == "Abliterated Gemma 3 12B. [VRAM 9.1GB RAM 1.2GB]"
-    # Re-tagging (e.g. description copied back into a sidecar) replaces.
     second = _with_mem_tag(first, "[VRAM 9.2GB RAM 1.2GB]")
     assert second == "Abliterated Gemma 3 12B. [VRAM 9.2GB RAM 1.2GB]"
     assert second.count("[VRAM") == 1
@@ -87,8 +80,6 @@ def test_with_mem_tag_no_description():  # §SPEC_SPECIFICATION_FORMAT_TAGS
 def test_with_mem_tag_none_passthrough():  # §SPEC_SPECIFICATION_FORMAT_TAGS
     assert _with_mem_tag("text", None) == "text"
     assert _with_mem_tag(None, None) is None
-
-
 
 
 def test_entry_description_gets_tag(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
@@ -110,7 +101,6 @@ def test_entry_cpu_description_ram_only(make_model):  # §SPEC_SPECIFICATION_FOR
 
 
 def test_entry_no_tag_without_mem(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
-    # Existing behavior preserved: no numbers → description untouched.
     _, entry = _entry(make_model, description="Some model.")
     assert entry["description"] == "Some model."
 
@@ -130,54 +120,50 @@ def test_entry_no_tag_when_unestimated(make_model):  # §SPEC_SPECIFICATION_FORM
         mem_vram_mib=9318.0,
         mem_ram_mib=64.0,
     )
-    assert entry["description"] == "Some model."
+    assert entry["description"] == "Some model. [--probe-memory required]"
+    assert "VRAM" not in entry["description"]
+    assert "RAM" not in entry["description"]
+
+
+def test_entry_unestimated_without_description_gets_the_marker(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
+    _, entry = _build_entry(
+        make_model("m"),
+        parallel=1,
+        cache_type="q8_0",
+        profiles_group=[("default", {})],
+        profiles_defaults={},
+        template_vars=dict(TVARS),
+        context_length=32768,
+        ctx_size=4096,
+        estimate_error="no VRAM estimate available",
+        mem_vram_mib=9318.0,
+        mem_ram_mib=64.0,
+    )
+    assert entry["description"] == "[--probe-memory required]"
+
+
+def test_entry_measured_keeps_the_numeric_tag(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
+    _, entry = _entry(
+        make_model, description="Some model.", mem_vram=9318.0, mem_ram=64.0
+    )
+    assert entry["description"].endswith("[VRAM 9.1GB RAM 64MB]")
+    assert "--probe-memory" not in entry["description"]
+
+
+def test_with_mem_tag_probe_marker_is_idempotent():  # §SPEC_SPECIFICATION_FORMAT_TAGS
+    first = _with_mem_tag("Some model. [VRAM 9.1GB RAM 1.2GB]",
+                          "[--probe-memory required]")
+    assert first == "Some model. [--probe-memory required]"
+    second = _with_mem_tag(first, "[--probe-memory required]")
+    assert second == first
+    assert second.count("--probe-memory") == 1
+    third = _with_mem_tag(second, "[VRAM 9.1GB RAM 1.2GB]")
+    assert third == "Some model. [VRAM 9.1GB RAM 1.2GB]"
 
 
 def test_entry_tag_without_sidecar_description(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
     _, entry = _entry(make_model, mem_vram=9318.0, mem_ram=64.0)
-    # make_model sets no description → the tag is the whole description.
     assert entry["description"] == "[VRAM 9.1GB RAM 64MB]"
-
-
-def test_entry_vram_note_appended_after_mem_tag(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
-    # over-budget note follows the memory tag.
-    _, entry = _build_entry(
-        make_model("mn", description="Some model."),
-        parallel=1,
-        cache_type="q8_0",
-        profiles_group=[("default", {})],
-        profiles_defaults={},
-        template_vars=dict(TVARS),
-        context_length=32768,
-        ctx_size=8192,
-        mem_vram_mib=9318.0,
-        mem_ram_mib=64.0,
-        vram_note="(over configured VRAM limits — serving at 8,192 of "
-                  "32,768 design tokens)",
-    )
-    assert entry["description"] == (
-        "Some model. [VRAM 9.1GB RAM 64MB] (over configured VRAM limits "
-        "— serving at 8,192 of 32,768 design tokens)"
-    )
-
-
-def test_entry_vram_note_without_mem_tag_or_description(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
-    # The note alone still yields a description (entry is visibly flagged).
-    # alone still yields a description, so the entry is visibly flagged.
-    _, entry = _build_entry(
-        make_model("bare"),
-        parallel=1,
-        cache_type="q8_0",
-        profiles_group=[("default", {})],
-        profiles_defaults={},
-        template_vars=dict(TVARS),
-        context_length=32768,
-        ctx_size=8192,
-        vram_note="(over configured VRAM limits)",
-    )
-    assert entry["description"] == "(over configured VRAM limits)"
-
-
 
 
 def _scripted(model, ctx, quad_by_mmproj, ctx_by_mmproj=None):
@@ -220,14 +206,13 @@ def _profiles():
 def test_planner_mem_numbers_and_tag(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     m = make_model("m", parallel=1, context_length=32768)
     (tmp_path / "m.gguf").write_bytes(b"x" * 2 * 1024 * 1024)
-    quad = (1, 0.001, 10, 20)  # model_mib=1: 2MB file leaves 1MB residue
+    quad = (1, 0.001, 10, 20)
     _scripted(m, 8192, {True: quad, False: quad})
 
     planner = Planner([m], _profiles(), fit_bin="unused", vram_total=48 * 1024)
     variants = planner.plan()["m"]
     assert len(variants) == 1
     v = variants[0]
-    # TOTAL attributable: weights + compute + ctx KV + slots.
     assert v.mem_vram_mib == (1 + 20 + 0.001 * 8192 + 10)
     assert v.mem_ram_mib == 128.0
 
@@ -250,3 +235,49 @@ def test_planner_cpu_model_ram_only_tag(make_model):  # §SPEC_SPECIFICATION_ALL
     config = emit_config([m], {"c": variants}, _profiles(), TVARS)
     desc = entry_for(config, "c")["description"]
     assert desc.endswith("[RAM 21.5GB]")
+
+
+def test_sampling_tag_short_numbers():  # §SPEC_SPECIFICATION_FORMAT_TAGS
+    from llama_packer.writer import _sampling_tag
+    assert _sampling_tag(None) is None
+    assert _sampling_tag({}) is None
+    assert _sampling_tag({"temperature": 1.0, "top_k": 20,
+                          "presence_penalty": 0.0}) == "[t1 k20 pp0]"
+
+
+def test_entry_sampling_tag_precedes_mem_tag(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
+    _, entry = _build_entry(
+        make_model("s", description="Some model."),
+        parallel=1,
+        cache_type="q8_0",
+        profiles_group=[("default", {"temperature": 0.7, "min_p": 0.01,
+                                     "pres_pen": 0.4})],
+        profiles_defaults={"temperature": 1.0, "min_p": 0.05,
+                           "pres_pen": 0.0},
+        template_vars=dict(TVARS),
+        context_length=32768,
+        ctx_size=8192,
+        mem_vram_mib=9318.0,
+        mem_ram_mib=64.0,
+    )
+    assert entry["description"] == (
+        "Some model. [t.7 m.01 pp.4] [VRAM 9.1GB RAM 64MB]"
+    )
+
+
+def test_entry_sampling_tag_is_not_stacked_on_repack(make_model):  # §SPEC_SPECIFICATION_FORMAT_TAGS
+    _, entry = _build_entry(
+        make_model("s", description="Some model. [t.7] [VRAM 9.1GB RAM 64MB]"),
+        parallel=1,
+        cache_type="q8_0",
+        profiles_group=[("default", {"temperature": 0.7})],
+        profiles_defaults={"temperature": 1.0},
+        template_vars=dict(TVARS),
+        context_length=32768,
+        ctx_size=8192,
+        mem_vram_mib=9318.0,
+        mem_ram_mib=64.0,
+    )
+    assert entry["description"] == (
+        "Some model. [t.7] [VRAM 9.1GB RAM 64MB]"
+    )

@@ -44,11 +44,8 @@ SETTING_KEYS = frozenset({
     "backend", "hf_repo", "chat_template", "chat_template_kwargs",
     "loras", "cli_args", "reasoning-format", "reasoning-preserve",
     "batch", "ubatch",
-    # vLLM recipe keys (rendered by the vllm / vllm-docker backends)
     "vllm_quantization", "moe_backend", "mamba", "tool_call_parser",
     "reasoning_parser",
-    # audio-cpp engine block (rendered into server.json by audio-cpp;
-    # other backends warn it as unhandled)
     "audio_cpp",
 })
 FRAMEWORK_CONSUMED = frozenset({"backend", "hf_repo"})
@@ -106,15 +103,12 @@ class BaseBackend(ABC):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
 
     def warn_unhandled(self, declared: set[str],
                        stem: str | None = None) -> None:
-        """Warn about declared settings this backend does not render."""
-        # A diagnostic about one sidecar names it first.
         who = f"{stem}: " if stem else ""
         for key in sorted(declared - self.handles):
             logger.warning("%sbackend %s cannot handle setting %r (ignored)",
                            who, self.name, key)
 
     def supports(self, avail: dict, transport: Transport) -> bool:
-        """Whether this engine can launch under *transport* with *avail*."""
         required = (self.container_requires if transport.container
                     else self.host_requires)
         return all(avail.get(key) for key in required)

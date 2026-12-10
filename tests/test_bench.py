@@ -25,8 +25,6 @@ sys.modules[_spec.name] = bench
 _spec.loader.exec_module(bench)
 
 
-
-
 def test_history_is_appended_and_read_back(tmp_path):  # §BENCH_TOOL_APPEND_ONLY
     path = tmp_path / "bench.jsonl"
     for i in range(3):
@@ -50,7 +48,7 @@ def test_a_truncated_last_line_does_not_break_the_history(tmp_path):  # §BENCH_
     path = tmp_path / "bench.jsonl"
     bench.append_history({"ts": 1, "tok_per_s": 100}, path)
     with path.open("a") as handle:
-        handle.write('{"ts": 2, "tok_pe')      # power cut
+        handle.write('{"ts": 2, "tok_pe')
     records = bench.load_history(path)
     assert len(records) == 1
     assert records[0]["tok_per_s"] == 100
@@ -58,8 +56,6 @@ def test_a_truncated_last_line_does_not_break_the_history(tmp_path):  # §BENCH_
 
 def test_missing_history_reads_as_empty_not_an_error(tmp_path):  # §BENCH_TOOL_APPEND_ONLY
     assert bench.load_history(tmp_path / "nope.jsonl") == []
-
-
 
 
 def _rec(**kw):
@@ -77,13 +73,13 @@ def test_the_same_configuration_compares():  # §BENCH_TOOL_MEASUREMENT
 
 
 @pytest.mark.parametrize("field,value", [
-    ("version", "b11658"),      # a different build is a different measurement
-    ("backend", "cpu"),         # ditto a different backend
+    ("version", "b11658"),
+    ("backend", "cpu"),
     ("device", "Vulkan0: other card"),
     ("model", "b.gguf"),
     ("batch", 256),
     ("ubatch", 256),
-    ("metric", "gen_tok_s"),    # prompt vs generation are not each other
+    ("metric", "gen_tok_s"),
 ])
 def test_a_changed_configuration_is_never_compared(field, value):  # §BENCH_TOOL_MEASUREMENT
     assert bench.previous_for(_rec(ts=99, **{field: value}), [_rec()]) is None
@@ -98,7 +94,7 @@ def test_timestamp_and_repetitions_are_not_part_of_the_identity():  # §BENCH_TO
 def test_delta_is_relative_to_the_previous_run():  # §BENCH_TOOL_MEASUREMENT
     assert round(bench.delta_pct(110, 100), 1) == 10.0
     assert round(bench.delta_pct(90, 100), 1) == -10.0
-    assert bench.delta_pct(5, 0) is None      # no false "infinite" regression
+    assert bench.delta_pct(5, 0) is None
 
 
 def test_the_most_recent_previous_run_is_the_one_compared():  # §BENCH_TOOL_MEASUREMENT
@@ -107,8 +103,6 @@ def test_the_most_recent_previous_run_is_the_one_compared():  # §BENCH_TOOL_MEA
     third = _rec(ts=3, tok_per_s=700)
     assert bench.previous_for(_rec(ts=4, tok_per_s=690),
                               [first, second, third]) is third
-
-
 
 
 def test_device_lines_keep_the_card_name(tmp_path):  # §BENCH_TOOL_BUILDS
@@ -140,8 +134,6 @@ def test_version_is_read_from_the_build_number(tmp_path):  # §BENCH_TOOL_BUILDS
                       'commit c0fd78626)"\n')
     binary.chmod(0o755)
     assert bench.engine_version(binary) == "b11717"
-
-
 
 
 def test_a_prompt_row_is_never_reported_as_a_generation_row():  # §BENCH_TOOL_ROW
@@ -176,8 +168,6 @@ def test_empty_bench_output_is_an_error():  # §BENCH_TOOL_ROW
                                512, 512, 512, 64, 1)
 
 
-
-
 def test_old_builds_are_found_so_versions_can_be_compared(tmp_path):  # §BENCH_TOOL_BUILDS
     """After an update the previous binary is still on disk — that is the
     only way "was it faster before" is answerable at all."""
@@ -199,14 +189,13 @@ def test_the_default_is_the_model_the_fleet_actually_runs(tmp_path):  # §BENCH_
     tiny = tmp_path / "tiny.gguf"
     tiny.write_bytes(b"x")
     huge = tmp_path / "huge.gguf"
-    with huge.open("wb") as handle:      # sparse: tmpfs has 32G, not 32GB of RAM
+    with huge.open("wb") as handle:
         handle.truncate(19 * 1024 ** 3)
     config.write_text(
         "models:\n"
         f"  tiny:\n    cmd: /x/llama-server -m {tiny}\n"
         f"  huge:\n    cmd: /x/llama-server -m {huge}\n")
     assert bench.default_models(str(config)) == [huge]
-    # the proxy tier exists for speed, but it has to be asked for by name
     assert bench.default_models(str(config), "smallest") == [tiny]
 
 
@@ -255,8 +244,6 @@ def test_the_audio_backend_is_read_out_of_the_emitted_payload(tmp_path):  # §BE
         "    cmd: \"cat > x <<JSON\\n"
         "{\\\"host\\\":\\\"127.0.0.1\\\",\\\"backend\\\":\\\"cpu\\\"}\\nJSON\\n\"\n")
     assert bench.audio_backend(str(config)) == "cpu"
-
-
 
 
 def test_the_report_says_so_when_there_is_no_history(tmp_path, capsys):  # §BENCH_TOOL_REPORT

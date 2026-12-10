@@ -12,7 +12,7 @@ the code is wrong and gets fixed next.
 | **endpoint** | fixed server API surface (chat, embeddings, rerank, images, transcriptions, speech). |
 | **role** | operator-defined ownership and allocation policy: a label, the directory it owns, and a `share`. No built-in names. |
 | **set** | a named combination of roles or model ids with one budget. Authored sets drive matrix mode; generated sets size capacity mode. |
-| **pool** | a memory limit with a measured reserve and an operator spare. `default` is the GPU pool, `ram` is the host pool. |
+| **pool** | a memory limit with a reserve and an operator spare. `default` is the GPU pool, `ram` is the host pool. |
 | **share** | a role's request weight in a set's auction, or `min`, `0`, or `fill`. |
 | **floor** | the memory a serving needs at its task's minimum context and slots. Derived per model, never configured. |
 
@@ -85,6 +85,7 @@ tasks:
     sacrifice: [draft]
     parallel_power: 0.75
     ttl: 0
+    short: spot             # id segment; default is the slugged task id
 ```
 
 - `endpoint` (required) — from the fixed endpoint set.
@@ -99,6 +100,9 @@ tasks:
 - `require` / `keep` / `sacrifice` — capability policy.
 - `parallel_power` — per-task slot exponent.
 - `ttl` — idle lifetime. `0` disables idle unload.
+- `short` — the id segment used in entry ids instead of the slugged task id.
+  Lowercase letters, digits, `-`, `_`; unique across the catalogue's effective
+  segments. Invalid or duplicate is an error and the run exits.
 
 A task does not name a role. The model's role is the model's.
 
@@ -294,9 +298,10 @@ Implemented:
 - Sidecar `role:` is valid and overrides the tree's role.
 - A role has no behaviour: a model's declared tasks name the endpoint, and
   the endpoint selects engine flags, discovery guards and solve paths.
-- Retired role keys (`kind`, `min`, `preferred`, `cap`, `weight`, `exclusive`,
-  `persistent`, `fill`, and the old per-role count key) warn and are ignored.
-- `share` takes `N%`, `fill`, `min`, or `0`. Each set is priced on its own;
+- Retired role keys (`kind`, `min`, `preferred`, `cap`, `weight`,
+  `exclusive`, `persistent`, `ctx_cap`) warn and are ignored.
+- `share` takes `N%`, `fill`, `min`, or `0`: `fill` and `min` are share
+  *values*, not role keys. Each set is priced on its own;
   the role's budget is the minimum offer across its sets.
 - A role's floor is the maximum floor of its models. A set's floor follows
   its expression; `+set` inlines; unknown leaves and `+auto:orphans` are
@@ -317,5 +322,6 @@ Not implemented yet:
   its floor on each; splitting the role is the current answer.
 - Capacity set generation. Until it is designed, capacity prices each
   role's share directly: floor + share of the pool above it.
-- Per-card pool emission and unified memory. The cost tuple can express them;
-  the emitter uses `default` and `ram`.
+- Per-card pool emission. The cost tuple can express it; the emitter uses
+  `default` and `ram`. Unified-memory detection is implemented (one shared
+  pool; see SPEC §Hardware Detection).

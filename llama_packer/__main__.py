@@ -17,7 +17,8 @@ from pathlib import Path
 
 import yaml
 
-from llama_packer import Model, __version__, find_bin_dir, utils
+from llama_packer import allocation
+from llama_packer import Model, __version__, find_bin_dir, ids, utils
 from llama_packer import model as _modelmod
 from llama_packer.hardware import GpuProfile, HostProfile, detect_gpu_vendor
 from llama_packer.profiles import (Profiles, check_profiles,
@@ -31,7 +32,7 @@ from llama_packer.utils import (
 )
 from llama_packer import roles
 from llama_packer.consts import (
-    _MIN_AGENTIC_CTX, _MEMORY_MARGIN, _RESERVE_SYSTEM, _RESERVE_VIDEO,
+    _MIN_AGENTIC_CTX,
     VLLM_DEFAULT_IMAGE, VLLM_DEFAULT_BIN, VLLM_DEFAULT_DOCKER_ARGS,
     VLLM_DEFAULT_CONTAINER_PORT, VLLM_DEFAULT_GPU_MEM_UTIL,
 )
@@ -42,7 +43,6 @@ from llama_packer.backends import (SD_BACKENDS, VLLM_BACKENDS,
                                    validate_backend_names)
 from llama_packer.backends.audio_cpp import (AUDIO_CPP_DEFAULT_BIN,
                                              AUDIO_CPP_SERVER_KNOBS)
-
 
 
 logger = logging.getLogger(__name__)
@@ -157,21 +157,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:  # §SPEC_S
                         help="Write the AGENTS.md model guide to the models directory if missing "
                              "(never overwrites an existing file; bundled template)")
     parser.add_argument("--extra-dirs", nargs="*", default=None, help="Retired; a role owns its trees with roles.<name>.dir")
-    parser.add_argument("--spare", help="Extra VRAM to reserve on top of the fixed 2048 MiB base "
-                                         "(1024 OS/driver + 1024 compositor). This is the operator's slack for "
-                                         "other VRAM tenants (immich, browsers, games): suffixed (2G, 512m, 64k) or bare number "
-                                         "(auto: GB if < 3×VRAM, else MB)")
-    parser.add_argument("--vram", help="Total GPU VRAM: suffixed (32G, 24576m) or bare MB (overrides auto-detection). "
-                                         "The fixed 2048 MiB system+video reserve plus --spare are subtracted before budgeting context.")
-    parser.add_argument("--baseline", help="Compositor/desktop VRAM already in use. Replaces the fixed 1024 MiB "
-                                          "compositor portion when larger, so reserve = 1024 + max(1024, baseline); "
-                                          "values <=1024 are a no-op. Use --spare for extra tenants/headroom instead. "
-                                          "(default: 0; auto-detection is disabled so the packer's own model "
-                                          "servers are not counted against the budget).")
-    parser.add_argument("--unified-system-mb", help="System memory reserved for the OS on unified-memory hosts "
-                                          "(GB10/DGX Spark, Apple Silicon): suffixed (8G, 4096m) or bare MB. "
-                                          "Default: 8192 (8 GiB). Only applies to auto-detected unified pools; "
-                                          "explicit --vram/hardware.vram overrides the whole budget instead.")
+    parser.add_argument("--spare", help="Extra VRAM to reserve beyond the packer's reserve "
+                                         "(measured or declared other-use plus a fixed margin). This is the operator's slack for "
+                                         "other VRAM tenants (immich, browsers, games). A unit suffix is required "
+                                         "(2G, 512m, 64k).")
+    parser.add_argument("--vram", help="Total GPU VRAM (overrides auto-detection). "
+                                         "A unit suffix is required (32G, 24576m). "
+                                         "The reserve (total non-model VRAM plus margin) and --spare are subtracted before budgeting context.")
+    parser.add_argument("--baseline", help="Total non-model VRAM in use (driver, scanout, compositor, other "
+                                          "tenants). Overrides the measured value, which is read at pack start and "
+                                          "has this packer's own loaded model servers subtracted. There is no "
+                                          "floor: small values are effective. A unit suffix is required "
+                                          "(512m, 2G). Default: measured, else the reserve buckets. Use --spare "
+                                          "for extra headroom.")
+    parser.add_argument("--unified-system", help="System memory reserved for the OS on unified-memory hosts "
+                                          "(GB10/DGX Spark, Apple Silicon). A unit suffix is required "
+                                          "(8G, 4096m). Default: 8192 (8 GiB). Only applies to auto-detected "
+                                          "unified pools; explicit --vram/hardware.vram overrides the whole budget instead.")
     parser.add_argument("--gpu-family", help="GPU family for chip-specific calculation rules (default: auto-detect or profiles.yaml hardware.gpu_family)")
     parser.add_argument("--max-context", help="Hard cap on context length for all models (e.g. 128k, 65536)")
     parser.add_argument("--min-context", help="Minimum useful context for chat models; mmproj (vision) is skipped when needed to reach it (default: 131072 = 128k)")
@@ -568,6 +570,7 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
         logger.info("profiles.yaml: OK (%s)", profiles_path)
         return
     roles.configure(profiles_cfg)
+    ids.configure(profiles_cfg.get("id_tokens"))
     validate_profiles_keys(profiles_cfg)
     if not Profiles(profiles_cfg).profile_list:
         fatal("no profiles defined in profiles.yaml")
@@ -617,11 +620,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
         "llama_bin": llama_bin,
         "models_dir": str(models_dirs[0]),
         "models_dirs": [str(d) for d in models_dirs],
-        # Fleet-wide flag strings, assigned in main() below:
-        # llama_args  — profiles.yaml llama_server.args
-        # vllm_args   — profiles.yaml vllm.args
-        # sd_args     — profiles.yaml sd.args
-        # whisper_args — profiles.yaml whisper.args
     }
 
     max_ctx = None
@@ -694,10 +692,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
             logger.debug("audio-cpp: backend probe failed for %s: %s",
                          audio_cpp_bin, exc)
 
-    # Discover models via a depth-first walk.  The scope stack carries the
-    # global override rules (bottom scope); each directory's models.yaml is
-    # pushed/popped around its level.  Defaults, rules, companion resolution
-    # and backend finalization all happen inside discover().
     stack = ScopeStack(
         avail={
             "llama_bin": llama_bin,
@@ -748,7 +742,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
             profiles=Profiles(profiles_cfg)))
         return
 
-    # Auto-calculated healthCheckTimeout: max(120, 1.2 * largest_model_mb / drive_speed_mb)
     if args.health_check_timeout is None:
         hct = _health_check_timeout(models, args)
     else:
@@ -756,13 +749,16 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
 
     # Get VRAM / GPU profile (CLI > profiles.yaml hardware section > auto-detect)
     yaml_hw = profiles_cfg.get("hardware") or {}
-    gpu = GpuProfile.from_args(
-        vram=args.vram,
-        gpu_family=args.gpu_family,
-        yaml_hw=yaml_hw,
-        baseline=args.baseline,
-        unified_system_mb=args.unified_system_mb,
-    )
+    try:
+        gpu = GpuProfile.from_args(
+            vram=args.vram,
+            gpu_family=args.gpu_family,
+            yaml_hw=yaml_hw,
+            baseline=args.baseline,
+            unified_system_mb=args.unified_system,
+        )
+    except ValueError as e:
+        fatal("%s", e)
     # The host-RAM pool `device: cpu` models charge (same declared >
     # detected precedence as the VRAM profile).
     host = HostProfile.detect(yaml_hw=yaml_hw)
@@ -796,8 +792,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
     if whisper_bin:
         template_vars["whisper_bin"] = sub(whisper_bin)
 
-    # vLLM backend defaults: already resolved above (CLI > profiles.yaml >
-    # built-in constants) for backend inference.
     template_vars["vllm_image"] = vllm_image
     template_vars["vllm_bin"] = vllm_bin
     template_vars.setdefault("sd_bin", "sd-server")
@@ -843,15 +837,22 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
         logger.warning("llama_server.args carries -b/-ub — shadowed by the "
                        "rendered batch/ubatch keys; move them to "
                        "llama_server: batch:/ubatch:")
+    profiles_view = Profiles(profiles_cfg)
+    try:
+        spare_budget = profiles_view.global_spare_mb(args.spare, gpu.vram_mb)
+    except ValueError as e:
+        fatal("%s", e)
+    reserve = allocation.vram_reserve_mib(
+        gpu.other_use_mib if gpu.other_use_mib is not None
+        else allocation.bucket_other_use_mib(),
+        profiles_view.memory_margin_mib)
     # gpu_mem_util: explicit profiles.yaml value wins; otherwise derive the
     # fraction from the same reserve/spare budget llama.cpp uses, so vLLM's
     # --max-model-len and --gpu-memory-utilization describe one consistent pool.
     if vllm_cfg.get("gpu_mem_util") is not None:
         template_vars["gpu_mem_util"] = str(vllm_cfg["gpu_mem_util"])
     else:
-        spare_mb = Profiles(profiles_cfg).global_spare_mb(args.spare, gpu.vram_mb)
-        reserve = _RESERVE_SYSTEM + max(_RESERVE_VIDEO, gpu.baseline_mb)
-        available = gpu.vram_mb - reserve - spare_mb
+        available = gpu.vram_mb - reserve - spare_budget
         if gpu.vram_mb > 0:
             util = max(0.0, min(1.0, available / gpu.vram_mb))
         else:
@@ -866,32 +867,17 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
     # --spare/--baseline ate the whole card (e.g. --spare 31G on 32G):
     # nothing can load.  Refuse here, before any VRAM work, so the existing
     # working config is never overwritten by an empty one.
-    spare_check_mb = Profiles(profiles_cfg).global_spare_mb(args.spare,
-                                                            gpu.vram_mb)
-    reserve_check = _RESERVE_SYSTEM + max(_RESERVE_VIDEO, gpu.baseline_mb)
-    available_check = gpu.vram_mb - reserve_check - spare_check_mb
+    available_check = gpu.vram_mb - reserve - spare_budget
     if gpu.vram_mb > 0 and available_check <= 0:
-        fatal("VRAM budget exhausted: %d MiB total - %d MiB reserve - "
-              "%d MiB spare = %d MiB available. Nothing can load; "
-              "not overwriting the existing config. Reduce --spare or "
-              "--baseline.",
-              gpu.vram_mb, reserve_check, spare_check_mb,
-              int(available_check))
+        fatal("VRAM budget exhausted: %d MiB total - %d MiB reserve "
+              "(other_use %d %s + margin %d) - %d MiB spare = %d MiB "
+              "available. Nothing can load; not overwriting the existing "
+              "config. Reduce --spare, set an explicit baseline, or change "
+              "the hardware entry.",
+              gpu.vram_mb, reserve, gpu.other_use_mib or 0,
+              gpu.other_use_source, profiles_view.memory_margin_mib,
+              spare_budget, int(available_check))
 
-    # Build config (progress bar appears only once the denominator is
-    # known — total=len(models); without rich / non-TTY it is a no-op).
-    # Memory margin: inflate every measured term so the affine residual
-    # errs toward reserving more (profiles.yaml hardware.memory_margin).
-    margin = _MEMORY_MARGIN
-    raw_margin = (profiles_cfg.get("hardware") or {}).get("memory_margin")
-    if raw_margin is not None:
-        try:
-            margin = float(raw_margin)
-            if margin < 0:
-                raise ValueError
-        except (TypeError, ValueError):
-            fatal("profiles.yaml hardware.memory_margin: %r is not a "
-                  "non-negative number", raw_margin)
     cap_cfg = Profiles(profiles_cfg).capacity_cfg
     drive_mbps = int(cap_cfg.get("drive_mbps") or _drive_speed(models, args))
     try:
@@ -909,10 +895,10 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
             models, Profiles(profiles_cfg), template_vars, fit_bin, gpu.vram_mb,
             spare=args.spare, max_context=max_ctx,
             matrix_cfg=matrix_cfg,
-            baseline_mb=gpu.baseline_mb,
+            other_use_mib=gpu.other_use_mib,
+            other_use_source=gpu.other_use_source,
             min_context=min_ctx if min_ctx is not None else _MIN_AGENTIC_CTX,
             min_context_explicit=min_ctx is not None,
-            memory_margin=margin,
             host_pool_mb=host.pool_mb,
             drive_mbps=drive_mbps,
             pp_tps=pp_tps,
@@ -933,8 +919,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
         Macro.clear()
         Macros(profiles_cfg, Profiles(profiles_cfg), models_dirs, sub,
                hf_home=hf_home)
-        # Apply env substitution to flag macro definitions as well (they were
-        # built with placeholder-aware sub, but ensure consistency)
         flag_macros = Macro.definitions()
         logger.info("flag macros: %d registered (%s)", len(flag_macros), ", ".join(sorted(flag_macros)) if flag_macros else "none")
     config = _apply_env_subst(config, sub, raw_paths)
@@ -993,7 +977,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
             },
         }
 
-    # Top-level llama-swap settings
     config["healthCheckTimeout"] = hct
     config["globalTTL"] = int(profiles_cfg.get("ttl", 3600))
 

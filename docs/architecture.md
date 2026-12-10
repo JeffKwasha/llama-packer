@@ -28,7 +28,7 @@ main()                                        (__main__.py — thin orchestratio
 | `ScopeStack` | `scope.py` | The single select-and-set engine for sidecar data: folds `models.yaml` defaults outermost→innermost, applies override rules last-match-wins per key, finalizes backend inference + path refs |
 | `Profiles` | `profiles.py` | The profiles.yaml mapping as a typed view: fleet defaults (`cache_type`, `parallel`, spare), `allow_profiles` gating, expression resolution (`base * N`), per-model variant grouping |
 | `Planner` | `writer.py` | Every *context decision*: per-task rung search, role-budget auction, grouping via `Profiles.groups_for`, bounded-context clamp. Emits `Variant` values |
-| `Variant` | `writer.py` | Frozen plan for one llama-swap entry: parallel/cache_type/spare_mb, profile group, ctx_size, include_mmproj, optional vision_ctx, optional `vram_note` (over-budget squeeze tag for the description) |
+| `Variant` | `writer.py` | Frozen plan for one llama-swap entry: parallel/cache_type/spare_mb, profile group, ctx_size, include_mmproj, optional vision_ctx |
 | `emit_config` | `writer.py` | Pure rendering: plans → entry dicts. Zero VRAM contact, zero I/O |
 | `_filter_supported` | `writer.py` | **The** validation boundary: backend format/task compatibility, reasoning-flag value/applicability, cache-type knowability, capability/companion cross-check (`vision` removed → error; mmproj without `image`/`video` → warning). The check reads declared capabilities and the companion block, never role or task names — both are operator-defined. Runs before any VRAM work so rejected models never consume measurements |
 | Backends (engines) | `backends/`, `backends/base.py` | The serving engines (llama.cpp, vLLM, sd.cpp, whisper.cpp, audio.cpp): formats and the endpoints they serve, argv construction (`build_cmd`), and the resource requirements needed to launch them (`host_requires`/`container_requires`). Each renders a resolved `Model` into a `cmd` |
@@ -51,10 +51,11 @@ runtime: we choose the fields, llama-swap acts on them.
 | what memory each serving claims | `capacities:` on each model | llama-swap, at request time |
 | what memory the packer budgets | pack-time arithmetic only | nobody at runtime |
 
-**The packer decides numbers; llama-swap enforces them.** `capacities` are
-declarations, so the packer emits the same measurement margin it solved
-with. `evict_cost` only orders evictions under pressure; it does not
-reserve or preload. Every role emits a size-1 counting pool, which turns
+**The packer decides numbers; llama-swap enforces them.** `capacities` carry
+raw measured charges; the reserve, including its margin, is defined in
+[SPEC §Context calculation formula](../SPEC.md#formula-context-calculation-formula).
+`evict_cost` only orders evictions under pressure; it does not reserve or
+preload. Every role emits a size-1 counting pool, which turns
 "one serving per role" into a capacity constraint, so a same-role request
 evicts its sibling without any set vocabulary.
 

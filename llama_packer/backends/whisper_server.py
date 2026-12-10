@@ -48,7 +48,6 @@ class WhisperServerBackend(BaseBackend):  # §WHISPER_SERVER_BACKEND
             "--host", "0.0.0.0",
             "--port", "${PORT}",
             "--model", str(model.gguf_path),
-            # Convert (parallel slots) → concurrent transcription workers.
             "--parallel", str(parallel),
         ]
         cmd = utils.render_command(

@@ -49,8 +49,6 @@ def make_model(tmp_path):
         fm.update(frontmatter)
         model = Model(md_path, fm)
         model.tasks_resolved = fake_tasks(fm)
-        # Synthetic fixture: no authored sidecar, so it keeps orphan
-        # semantics (engine inference) unless a test says otherwise.
         model.stub = True
         model.resolve_companions()
         return model
@@ -76,8 +74,14 @@ def fit_params_block():
 @pytest.fixture(autouse=True)
 def _isolated_cache(tmp_path, monkeypatch):
     monkeypatch.setenv("LLAMA_PACKER_CACHE_DIR", str(tmp_path / "cache"))
-    monkeypatch.setenv("LLAMA_PACKER_CORRECTIONS",
-                       str(tmp_path / "cache" / "serve-corrections.yaml"))
+
+
+@pytest.fixture(autouse=True)
+def _empty_id_registry():
+    from llama_packer import ids
+    ids.reset()
+    yield
+    ids.reset()
 
 
 def _hf_tree(tmp_path, repo="org/repo", revs=("abc123",),
@@ -104,11 +108,6 @@ def _hf_tree(tmp_path, repo="org/repo", revs=("abc123",),
         refs.mkdir(parents=True, exist_ok=True)
         (refs / "main").write_text(ref)
     return tmp_path / "hf"
-
-
-# Entry ids are ``<template_id>.<category|ctx>.<flags>`` and deliberately do
-# not carry the exact context, so a test that wants "the vision entry" or
-# "the text-only entry" locates it by the capability block, not the id.
 
 
 def entries(config) -> dict:

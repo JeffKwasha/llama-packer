@@ -63,13 +63,24 @@ with literal block scalars.
 
 ### tags: Entry description memory tag
 
+A `description` may carry a sampling tag before its memory tag:
+`[t<temperature> p<top_p> k<top_k> m<min_p> pp<presence_penalty>
+fp<frequency_penalty> rp<repeat_penalty>]` — fixed key order, one- or two-letter
+aliases, shortest exact numbers (`.7`, `20`). It lists only the overrides
+llama-swap applies to a request for the bare entry id (the default
+profile/mode); mode-specific overrides stay discoverable through their
+`${MODEL_ID}:<mode>` aliases.
+
 An emitted entry may end its `description` with a memory tag: `[VRAM <n> RAM <m>]`,
 `[RAM <m>]` for host-only servings, and with `+ <s>` after VRAM and `SSD <d>`
 after RAM when reserved spill/SSD memory is part of the plan. The numbers are
 the decided totals — verbatim, never re-solved or capped — formatted with one
-decimal above 1 GiB and integer MiB below it. Re-tagging replaces the old tag
-rather than appending. An entry with no numbers and no over-budget note keeps
-its authored description untouched.
+decimal above 1 GiB and integer MiB below it. An entry with no memory estimate
+(`estimate_error` set) ends with the literal `[--probe-memory required]`
+instead of a numeric tag, so the picker says what to run rather than showing a
+number nobody measured. Re-tagging replaces the old tag rather than appending,
+for the probe marker too. An entry with no numbers, no estimate error, and no
+sampling tag keeps its authored description untouched.
 
 ## profiles.yaml: profiles.yaml
 
@@ -81,15 +92,16 @@ The input config, resolved from `--profiles` (default `./profiles.yaml`, falling
 | `profiles` | Named sampling overrides layered on `defaults`; **required** (at least one) | [Sampling Modes](#sampling-modes) |
 | `overrides` | Pattern-scoped serving rules (`backend`, `chat_template`, `loras`, …) | [Override Rules](#override-rules) |
 | `matrix` | Sizing knobs and the authored `sets` | [VRAM Allocation](#vram-allocation) |
-| `hardware` | `vram`, `baseline_mb`, `unified_system_mb`, `gpu_family` overrides | [Hardware Detection](#hardware-detection) |
+| `hardware` | Reserve and memory overrides (`vram`, `baseline`, `baseline_measure`, `unified_system`, `memory_margin`, `system_ram`, `host_pool`, `host_pressure`, `fast_storage`, `cgroup_dir`, `gpu_family`) | [Hardware Detection](#hardware-detection) |
 | `vllm` | Backend resources: `image`, `bin`, `container_args` (legacy `docker_args`/`podman_args`), `container_port`, `container_vendor`, optional `gpu_mem_util` / `hf_cache` | [vLLM Backend](#vllm-backend) |
 | `backends` | Ordered enable/prefer list of backend names (absent = all, registration order) | [Backend Selection](#backend-selection) |
 | `llama_server` / `vllm` / `sd` / `whisper` | Per-backend fleet-wide `args:` flags and `bin:` path (performance tuning) | [Global backend args](#global-backend-args) |
 | `models_dirs` | Model root directories (CLI `--models-dir` wins) | [Model Discovery and Stub Sidecars](#model-discovery-and-stub-sidecars) |
 | `hf_home` | HF_HOME root (the dir containing `hub/`) for hub snapshot resolution (CLI `--hf-home` wins) | [Model Discovery and Stub Sidecars](#model-discovery-and-stub-sidecars), [Path Macros](#path-macros-macros-block-and-configenv) |
 | `tasks` | Named kinds of work, their endpoint/role and demand floors | [Tasks](#tasks-tasks) |
+| `id_tokens` | Fleet token registry that shortens stem-derived model ids, plus the opt-in legacy alias flag | [Token registry](docs/profiles-authoring.md#id_tokens-id_tokens) |
 | `roles` | Operator-defined purposes, owned trees, placement and allocation policy | [Roles](#roles-roles) |
-| `pools` | Per-pool solve spare, unmodelled reservations, pins | [Capacity routing](#capacity-routing) |
+| `pools` | Per-pool spare | [Capacity routing](#capacity-routing) |
 | `capacity` | `pp_tps` / `drive_mbps` inputs to eviction cost | [Capacity routing](#capacity-routing) |
 | `macros` | Named flag chunks for `cmd` | [Path Macros](#path-macros-macros-block-and-configenv) |
 | `shed` | Default capability-shedding order | [Tasks](#tasks-tasks) |
@@ -137,20 +149,24 @@ VRAM is detected via a vendor-probe chain in `llama_packer/hardware.py`:
 | 2 | `/sys/class/drm/card*/device/mem_info_vram_total` | AMD kernel sysfs |
 | 3 | `rocminfo` | AMD ROCm fallback |
 | 4 | `nvidia-smi --query-gpu=memory.total` | NVIDIA discrete GPUs |
-| 5 | System RAM − `hardware.unified_system_mb` | Unified memory or no GPU tools |
+| 5 | System RAM − `hardware.unified_system` | Unified memory or no GPU tools |
 
 If all detection fails, `SystemExit` is raised (use `--vram` to override).
 
 Unified-memory hosts (NVIDIA GB10/DGX Spark, Apple Silicon, Intel integrated) report
 `N/A` from `nvidia-smi`, so detection uses total system RAM as the pool and
-reserves a fixed system slice (`hardware.unified_system_mb`, default 8 GiB) —
+reserves a fixed system slice (`hardware.unified_system`, default 8 GiB) —
 not 50% of RAM, since these machines exist to run models. The knob folds into
-the reserve (reserve = exactly the knob, not knob + fixed 2 GiB); override per
-host via `profiles.yaml` `hardware.unified_system_mb` or `--unified-system-mb`.
+the reserve (reserve = the knob plus `margin_mib`, not knob + fixed 2 GiB);
+override per host via `profiles.yaml` `hardware.unified_system` or
+`--unified-system`.
 It is a guesstimate, not a measurement: in-use memory on a unified host already
 includes the slices we reserve, so used-vs-free is not counted twice.
 
 Precedence for VRAM value: `--vram` CLI flag > `profiles.yaml` `hardware.vram` > auto-detect.
+
+<a id="memory-values"></a>
+**Memory values.** Memory keys carry no unit suffix in their names, and their values require one: `k`, `m`, or `G`, case-insensitive (`vram: 48G`, `spare: 512m`, `memory_margin: 256m`). A bare number is rejected for `vram`, `baseline`, `unified_system`, `memory_margin`, `system_ram`, `host_pool` (absolute form) and `spare` (`defaults.spare`, `profiles.<name>.spare`, `pools.<id>.spare`). `host_pool` also accepts `auto` and a percentage; `host_pressure` accepts `sysctl`, `25%`, or a memory value with a unit. Backend knobs keep their own names, e.g. `audio_cpp.min_free_memory_mb`. Context keys (`min_context`, `max_context`, ...) are a separate family: token counts, where a `k`/`m` suffix is optional and a bare number is tokens. `ttl`, `batch`, and `ubatch` are plain numbers.
 
 **GPU family**: `--gpu-family` or `profiles.yaml` `hardware.gpu_family` names the
 chip family on the resolved `GpuProfile`. It is currently an **inert annotation**
@@ -237,23 +253,20 @@ names both the artifact and the last log line that carries the cause. A
 crash therefore costs a re-measure, never the evidence of why it happened.
 
 **Validation probe.** `llama-packer --probe-memory [ARCH...]` sweeps one
-representative per GGUF arch family at p ∈ {1,2,4,8}, derives `(c, D)`, and
-reports the max residual against the law (FAIL above 0.5%) — the fast
-sanity check when a new architecture family appears. The underlying helpers
-(`llama_packer.memory_probe`) are importable by other tools.
+representative per GGUF arch family over up to six points `(design,1)`,
+`(design/2,1)`, `(design/4,1)`, `(small,2)`, `(small/2,2)`, `(small,1)`,
+deduped, with the sub-points clamped to `_MIN_CTX_SIZE` and
+`small = min(design, _MEASURE_CTX_CAP)`, derives `(c, D)`, and reports the max
+residual against the law. A report passes when the max relative residual is
+≤ 0.5% or the max absolute residual is ≤ 16 MiB; a zero-KV witness fits as
+zero terms rather than failing. This is the fast sanity check when a new
+architecture family appears; the underlying helpers
+(`llama_packer.memory_probe`) are importable by other tools. Corrections filed
+by a passing probe are described under **Serve corrections**.
 
 A measurement logs `measuring VRAM` at INFO before the subprocess starts. A
 `derived:` block that already answers the request is reused silently: no
 subprocess runs and no measurement is logged.
-
-A passing probe also files a per-arch serve correction (serve truth minus the
-fit-params estimate) in the machine-local `serve-corrections.yaml`, keyed
-`arch|cache_type|mtp`. **The `mtp` dimension is the baked-in-draft shape only**
-(`Model.mtp_baked_in`): a model with a `speculative:` companion is costed from
-file size by `effective_static` instead, so a companion witness's delta — which
-carries the companion's own weights and KV — would double-count there and
-over-reserve every baked-in model of the same arch. Such a probe reports the
-measurement but files no row, and the arch stays uncorrected for that shape.
 
 ### accounting: Companion (mmproj / MTP) VRAM accounting
 
@@ -288,23 +301,70 @@ is `--kv-unified-per-slot X` (shared pool `parallel * X`) and
 already, so no flag translation is needed there.
 
 ```
-reserve = RESERVE_SYSTEM(1024) + max(RESERVE_VIDEO(1024), baseline_mb)
-available = (vram_total - reserve - spare) / (1 + memory_margin)
+reserve = other_use_mib + margin_mib
+available = vram_total - reserve - spare
 remaining = available - model_mib - compute_mib        # includes companions
 X_max = (remaining - p*D) / (c*p)                      # affine solve
-X = floor(X_max / CTX_ROUND_TO) * CTX_ROUND_TO             # round down to 8192 boundary
-X = max(X, MIN_CTX_SIZE)                                   # floor at 4096
+X = floor(X_max / _CTX_ROUND_TO) * _CTX_ROUND_TO             # round down to 4096 boundary
+X = max(X, _MIN_CTX_SIZE)                                  # floor at 4096
 X = min(X, gguf_context_length)                            # cap at GGUF architectural max
 X = min(X, sidecar_context_length)                         # cap at sidecar ceiling
 X = min(X, max_context)                                    # cap at CLI --max-context
 ```
 
 If the design context fits (`(c*design + D) * p ≤ remaining`), it is used
-directly without scaling down. `memory_margin` (profiles.yaml
-`hardware.memory_margin`, default 0.01) inflates every measured term so
-measurement residual errs toward reserving more.
+directly without scaling down.
 
-`baseline_mb` is the VRAM already consumed by the driver/compositor/other processes. It is **opt-in**: set via `--baseline` or `profiles.yaml` `hardware.baseline_mb`, and defaults to **0**. The fixed `_RESERVE_VIDEO` (1024 MiB) already covers driver/compositor overhead, so auto-detection of `used_vram` is intentionally NOT performed — llama-swap keeps model servers loaded, and counting that usage would make the budget assume a blank GPU and collapse every context to the minimum. The effective reserve is the fixed system reserve (1024) plus the larger of the fixed video reserve (1024) and any explicit `baseline_mb`. `--spare` is subtracted on top of this reserve. CPU-placed models (`device: cpu`) are excluded from VRAM budgeting entirely: they charge `ram` and solve inside the role's host allocation (§Host pool).
+`other_use_mib` is total non-model VRAM (driver, scanout, compositor, other
+tenants), from the first available source:
+
+| Source | Value | When |
+|---|---|---|
+| explicit | `hardware.baseline` / `--baseline`, a TOTAL other-use figure | whenever set |
+| unified | `unified_system`, the system knob | unified host, no explicit baseline |
+| measured | used VRAM (`amd-smi`/`nvidia-smi`) minus loaded llama-swap model rows, clamped at 0 | discrete host, `hardware.baseline_measure` not false |
+| buckets | driver 256 + compositor 512 + detected scanout | no explicit baseline, no unified knob, no measurement |
+
+The measured sum counts `packing.vram_mib` over `/v1/models` rows that are
+`loaded` and of `meta.llamaswap.type == model`; CPU models contribute 0.
+It is read once at pack start, before any
+measurement server starts. An unreachable llama-swap assumes 0 loaded models
+with a warning naming the endpoint; `LLAMA_SWAP_URL` overrides
+`http://127.0.0.1:8123`. Scanout is triple-buffered
+(`width*height*4*3`) over connected DRM displays; no connected display is 0,
+and any read failure falls back to 64 MiB.
+
+`margin_mib` defaults to 256; `profiles.yaml` `hardware.memory_margin`
+overrides it. The margin is counted exactly once per pool construction, never
+per model, per role, or per set: charges everywhere are raw measured values
+and no inflation exists anywhere in the code. It covers allocator/driver
+overhead outside llama.cpp's own buffers, measured at 88 MiB on a 28975 MiB
+allocation (Vulkan/radv, this fleet) — a fixed per-pool allowance because
+that overhead does not scale proportionally with pool size; 256 MiB is
+roughly 3x the measured overhead. The host pool carries no margin: the host
+budget is a conservative auto-derived cap with its own headroom, and the
+margin is a VRAM allocator allowance only.
+
+Requirements are requirements: the reserve is measured or declared, never
+scaled to fit the card. A card too small for reserve + spare fails at pack
+time by design (the degenerate-budget guard).
+
+`baseline` is the operator's total non-model VRAM. It is set via
+`--baseline` or `profiles.yaml` `hardware.baseline`; when absent the
+measured or bucket estimate applies. It is for known
+allocations by non-model tenants (another application permanently holding X
+MiB); variable desktop tenants (compositor growth, browser GPU processes)
+are covered by `spare` or an updated baseline, not by the fixed buckets.
+`hardware.baseline_measure: false` skips the pack-start read.
+Measuring `used_vram` at pack start is safe because the loaded model servers
+are subtracted from it; counting them would make the budget assume a blank
+GPU and collapse every context to the minimum. `--spare` is subtracted on top
+of the reserve. On a unified host reserve = `unified_system` + `margin_mib`
+(the knob bundles driver, scanout and compositor RAM by definition), and
+used-vs-free cannot attribute slices there; an explicit baseline wins over
+the unified knob. CPU-placed models
+(`device: cpu`) are excluded from VRAM budgeting entirely: they charge `ram`
+and solve inside the role's host allocation (§Host pool).
 
 **Design context:** When the affine pair is measured, it uses the model's GGUF architectural context length as the reference point (or sidecar `context_length`, or 32768 default). Sidecar `context_length` is the model's **design maximum** — a ceiling applied when serving (line 255), never a floor. The served size is solved from the VRAM budget, the task's demand and `parallel_power`; `min_context:` is the key that states a floor. Reading `context_length` as a pin (its own floor) made a 262144 design max an unreachable floor, forced the model to parallel 1, and left the only remedy editing the sidecar — rewriting a claim about the model to express an operating decision. If the design context fits within the remaining budget, it is used directly without scaling down.
 
@@ -342,10 +402,14 @@ An id is `<template_id>.<category>.<flags>` and is **stable across repacks**:
 
 - **`<category>`** is the category the entry serves, read straight off the
   variant — a rung answers exactly one category, so there is no "heaviest
-  satisfied" search to run. A category that cannot be met emits **nothing**
+  satisfied" search to run. The segment is `Task.id_segment`: the task's
+  `short:` when declared, else `slugify(task id)`. A category that cannot be
+  met emits **nothing**
   rather than a weaker name, so an id never under-claims. A name with nothing
   left after slugging drops the segment rather than the entry. The **fallback**
-  entry carries no category segment at all: the bare stem.
+  entry carries no category segment at all: the bare stem. The full task id is
+  always in `metadata.tasks`, so the id may be abbreviated without losing
+  meaning.
 - **`<flags>`** is the *served* capability set as first letters, in fixed order `t`,`i`,`v`,`a`,`s` (tools, image input, video input, audio input, speech output). It is omitted entirely for a plain text-in/text-out serving. A demoted serving (context below `tools_min_ctx`) drops `t`; a no-mmproj serving drops `i`/`v`. So a vision-less variant is simply the same id without `i`.
 
 A model with several profile groups can land two servings on the same category+flags; the first keeps the stable name and later duplicates append their context label (`…coding.ti-136k`), so ids stay unique without making the common case churn.
@@ -353,6 +417,8 @@ A model with several profile groups can land two servings on the same category+f
 Why not put the context in the id? Because opencode/hermes resolve and cache model ids at startup and do not re-pull them per request — an id that tracks the solve would force a restart on every repack. The context is still exact and client-visible in `metadata.ctx_size`, in `metadata.tasks` (the satisfied tasks), and in the display `name` (e.g. `qwen38-27B-Dirk · coding 156k [ti]`); only the id is frozen. This is a deliberate priority order: **task > stability > fine-grained accuracy**, and a task dropping off under memory pressure is correct — that serving genuinely cannot meet the task.
 
 Anything that *references* an entry must resolve through `entry_ids_by_stem` (stem → emitted ids) rather than `Model.template_id`. A reference pointing at an unemitted id makes llama-swap reject the whole config. Validate with `llama-swap -config <file> -validate`.
+
+`id_tokens.legacy_aliases` is off by default. When on, a shortened entry also carries its full pre-shorten entry id in llama-swap's native `aliases:` list. It is a routability bridge only: under `includeAliasesInList` the alias is a separate picker row, `${MODEL_ID}` sampling is not applied on it, and `:mode`-suffixed old ids are 404.
 
 ### notes: VRAM gating and reservation notes
 
@@ -368,7 +434,6 @@ When an explicit reservation (`--spare`, `--baseline`, or their `profiles.yaml` 
 - **Vision is a rung, not a fallback.** There is no "vision → text" retry and
   no companion to suppress: the shed order already decides whether dropping the
   projector is worth it, and a rung that does not fit is simply not a candidate.
-- **Squeeze description note.** When the solve flags `vram_squeezed` and serves strictly below the model's design context *and* the reservation is user-declared — `spare_mb > 0` (pool-adjusted) or `baseline_mb > _RESERVE_VIDEO` (1024 MiB floor) — the entry description gains a trailing note: `(over configured VRAM limits — serving at X of Y design tokens; re-run without --spare/--baseline for full context)`. Equal-to-design solves stay silent (no "serving at N of N"), and a baseline at or below the fixed floor never fires (it is already covered by the reserve). With no reservation, no note is emitted.
 - **Degenerate refusal.** If `vram_total − reserve − spare ≤ 0`, the run fatals *before* any VRAM work (exit 1) and does **not** overwrite an existing `config.yaml`. Same guard applies when the reservation leaves zero model entries.
 
 The top-level `ttl` is 3600 seconds. llama-swap unloads a model after that
@@ -389,6 +454,12 @@ tasks:
 
 A sidecar claims its tasks with `tasks: [coding, chat]`. The id is an operator-chosen name (lowercase, dots/dashes allowed), never a code symbol: `tasks: [zq7-odd-job]` is a task if `profiles.yaml` declares it, and is not one if it does not. **The claim is the operator's declaration, not an inference** — nothing about the model or the GPU chooses it or overrides it, exactly as `hf_url` and `context_length` are declarations. An id not in the catalog is warned about and ignored, so the tasks in force are exactly the ones the operator wrote. That warning **names its sidecar** — and so does every log line about one sidecar: a diagnostic leads with the sidecar's name, so an operator can triage it by name without cross-referencing. Each satisfiable task emits its **own** entry; two entries for one model is therefore just two tasks in the sidecar, not a separate mechanism. Every model additionally gets a **fallback** entry with bare minimums and no task name in the id, so a model that declares nothing still reaches clients.
 
+A task may also declare `short:` for the entry-id segment. An invalid or
+duplicate `short` (including two ids whose effective segments collide) is a
+`profiles.yaml` error and the run exits; the rules are in
+[docs/profiles-authoring.md](docs/profiles-authoring.md#tasks-tasks). The full
+task id stays in `metadata.tasks`.
+
 Tasks that share an endpoint are aliases of one serving: one process covers them, and they evict each other by request rather than loading twice.
 
 Two things follow from this.
@@ -408,20 +479,21 @@ That tie rule is the whole of "coding drops vision to maximise context, and only
 ## Allocation: VRAM Allocation
 
 One allocation algebra, two routers. The algebra lives in
-[docs/allocation.md](allocation.md); this section states the parts that
+[docs/allocation.md](docs/allocation.md); this section states the parts that
 appear in the emitted config.
 
 ### Pools: Pools
 
 ```
-available(pool) = physical(pool) − (measured reserve + spare)
+available(pool) = physical(pool) − (reserve + spare)
 ```
 
-- The measured reserve is the OS plus driver/compositor/scanout floor. The
-  fixed system reserve is 1024 MiB and the video reserve is the larger of
-  1024 MiB and `hardware.baseline_mb`; a unified host uses
-  `hardware.unified_system_mb`. Detection of `used_vram` is deliberately off:
-  the servers it would count are the ones this packer starts.
+- The VRAM reserve is `other_use_mib + margin_mib` (formula §Context
+  calculation formula): total non-model VRAM from an explicit baseline, a
+  pack-start measurement net of loaded model servers, or the
+  driver/compositor/scanout buckets, plus one 256 MiB allocator margin per
+  pool construction. It is never scaled to fit the card. The host pool has no
+  margin term.
 - `spare` is the operator's addition, one value per pool
   (`pools.<id>.spare`), or the fleet `spare` when the pool has none.
 - `default` is the GPU pool and `ram` the host pool. A serving's cost is a
@@ -439,13 +511,24 @@ A set's floor follows its expression:
 
 ```
 floor(A & B)       = floor(A) + floor(B)
-floor(A | B)       = max(floor(A), floor(B))
+floor(A | B)       = max(floor(A), floor(B))        # default, worst case
+floor(A | B)       = min(floor(A), floor(B))        # floor_of(..., or_mode="min")
 floor(A & (B | C)) = floor(A) + max(floor(B), floor(C))
+floor(A & (B | C)) = floor(A) + min(floor(B), floor(C))   # min mode
 floor(+set)        = floor(set)
 ```
 
-If a component of `floor(set)` exceeds `available`, the set is dropped and
-logged as an error.
+A set is approved when its **cheapest feasible combination** (the
+min-mode floor) fits every pool, even if its worst-case combination does not.
+For approval a role's floor is its cheapest member's floor; the worst-case
+warning still uses the largest member. The pack still succeeds and warns: the
+worst-case combination does not fit at
+current other-use, and it may fit with more free VRAM or less spare. The set
+is dropped only when the cheapest combination exceeds a pool, and the pack is
+fatal only when no set is approved. The auction prices each set by its
+largest-member floors, so a degraded set squeezes or drops its oversized
+variants through the bounded-context path. A set is a permission, so its OR
+alternatives are not assumed co-loaded.
 
 ### auction: The auction
 
@@ -525,13 +608,11 @@ models:
 
 Profile `pools:` keys (optional; per pool id):
 
-- `spare:` — added to the measured reserve for that pool.
-- `vram:` — nominal size used to resolve bare memory values. It does not
-  change the emitted `default`.
+- `spare:` — added to the reserve for that pool.
 - `reserve_extra:` and `pins:` are retired and error. Reserving memory for a
   named role or model is future work.
 
-The emitted `default` pool is `--vram` or `hardware.vram` minus the measured
+The emitted `default` pool is `--vram` or `hardware.vram` minus the
 reserve and the spare.
 
 ### device: Device (`device:`)
@@ -627,13 +708,6 @@ The router follows from the input, not from a key:
 
 - `matrix.sets:` present → matrix. Each set is its own budget.
 - absent or empty → capacity.
-
-### Remainder: Remainder
-
-```
-reserve   = 1024 + max(1024, baseline_mb)
-available = vram_total - reserve - spare
-```
 
 Each role is solved inside its allocation from the auction. A model that
 cannot meet its task floor emits nothing for that task; the fallback
@@ -934,11 +1008,17 @@ modes:
   name) with the [single merge rule](#layer-merge-rule) — unspecified keys inherit
   from below instead of being dropped, so `modes: {coding: {temperature: 0.2}}`
   keeps the profile's `top_p`/`min_p`. The layered modes replace the global profile
-  sampling overrides for this model. Models may declare any number of modes
-  (commonly 1–3).
+  sampling overrides for this model when at least one mode produces a numeric
+  override; a model with modes but no numeric overrides keeps the profile keys.
+  Models may declare any number of modes (commonly 1–3).
 - **`default_mode`**: which mode is the model's default. It is emitted under the bare
   `${MODEL_ID}` `setParamsByID` key; every other mode under `${MODEL_ID}:<mode>`. Falls back to
   the first declared mode.
+- **Alias names**: mode and profile names are the alias suffix verbatim
+  (`${MODEL_ID}:<name>`); the bare id is the `default_mode` key. Short names are
+  recommended. A `t` after `:` is a mode name; a `t` after `.` in the entry id is
+  the tools flag. A model with modes and numeric overrides has no
+  `${MODEL_ID}:tool` alias unless a mode is named `tool`.
 - **Keys**: llama.cpp parameter names — `temperature`, `top_p`, `top_k`, `min_p`, `pres_pen`,
   `repeat_penalty`, `freq_pen` (see `SAMPLING_KEYS`). Unknown or non-numeric values are
   ignored with a warning. Emission translates to the request-body JSON names llama-server
@@ -2006,14 +2086,25 @@ derived:
     kind: text
 ```
 
+<a id="serve-corrections"></a>
 **Serve corrections.** Per-arch family rows measured by the opt-in
 `--probe-memory` (fit-params estimate vs real llama-server truth) are in
-the durable machine-local `serve-corrections.yaml` beside `profiles.yaml`
-(gitignored; `LLAMA_PACKER_CORRECTIONS` relocates it; the retired
-`~/.cache` JSON stays readable as a fallback). Each row records the
-witness `shape` + `ts`; rows measured under a different shape still apply
-(the deltas are mostly allocator-level bias), with a one-time per-arch
-note. Uncalibrated arches estimate uncorrected — one note per arch, never
+the durable machine-local `serve-corrections.json` in llama-packer's cache dir
+(`LLAMA_PACKER_CACHE_DIR` relocates the cache dir). New rows record the
+witness `shape` + `ts`, and the latest row per key wins. A row applies only
+when its shape matches the current measurement shape; a row without a shape
+field is treated as absent, so the estimate stays uncorrected and logs the
+usual one-time per-arch note. A row measured on a larger witness can only
+reduce the compute term of a smaller consumer (weights are never reduced), so
+cross-size application over-reserves rather than under-reserves. **The `mtp`
+dimension is the baked-in-draft shape only** (`Model.mtp_baked_in`): a
+companion witness reports its measurement but files no row, because its delta
+carries the companion's weights and KV and would double-count under the
+`mtp=0` key; the arch stays uncorrected for that shape. A corrected
+estimate is persisted per model as
+a `fit-estimate` block, so a later probe row reaches models only when no
+matching block exists (file, shape, or cache-type change) or after
+`--remeasure`. Uncalibrated arches estimate uncorrected — one note per arch, never
 an error, and never a probe requirement.
 
 This block is:
@@ -2045,22 +2136,24 @@ report — every write it withheld — *is* the output of the run.
 | Constant | Default | Meaning |
 |----------|---------|---------|
 | `_DEFAULT_CONTEXT_LENGTH` | 32768 | Fallback when no `.md` sidecar or GGUF context exists |
-| `_CTX_ROUND_TO` | 8192 | Round context size down to nearest boundary |
+| `_CTX_ROUND_TO` | 4096 | Round context size down to nearest boundary |
 | `_MIN_CTX_SIZE` | 4096 | Hard floor for context size |
 | `_MIN_AGENTIC_CTX` | 131072 | Min useful chat context; mmproj dropped below this (`--min-context`) |
-| `_RESERVE_SYSTEM` | 1024 | MB reserved for OS/driver/scratch buffers |
-| `_RESERVE_VIDEO` | 1024 | MB reserved for GPU video output framebuffer |
+| `_RESERVE_DRIVER_MIB` | 256 | Fixed driver/kernel VRAM allowance (ring buffers, doorbells, carveout, firmware) |
+| `_RESERVE_COMPOSITOR_MIB` | 512 | Fixed idle desktop surface allowance |
+| `_RESERVE_SCANOUT_FALLBACK_MIB` | 64 | Scanout when `/sys/class/drm` cannot be read (else detected) |
+| `_MEMORY_MARGIN_MIB` | 256 | Allocator/driver overhead outside llama.cpp buffers, added once per pool |
 
-In `llama_packer/utils.py`; the companion/MTP and cache-precision constants are in `llama_packer/vram.py` / `utils.py`:
+All six of these live in `llama_packer/consts.py`:
 
-| Constant | Defined in | Meaning |
-|----------|-----------|---------|
-| `_MMPROJ_COMPUTE_MB` | `vram.py` | Fixed compute buffer for mmproj companions (150) |
-| `_DRAFT_COMPUTE_MB` | `vram.py` | Fixed compute overhead for MTP draft companions (64) |
-| `_DRAFT_CTX_SAFETY` | `vram.py` | Safety factor on the MTP draft per-token KV estimate (1.6) |
-| `_KV_CACHE_BYTES` | `utils.py` | Bytes/element per KV-cache precision; the set of sizeable `cache_type` values (see [Cache precision](#cache-precision-cache_type)) |
-| `_MTP_SPEC_TYPE` | `utils.py` | Default MTP speculative type (`"draft-mtp"`) |
-| `_MTP_DRAFT_N_MAX` | `utils.py` | Default max draft tokens for MTP (2) |
+| Constant | Meaning |
+|----------|---------|
+| `_MMPROJ_COMPUTE_MB` | Fixed compute buffer for mmproj companions (150) |
+| `_DRAFT_COMPUTE_MB` | Fixed compute overhead for MTP draft companions (64) |
+| `_DRAFT_CTX_SAFETY` | Safety factor on the MTP draft per-token KV estimate (1.6) |
+| `_KV_CACHE_BYTES` | Bytes/element per KV-cache precision; the set of sizeable `cache_type` values (see [Cache precision](#cache-precision-cache_type)) |
+| `_MTP_SPEC_TYPE` | Default MTP speculative type (`"draft-mtp"`) |
+| `_MTP_DRAFT_N_MAX` | Default max draft tokens for MTP (2) |
 
 ## 6: Future Work — Log-Derived Real Throughput (Phase 6)
 

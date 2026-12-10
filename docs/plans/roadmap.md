@@ -19,6 +19,8 @@ when the plan that produced them is pruned.
   [cpu-residency-budget.md](cpu-residency-budget.md) (the retired memory-allocation-tags
   §3).
 - **Alias rework** (Option A) — pending the llama-swap alias-routing probe.
+- **`load-set-baseline`** — per-program VRAM history and named load-set
+  reserves; see [load-set-baseline.md](load-set-baseline.md).
 - **vLLM host offload.**
 - **Unified-memory pools (GB10)** — the §5 rule stands; no code change.
 

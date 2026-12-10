@@ -663,13 +663,11 @@ def install_unit(r: Runner, args: argparse.Namespace, dir_: Path) -> Path:  # §
         return unit
     backup(unit, r.dry_run)
     unit.parent.mkdir(parents=True, exist_ok=True)
-    # Verify the candidate before it becomes the unit systemd reads. The
-    # or reboot. A tmp file in the same directory makes the swap the rename
-    # it should be, and keeps the failure mode "old unit still installed".
-    # A valid unit name, not "x.service.tmp": systemd-analyze refuses to
-    # even parse anything else ("Failed to prepare filename: Invalid
-    # argument") and exits 0, so a broken unit would sail through
-    # verification and then be renamed into place.
+    # Verify the candidate before it becomes the unit systemd reads: a tmp
+    # file in the same directory makes the swap a rename, so a failure keeps
+    # the old unit installed. The name must be a valid unit name, not
+    # "x.service.tmp": systemd-analyze refuses to parse anything else and
+    # exits 0, so a broken unit would sail through verification.
     tmp = unit.with_name(f"{unit.stem}-candidate{unit.suffix}")
     try:
         tmp.write_text(body)

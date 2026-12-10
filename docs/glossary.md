@@ -25,7 +25,7 @@ either way it should not be used in a commit message until it is.
 | **profiles.yaml** | Fleet-wide sampling defaults, spare values, backend defaults, the `tasks:` demand overrides, and the optional `matrix:` section. | `profiles.py` |
 | **override** | A rule that beats the profiles default, scoped to a glob or a directory. Per-directory `models.yaml` is the directory-scoped form. | `overrides.py` |
 | **derived:** | The frontmatter block holding measured, machine-specific values (fingerprints, `model_mib`, KV coefficients). Deleting it costs a re-measure, never a probe. | `model.py:persist_measured` |
-| **`spare`** | Memory deliberately left free, so another tenant (ComfyUI, a game) can have it. It adds to the measured reserve, per pool. Re-pack with the same spare to reproduce a config. | profiles `pools.<id>.spare`, `defaults.spare` |
+| **`spare`** | Memory deliberately left free, so another tenant (ComfyUI, a game) can have it. It is subtracted on top of the reserve (other-use plus margin), per pool. Re-pack with the same spare to reproduce a config. | profiles `pools.<id>.spare`, `defaults.spare` |
 
 ## VRAM: VRAM
 
@@ -38,7 +38,7 @@ either way it should not be used in a commit message until it is.
 | **budget** (`VramBudget`) | The object that answers "what fits", from either measured coefficients or a pin. | `vram.py` |
 | **set solve** | The pack-time context solve inside one set: one budget, floors first, then the auction. Authored sets drive matrix mode; until set generation lands, capacity prices each role's share directly. | `Planner._role_budgets`, `allocation.auction` |
 | **loaded together** | Allowed at the same time because the capacities fit every pool. A role still runs one serving at a time. | SPEC §Capacity routing |
-| **baseline_mb** | The floor the reserve is measured against — what the GPU actually shows used before llama-packer runs. | profiles `hardware:` |
+| **baseline** | Total non-model VRAM other-use declared by the operator (`hardware.baseline` / `--baseline`); overrides measured, unified, or bucket other-use. | profiles `hardware:` |
 | **`ttl`** | Idle lifetime: top-level default 3600 s, overridden by a role, task, or sidecar `ttl:`. `0` disables idle unload. | SPEC §TTL |
 | **gain-gating** | A rung is kept only if it actually *buys* context; among rungs buying the same context, the least shed wins for the null category and the first qualifier stands. A model already at its design cap therefore keeps its projector rather than getting a pointless text-only twin. | `writer.py:solve_rung` |
 

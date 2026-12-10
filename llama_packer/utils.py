@@ -131,20 +131,34 @@ _RE_V_SUFFIX = re.compile(r"[-_][vV]\d.*")
 _MEM_RE = re.compile(r"^([\d.]+)\s*([kKmMgG]?)$")
 
 
-def parse_mem_mb(value: str, vram_mb_for_hint: int = 0) -> int:  # §SPEC_SPECIFICATION_ALLOCATION
+def parse_mem_mb(  # §SPEC_SPECIFICATION_ALLOCATION
+        value: str, vram_mb_for_hint: int = 0, *,
+        require_unit: bool = False) -> int:
     """Parse a memory string to MiB.
 
     Suffixed values (``2G``, ``512m``, ``64k``) resolve directly.
     Bare numbers auto-detect: if < 3 × VRAM(GB) they're treated as GB,
     otherwise as MB (safe for sub-GB values like ``512``).  ``vram_mb_for_hint``
-    is only used for that bare-number heuristic.
+    is only used for that bare-number heuristic.  ``require_unit`` rejects a
+    bare number with ``ValueError`` instead (the config surface's rule).
     """
     m = _MEM_RE.match(str(value).strip())
     if not m:
+        if require_unit:
+            raise ValueError(f"invalid memory value {value!r}")
         logger.warning("invalid memory value %r, using 0", value)
         return 0
-    num = float(m.group(1))
     unit = m.group(2).lower()
+    if require_unit and not unit:
+        raise ValueError(
+            f"memory value {value!r} needs a unit suffix (k, m, or G)")
+    try:
+        num = float(m.group(1))
+    except ValueError:
+        if require_unit:
+            raise ValueError(f"invalid memory value {value!r}")
+        logger.warning("invalid memory value %r, using 0", value)
+        return 0
     if unit == "g":
         return int(num * 1024)
     if unit == "m":
@@ -203,7 +217,6 @@ def _gguf_family(stem: str) -> str:
 
 @functools.lru_cache(maxsize=128)
 def get_model_size_mb(model_path: str) -> int:  # §SPEC_SPECIFICATION_SIDECARS
-    """Get model file size in MB."""
     return Path(model_path).stat().st_size // (1024 ** 2)
 
 
@@ -377,11 +390,11 @@ def find_bin_dir(version: str, base_dir: Path) -> str:  # §SPEC_SPECIFICATION_R
         env_path = Path(env)
         versions = get_available_versions(env_path)
         if not versions:
-            return env  # a flat binary directory
+            return env
         for directory in binary_search_dirs(env_path):
             build = directory / f"llama-b{versions[-1]}"
             if build.is_dir():
-                return str(build)  # a deployment root: its newest build
+                return str(build)
         return env
     if version == "latest":
         versions = get_available_versions(base_dir)
@@ -443,7 +456,6 @@ def write_stub_md(md_path: Path) -> None:  # §SPEC_SPECIFICATION_SIDECARS
 
 
 def _is_mtp_companion(stem: str) -> bool:
-    """Check if a GGUF file is an MTP companion (not a main model)."""
     s = stem.lower()
     return bool(re.search(r"(?:^mtp-|\.mtp$|-mtp$)", s))
 
@@ -542,7 +554,6 @@ _ST_DIFFUSION_MARKERS = (
     "cond_stage_model.", ".up_blocks.", ".down_blocks.", ".mid_block.",
 )
 
-# Safetensors tensor-name fragments of autoregressive / pooling text models.
 _ST_TEXT_MARKERS = (
     ".layers.", "self_attn", ".attention.", "k_proj", "embed_tokens",
     "lm_head", "encoder.layer", "transformer.h.", ".h.0.",

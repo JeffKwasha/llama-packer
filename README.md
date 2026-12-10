@@ -22,7 +22,7 @@ Features:
 - Want 'text-only' variants that skip mmproj to maximize context or parallel? Automatic.
 - budget a couple GB of VRAM so embedding and rerank can stay loaded for RAG? Automatic — the capacity budget charges them to host RAM or a small VRAM slice, so chat keeps its context.
 - pick some models to use `q8_0` KV cache for longer context? YES
-- ComfyUI or a game took the GPU? Re-pack with `--spare`/`--baseline` — models that no longer fit are dropped (not emitted as load-time OOM landmines), vision models fall back to text-only when only the projection is unaffordable, and squeezed entries say so in their description. The top-level `ttl` additionally lets llama-swap release VRAM after idle.
+- ComfyUI or a game took the GPU? Re-pack with `--spare`/`--baseline`; see Graceful degradation under reservation below.
 
 
 ## Install
@@ -188,7 +188,7 @@ Unknown keys pass as `metadata` informing clients with descriptive fields (see [
 
 ### Profiles (`profiles.yaml`)
 
-Sampling and placement are in `profiles.yaml`. Copy [`profiles.yaml.example`](profiles.yaml.example) to `profiles.yaml` (gitignored) — it has one brief commented example per category. The bundled `llama_packer/profiles.yaml` is the fallback when no file is present. All `profiles.yaml` keys are builder-consumed (unknown keys ignored), in contrast to sidecar frontmatter above.
+Sampling and placement are in `profiles.yaml`. Copy [`profiles.yaml.example`](profiles.yaml.example) to `profiles.yaml` (gitignored) — it has one brief commented example per category. The bundled `llama_packer/profiles.yaml` is the fallback when no file is present. Accepted `profiles.yaml` keys are builder-consumed, and `check_profiles` rejects unknown keys (the CLI exits); sidecar frontmatter is separate, where unknown keys pass through as metadata.
 
 | Category | Brief example |
 |---|---|
@@ -196,7 +196,8 @@ Sampling and placement are in `profiles.yaml`. Copy [`profiles.yaml.example`](pr
 | `models_dirs` / `roles.<name>.dir` / `hf_home` | discovery roots & tree→role ownership |
 | `backends` / `vllm` | enable list (`llama-server`, `vllm-podman`, `vllm-docker`), `image`/`bin`/`container_args` (legacy `docker_args`) |
 | `llama_server` / `vllm` / `sd` / `whisper` `args:` | fleet-wide server flags (e.g. `llama_server: {args: "--flash-attn on -b 512 -ub 512"}`) |
-| `hardware` | `vram`, `baseline_mb`, `unified_system_mb` |
+| `hardware` | `vram`, `baseline`, `baseline_measure`, `unified_system`, `memory_margin`, `system_ram`, `host_pool`, `host_pressure`, `fast_storage`, `cgroup_dir`, `gpu_family` |
+| `tasks.<id>.short` / `id_tokens` | entry-id segment override and the fleet token registry |
 | `overrides` | `when: {base_model: 'qwen3'}` → `backend`/`chat_template`/`loras`/`reasoning-*` |
 | `matrix` | sizing knobs and `sets` (role labels or model ids) |
 | `capacity` | `pp_tps` / `drive_mbps` for derived `evict_cost` |
@@ -216,7 +217,8 @@ DGX Spark (GB10/Blackwell, unified memory) is a supported vLLM target: VRAM dete
 ## Calibrating VRAM estimates (`--probe-memory`)
 
 Normal packing uses `llama-fit-params` (header-only, ~2 s/model) which is fast but
-blind to the MTP draft, recurrent-state cache, and allocator overhead. For tighter
+blind to serve-shaped compute and allocator overhead, and it cannot measure an
+MTP draft; it does fit the KV and recurrent-state terms. For tighter
 estimates, run a real `llama-server` measurement grid once per architecture family:
 
 ```sh
@@ -231,7 +233,8 @@ python -m llama_packer --probe-memory qwen35 gemma4 --models-dir ~/models
 - No running `llama` processes (the probe refuses otherwise)
 - GPU visible as device 0 (run from a normal shell, not under the hardened
   systemd unit)
-- Enough VRAM for `(design, 2)` points at the cap context
+- Enough VRAM for the design-context p=1 points and the capped-context p=2 points
+  (the grid is in [SPEC → Validation probe](SPEC.md#llama-fit-params-measurement-via-llama-fit-params))
 
 The probe measures `(weights, compute, c, D)` directly from the server's
 `-lv 5` buffer lines, fits the affine law, and persists the constants to each
@@ -331,8 +334,4 @@ OpenCode reloads skills on save; no restart is needed. Load it with
 - Support multi-image/tensor-parallel vLLM provisioning
 - Enrich `throughput_factor` with measured server log data (offline parsing)
 - Chip-specific VRAM sizing rules behind the (currently inert) `gpu-family` hook
-- Image generation via `sd-server` (stable-diffusion.cpp) — **available** as a role owning `img/` (`role: image`, `dir: img`) with `backends: [sd-server]` (opt-in; fixed VRAM overhead, `proxy`/`checkEndpoint: /`); see [docs/backends/sd-server.md](docs/backends/sd-server.md) and [docs/plans/comfyui-sd.md](docs/plans/comfyui-sd.md)
-- Speech-to-text via `whisper-server` (whisper.cpp) — **available** as a role owning `s2t/` (`role: s2t`, `dir: s2t`) with `backends: [whisper-server]` (opt-in; GGML `.bin` models with authored same-stem sidecars; fixed VRAM overhead); see [docs/backends/whisper-server.md](docs/backends/whisper-server.md)
-- Text-to-speech / speech-to-text via `audio-cpp` (audio.cpp) — **available** as roles owning `t2s/` and `s2t/` with `backends: [audio-cpp]` (opt-in; sidecar `audio_cpp: {family, task}`; fixed VRAM overhead; replaces the retired kokoro backend); see [docs/backends/audio-cpp.md](docs/backends/audio-cpp.md)
 - ComfyUI (`comfyui-boot`) remains future work — see [docs/plans/comfyui-sd.md](docs/plans/comfyui-sd.md) for `comfyui-boot` syntax findings (`/comfyui/` + `compat.ignoreWebsockets`, unified image)
-- Capacity routing — **available**: the packer emits llama-swap pools (VRAM, host RAM, one per role), per-model `capacities`, and derived `evict_cost`. `matrix.sets:` switches to the matrix engine. See [SPEC → Capacity routing](SPEC.md#capacity-routing)

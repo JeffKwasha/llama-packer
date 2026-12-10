@@ -18,7 +18,8 @@ engines: [llama-server]
 """
 
 
-def _run(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
+def _run(tmp_path: Path, *extra: str,
+         vram: str = "24576m") -> subprocess.CompletedProcess:
     """Pack a one-model tree; return the finished run.
 
     A subprocess, because the level the CLI sets is the level the user sees.
@@ -40,7 +41,7 @@ def _run(tmp_path: Path, *extra: str) -> subprocess.CompletedProcess:
          "--models-dir", str(tmp_path / "models"),
          "--output", str(tmp_path / "config.yaml"),
          "--llama-server", str(server),
-         "--vram", "24576",
+         "--vram", vram,
          *extra],
         cwd=str(ROOT), env=env, capture_output=True, text=True)
 
@@ -52,8 +53,6 @@ def _lines_at(stderr: str, level: str) -> list[str]:
 
 def test_pack_run_is_quiet_by_default(tmp_path):  # §SPEC_SPECIFICATION_LEVELS
     proc = _run(tmp_path)
-    # Silence is what a *finished* run sounds like, not what a run that died
-    # on entry sounds like.
     assert proc.returncode == 0, proc.stderr
     assert _lines_at(proc.stderr, "I") == [], proc.stderr
 
@@ -68,3 +67,19 @@ def test_dry_run_preview_is_visible_without_a_flag(tmp_path):  # §SPEC_SPECIFIC
     proc = _run(tmp_path, "--dry-run")
     assert proc.returncode == 0, proc.stderr
     assert [ln for ln in _lines_at(proc.stderr, "I") if "would " in ln], proc.stderr
+
+
+def test_bare_vram_is_a_clean_fatal(tmp_path):  # §SPEC_SPECIFICATION_LEVELS
+    proc = _run(tmp_path, vram="24576")
+    assert proc.returncode == 1, proc.stderr
+    assert "needs a unit suffix" in proc.stderr
+    assert _lines_at(proc.stderr, "C"), proc.stderr
+    assert "Traceback" not in proc.stderr
+
+
+def test_bare_spare_is_a_clean_fatal(tmp_path):  # §SPEC_SPECIFICATION_LEVELS
+    proc = _run(tmp_path, "--spare", "1024")
+    assert proc.returncode == 1, proc.stderr
+    assert "needs a unit suffix" in proc.stderr
+    assert _lines_at(proc.stderr, "C"), proc.stderr
+    assert "Traceback" not in proc.stderr

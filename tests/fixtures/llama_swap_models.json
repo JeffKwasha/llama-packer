@@ -1,0 +1,54 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "chat-a",
+      "object": "model",
+      "status": {"value": "loaded"},
+      "meta": {
+        "llamaswap": {
+          "type": "model",
+          "packing": {"vram_mib": 29833, "ram_mib": 128, "device": "gpu"}
+        },
+        "n_ctx": 131072
+      }
+    },
+    {
+      "id": "chat-a:t",
+      "object": "model",
+      "status": {"value": "loaded"},
+      "meta": {
+        "llamaswap": {
+          "type": "alias",
+          "modelID": "chat-a",
+          "packing": {"vram_mib": 29833, "ram_mib": 128, "device": "gpu"}
+        },
+        "n_ctx": 131072
+      }
+    },
+    {
+      "id": "embed-a",
+      "object": "model",
+      "status": {"value": "loaded"},
+      "meta": {
+        "llamaswap": {
+          "type": "model",
+          "packing": {"device": "cpu", "ram_mib": 900}
+        },
+        "n_ctx": 4096
+      }
+    },
+    {
+      "id": "idle-a",
+      "object": "model",
+      "status": {"value": "unloaded"},
+      "meta": {
+        "llamaswap": {
+          "type": "model",
+          "packing": {"vram_mib": 9000, "device": "gpu"}
+        },
+        "n_ctx": 32768
+      }
+    }
+  ]
+}

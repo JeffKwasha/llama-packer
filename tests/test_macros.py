@@ -28,7 +28,6 @@ def _profiles(defaults=None, profiles=None) -> Profiles:
     return Profiles({"defaults": defaults or {}, "profiles": profiles or {}})
 
 
-
 def test_lookup_by_name_and_missing_returns_none():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     m = Macro("X", "src", {"--a": "1"})
     assert Macro["X"] is m
@@ -40,7 +39,6 @@ def test_duplicate_name_replaces_previous(caplog):  # §PROFILES_AUTHORING_PROFI
     Macro("X", "first", {"--a": "1"})
     with caplog.at_level(logging.WARNING):
         Macro("X", "second", {"--b": "2"})
-    # Last registration wins and the collision is surfaced.
     assert Macro["X"].source == "second"
     assert Macro["X"].flags == {"--b": "2"}
     assert any(r.levelno >= logging.WARNING for r in caplog.records)
@@ -59,9 +57,8 @@ def test_definitions_render_flags_and_preserve_order():  # §PROFILES_AUTHORING_
     Macro("E", "s", {})
     defs = Macro.definitions()
     assert defs["X"] == "--cache-type-k q8_0 --cache-type-v q8_0"
-    assert defs["Y"] == "--jinja"           # valueless -> bare flag
+    assert defs["Y"] == "--jinja"
     assert defs["E"] == ""
-
 
 
 def test_apply_replaces_matching_subset_at_first_occurrence():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
@@ -85,7 +82,6 @@ def test_apply_leaves_unmatched_flags_and_head_untouched():  # §PROFILES_AUTHOR
 def test_apply_emits_each_macro_once():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("A", "s", {"--a": "1"})
     out = Macro.apply("bin --a 1 --b 2 --a 1")
-    # Duplicate flags collapse in the flag map; the macro ref is emitted once.
     assert out.count("${A}") == 1
     assert "--a" not in out
 
@@ -130,7 +126,6 @@ def test_apply_empty_flag_macro_never_matches():  # §PROFILES_AUTHORING_PROFILE
     assert Macro.apply("bin --a 1") == "bin --a 1"
 
 
-
 def test_apply_to_dict_reports_remaining_and_matched():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
     Macro("A", "s", {"--a": "1"})
     remaining, matched = Macro.apply_to_dict({"--a": "1", "--b": "2"})
@@ -145,10 +140,7 @@ def test_apply_to_dict_requires_exact_value():  # §PROFILES_AUTHORING_PROFILES_
     assert matched == []
 
 
-
 def test_no_builtin_common_gpu():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
-    # llama-server defaults --n-gpu-layers to "auto" (offload all); there
-    # is nothing for a builtin to pin.
     Macros({})
     assert Macro.get("COMMON_GPU") is None
 
@@ -230,12 +222,10 @@ def test_builder_loras_accepts_string_and_list(tmp_path):  # §PROFILES_AUTHORIN
     (d / "a.lora").write_text("a")
     (d / "b.lora").write_text("b")
     (d / "one.yaml").parent.mkdir(parents=True, exist_ok=True)
-    # Single string -> one value.
     (d / "models.yaml").write_text("defaults:\n  loras: a.lora\n")
     Macros({}, None, [tmp_path / "models"])
     assert Macro.get("MODELS_CHAT").flags["--lora"] == str(d / "a.lora")
     Macro.clear()
-    # List -> comma-joined, order preserved.
     (d / "models.yaml").write_text("defaults:\n  loras: [a.lora, b.lora]\n")
     Macros({}, None, [tmp_path / "models"])
     assert Macro.get("MODELS_CHAT").flags["--lora"] == \
@@ -260,7 +250,7 @@ def test_builder_cli_args_win_over_other_settings(tmp_path):  # §PROFILES_AUTHO
         "defaults:\n  cache_type: q8_0\n  cli_args: --cache-type-k f16\n")
     Macros({}, None, [tmp_path / "models"])
     flags = Macro.get("MODELS_CHAT").flags
-    assert flags["--cache-type-k"] == "f16"      # cli_args last-write-wins
+    assert flags["--cache-type-k"] == "f16"
     assert flags["--cache-type-v"] == "q8_0"
 
 

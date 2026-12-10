@@ -37,7 +37,6 @@ def test_parse_pick_unknown_token_warns(caplog):  # §SPEC_SPECIFICATION_RULES
 
 
 def test_dict_template_resolves_from_hub(make_model, tmp_path):  # §SPEC_SPECIFICATION_RULES
-    # ref names a hub file and resolves to the snapshot revision.
     hf_home = _hf_tree(tmp_path, revs=("r1",), files=("chat_template.jinja",))
     m = make_model("q", chat_template={"hf_repo": "org/repo",
                                        "file": "chat_template.jinja"})
@@ -57,7 +56,6 @@ def test_file_only_dict_equals_bare_string(make_model, tmp_path):  # §SPEC_SPEC
 
 
 def test_dict_template_tracks_refs_main(make_model, tmp_path):  # §SPEC_SPECIFICATION_RULES
-    # follows the repo's main ref, so a re-resolution moves with it.
     hf_home = _hf_tree(tmp_path, revs=("r1", "r2"),
                        files=("chat_template.jinja",),
                        contents={("r1", "chat_template.jinja"): b"one",
@@ -74,7 +72,6 @@ def test_dict_template_tracks_refs_main(make_model, tmp_path):  # §SPEC_SPECIFI
 
 
 def test_pick_newest_oldest_without_ref(make_model, tmp_path):  # §SPEC_SPECIFICATION_RULES
-    # newest/oldest selects the snapshot by mtime when there is no ref.
     hf_home = _hf_tree(tmp_path, revs=("r1", "r2"), ref=None,
                        files=("chat_template.jinja",))
     _stamp(hf_home, "org/repo", "r1", 1000)
@@ -91,7 +88,6 @@ def test_pick_newest_oldest_without_ref(make_model, tmp_path):  # §SPEC_SPECIFI
 
 
 def test_pick_top_prefers_snapshot_root(make_model, tmp_path, caplog):  # §SPEC_SPECIFICATION_RULES
-    # ambiguous name fails loud, and pick: top takes the snapshot root.
     hf_home = _hf_tree(tmp_path, files=("chat_template.jinja",
                                         "archive/v1/chat_template.jinja"))
     ref = {"hf_repo": "org/repo", "file": "chat_template.jinja"}
@@ -99,7 +95,7 @@ def test_pick_top_prefers_snapshot_root(make_model, tmp_path, caplog):  # §SPEC
     m._hf_home = hf_home
     with caplog.at_level(logging.WARNING):
         errors = resolve_setting_paths(m)
-    assert errors  # ambiguous across depths
+    assert errors
     assert getattr(m, "_resolved_chat_template", None) is None
     m2 = make_model("w", chat_template={**ref, "pick": "top"})
     m2._hf_home = hf_home
@@ -109,7 +105,6 @@ def test_pick_top_prefers_snapshot_root(make_model, tmp_path, caplog):  # §SPEC
 
 
 def test_hub_string_form_for_template(make_model, tmp_path):  # §SPEC_SPECIFICATION_RULES
-    # hub:org/repo:file spelling resolves like the dict form.
     hf_home = _hf_tree(tmp_path, revs=("r1",), files=("chat_template.jinja",))
     m = make_model("q", chat_template="hub:org/repo:chat_template.jinja")
     m._hf_home = hf_home
@@ -118,7 +113,6 @@ def test_hub_string_form_for_template(make_model, tmp_path):  # §SPEC_SPECIFICA
 
 
 def test_dict_loras_mixed_local_and_hub(make_model, tmp_path):  # §SPEC_SPECIFICATION_RULES
-    # hub loras resolve side by side.
     hf_home = _hf_tree(tmp_path, files=("hub-lora.gguf",))
     (tmp_path / "local-lora.gguf").write_bytes(b"x")
     m = make_model("q", loras=["local-lora.gguf",
@@ -206,7 +200,6 @@ def test_weights_only_ignores_non_weight_namesakes(tmp_path):  # §SPEC_SPECIFIC
                          hf_home=hf_home, finder=f)
     assert hit is not None and hit.gguf_path is not None
     assert hit.gguf_path.name == "m.gguf"
-    # The any-file index sees both; the weight path must not waver.
     any_hit = f.resolve_hf_file("org/repo", "m.md", hf_home)
     assert any_hit is not None and any_hit.name == "m.md"
 

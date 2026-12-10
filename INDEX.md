@@ -21,7 +21,7 @@ Generate llama-swap configs from GGUF/VLLM model metadata. See [README.md](READM
 - [`llama_packer/gpu_state.py`](llama_packer/gpu_state.py) — measurement-window guardrails: running-llama pre-flight, process-group kill, single-flight `measurement_lock`, append-only run `journal`, cache dir
 - [`llama_packer/backends/`](llama_packer/backends/) — backend package: `base` (ABC + support matrix + `is_available`), `llama_server`, `vllm` (host + docker); `BACKENDS` registry, `infer_backend`, `VLLM_BACKENDS`, `get_backend`
 - [`llama_packer/overrides.py`](llama_packer/overrides.py) — pattern-scoped override rules (global profiles.yaml + directory-scoped `models.yaml`, inner scope wins) → backend/chat-template/lora/hf_repo/cli_args; format-based backend inference
-- [`llama_packer/vram.py`](llama_packer/vram.py) — `VramBudget` affine fit-params (`kv_per_token_mib` c, `slot_mib` D; per cache_type + measured flag `shape` (profiles args + role batch — a flags change re-measures), parallel-independent; `vram_mb` pin for fixed-overhead backends), per-slot `solve_context` (+`memory_margin`)
+- [`llama_packer/vram.py`](llama_packer/vram.py) — `VramBudget` affine fit-params (`kv_per_token_mib` c, `slot_mib` D; per cache_type + measured flag `shape` (profiles args + role batch — a flags change re-measures), parallel-independent; `vram_mb` pin for fixed-overhead backends), per-slot `solve_context` (+`reserve_mib`)
 - [`llama_packer/vllm_estimate.py`](llama_packer/vllm_estimate.py) — vLLM memory estimation via `vllm-memory-estimator` (+ safetensors fallback)
 - [`llama_packer/hardware.py`](llama_packer/hardware.py) — VRAM detection, `GpuProfile`, family handlers
 - [`llama_packer/scope.py`](llama_packer/scope.py) — `ScopeStack`: the one select-and-set engine for sidecar data (defaults fold + rule application + backend/path finalization)
@@ -46,21 +46,19 @@ Engines and transports are independent axes: each engine declares the transports
 
 - [README.md](README.md) — usage, sidecar example, directional modalities
 - [FAQ.md](FAQ.md) — why HF-hub models don't show up and how to serve them (sidecar `model:`+`hf_repo:` vs symlinks)
-- [SPEC.md](SPEC.md) — model metadata schema, sampling modes/aliases, vLLM backend, health-check/env/matrix
+- [SPEC.md](SPEC.md) — behavioral contract and model metadata schema: discovery, sampling modes/aliases, fit-params estimate and measurement shape, capacity routing, matrix/auto-parallel, batch/ubatch keys, vLLM backend, health-check/env; deleting `derived:` costs seconds, never a probe
 - [docs/architecture.md](docs/architecture.md) — component ownership, plan→emit pipeline, invariants, testing seams
 - [docs/backends/](docs/backends/) — one doc per engine (llama-server, vllm, sd-server, whisper-server, audio-cpp): formats/endpoints, command shape, config keys, VRAM
 - [docs/transports/](docs/transports/) — host / docker / podman: launch wrapping, path translation, mounts, lifecycle
-- [SPEC.md](SPEC.md) — behavioral contract: discovery, fit-params estimate, measurement shape, capacity routing, auto-parallel, batch/ubatch keys; deleting `derived:` costs seconds, never a probe
 - [docs/gguf_model_analysis.md](docs/gguf_model_analysis.md) — GGUF sizing notes
 - [docs/llama-swap.md](docs/llama-swap.md) — llama-swap capabilities mapped to the `profiles.yaml`/sidecar input that provides each, with composition examples and official doc links
 - [docs/memory-and-eviction.md](docs/memory-and-eviction.md) — the two budgets, context/slot solve, co-loading, emitted capacities/eviction cost, TTL, and worked hardware examples
 - [docs/roles-tasks-routing.md](docs/roles-tasks-routing.md) — contract for roles, tasks, sets, pools, and the three llama-swap routers; includes implementation status
-- [docs/plans/roles-refactor-handoff.md](docs/plans/roles-refactor-handoff.md) — what landed in the roles refactor, what did not, and how to validate it
 - [docs/profiles-authoring.md](docs/profiles-authoring.md) — agent-facing skill: `profiles.yaml` syntax and every key, examples, validation (`--check`, `--dry-run`), retired keys, deeper links; OpenCode install notes in [README](README.md#agent-skill-authoring-profilesyaml)
 - [docs/plans/](docs/plans/) — design records and unscheduled proposals; not normative. The current contract is [SPEC.md](SPEC.md) and [docs/architecture.md](docs/architecture.md).
 - [docs/plans/roadmap.md](docs/plans/roadmap.md) — followers designed but unscheduled, and open defects, so a shipped plan can be pruned without losing them
 - [docs/glossary.md](docs/glossary.md) — **one name per concept**: sidecar, spare, derived:, rung, demand, blessed, coload, entry id, and the rest, each tied to the identifier that implements it
-- [docs/taxonomy.md](docs/taxonomy.md) — named requirement IDs, owner docs, citations, and the gate; [docs/requirement-index.md](docs/requirement-index.md) is generated from the registry
+- [docs/taxonomy.md](docs/taxonomy.md) — named requirement IDs, owner docs, citations, and the gate
 - [docs/reference.md](docs/reference.md) — external links
 - [docs/install.md](docs/install.md) — deploying under systemd from a run directory: service account, group-writable config, GPU-node discovery ([extras/install.py](extras/install.py))
 

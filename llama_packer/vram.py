@@ -13,16 +13,18 @@ import subprocess
 import tempfile
 import time
 import traceback
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import yaml
 
+from llama_packer import allocation
 from llama_packer import gpu_state
 from llama_packer import ggufmeta
 from llama_packer import utils
 from llama_packer import vllm_estimate
+from llama_packer.endpoints import EMBEDDINGS, RERANK
 from llama_packer.consts import (
     _CTX_ROUND_TO,
     _DRAFT_COMPUTE_MB,
@@ -33,8 +35,6 @@ from llama_packer.consts import (
     _MEASURE_STALL_S,
     _MEASURE_TIMEOUT_S,
     _MTP_SPEC_TYPE,
-    _RESERVE_SYSTEM,
-    _RESERVE_VIDEO,
     _SD_COMPUTE_MB,
     _VLLM_PER_SEQ_MIB,
     _WHISPER_COMPUTE_MB,
@@ -51,9 +51,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# ── FitParams: persisted categorized VRAM measurements ──────────────────
 
-# Required keys in the measured frontmatter block
 _FIT_PARAMS_REQUIRED = frozenset(
     {"model_mib", "kv_per_token_mib", "slot_mib", "compute_mib"})
 
@@ -64,7 +62,6 @@ _FIT_PARAMS_REQUIRED = frozenset(
 _INVARIANT_PARAMS_REQUIRED = frozenset(
     {"model_mib", "kv_per_token_mib", "slot_mib"})
 
-# Per-backend fixed compute map, assembled from the backend name sets.
 _FIXED_COMPUTE_MB = {**{n: _SD_COMPUTE_MB for n in SD_BACKENDS},
                      **{n: _WHISPER_COMPUTE_MB for n in WHISPER_BACKENDS},
                      **{n: _AUDIO_CPP_COMPUTE_MB for n in AUDIO_CPP_BACKENDS}}
@@ -133,10 +130,14 @@ def parse_spill_mib(log_text: str) -> float:  # §SPEC_SPECIFICATION_MANAGEMENT_
 
     The per-run validity check for *capacity* spills: host-visible
     KV/RS pools (the pool did not fit beside whatever else holds VRAM —
-    the 2026-09-07 Dirk GTT spill) plus CPU-mapped weights beyond the
-    structural placement llama.cpp always uses on Vulkan (~1 GiB
-    observed in healthy runs).  Host compute/output staging is a normal
-    Vulkan cost and is not counted.  A ``-ngl 999`` launch that lost
+    the 2026-09-07 Dirk GTT spill) plus weights on the exact ``CPU`` device
+    beyond the structural placement llama.cpp always uses on Vulkan (~1 GiB
+    observed in healthy runs).  ``CPU_Mapped`` weights are exempt: that is
+    deliberate mmap placement (e.g. Engram per-layer embeddings, lazy with
+    or without a sidecar pin), not a capacity spill or a lost device.  The
+    device sums already exclude them, and their RAM charge lives in host
+    accounting (:func:`parse_host_buffers`).  Host compute/output staging is
+    a normal Vulkan cost and is not counted.  A ``-ngl 999`` launch that lost
     its device serves the whole-CPU shape, which this rejects as host
     KV spill — the measurement reports nothing instead of believing a
     swapped device.
@@ -180,9 +181,10 @@ def _buffer_walk(
     `_final_pass_scope` when *final_pass* — the projection double print
     the CPU backend repeats is excluded there, never on the device path
     (whose projection lines measure 0 on a real device).  Host KV/RS
-    lines double as the capacity-spill signature; CPU-mapped weight
-    lines are tracked separately (structural placement up to a
-    tolerance, offload failure beyond it).
+    lines double as the capacity-spill signature.  Only weights on the
+    exact ``CPU`` device count toward the CPU-weight spill total: a
+    ``CPU_Mapped`` buffer is deliberate mmap placement, not a spill (see
+    :func:`parse_spill_mib`), and it stays in the host sums either way.
     """
     if final_pass:
         log_text = _final_pass_scope(log_text)
@@ -204,7 +206,7 @@ def _buffer_walk(
             host[comp] += mib
             if comp in ("kv", "rs"):
                 host_kv_rs += mib
-            if comp == "weights" and dev.startswith("CPU"):
+            if comp == "weights" and dev == "CPU":
                 cpu_weights += mib
     return ({"weights": sum(weights.values()), **totals},
             host, host_kv_rs, cpu_weights)
@@ -301,7 +303,7 @@ def shape_key(llama_args: str) -> str:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_
             i += 1
             if "=" not in token and i < len(tokens) \
                     and not tokens[i].startswith("-"):
-                i += 1  # the flag's value, e.g. the `5` in `-lv 5`
+                i += 1
             continue
         out.append(token)
         i += 1
@@ -552,9 +554,55 @@ class FitParams:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
 
 
 _CORR_WARNED: set[str] = set()
+_FLOOR_WARNED: set[str] = set()
+_CORRECTIONS: dict | None = None
 
 
-# ── fit-params failure evidence ──────────────────────────────────────────
+def _load_corrections() -> dict:
+    """The saved serve-correction rows, loaded once per process."""
+    global _CORRECTIONS
+    if _CORRECTIONS is None:
+        path = gpu_state.cache_dir() / "serve-corrections.json"
+        try:
+            data = json.loads(path.read_text()) if path.exists() else {}
+        except (OSError, ValueError) as exc:
+            logger.warning("serve corrections unreadable (%s); using none", exc)
+            data = {}
+        _CORRECTIONS = data if isinstance(data, dict) else {}
+    return _CORRECTIONS
+
+
+def _apply_correction(params: FitParams, row: dict,
+                      key: str = "") -> FitParams:
+    """Apply a saved row's deltas to the trio estimate, floored at zero.
+
+    ``model_mib`` is never touched: it is the weight floor the host
+    accounting and draft ratio depend on.  When a negative ``delta_fixed``
+    exceeds the compute term the remainder is dropped, which over-reserves;
+    that is logged once per key rather than carried into the weight term.
+    """
+    def num(name: str) -> float:
+        try:
+            return float(row.get(name) or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    delta = int(num("delta_fixed"))
+    compute_mib = max(0, params.compute_mib + delta)
+    dropped = max(0, -(params.compute_mib + delta))
+    if dropped and key not in _FLOOR_WARNED:
+        _FLOOR_WARNED.add(key)
+        logger.warning(
+            "%s: correction delta_fixed %d exceeds compute %d; %d MiB "
+            "dropped (the served total over-reserves)",
+            key or "correction", delta, params.compute_mib, dropped)
+    return replace(
+        params,
+        compute_mib=compute_mib,
+        kv_per_token_mib=max(0.0, params.kv_per_token_mib + num("delta_c")),
+        slot_mib=max(0.0, params.slot_mib + num("delta_d")),
+    )
+
 
 _FIT_FAILURE_DIR = "fit-params-failures"
 #: `-lv 5` logs are a few hundred KiB; cap a pathological run rather than
@@ -584,9 +632,6 @@ def _exit_text(rc: int | None) -> str:
         return "no exit"
     name = _signal_name(rc)
     return f"{name}, exit {rc}" if name else f"exit {rc}"
-
-
-# ── VramBudget: per-model VRAM calculator ────────────────────────────────
 
 
 class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_SPECIFICATION_MANAGEMENT_ACCOUNTING §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
@@ -632,7 +677,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         #: Reset alongside ``over_budget_reason`` on every ``solve_context`` call.
         self.vram_squeezed: bool = False
 
-    # ── saved fit-params from frontmatter ──
 
     def saved_for(self, cache_type: str, shape: str = "") -> FitParams | None:
         """Return the persisted measured block when it matches the *requested*
@@ -650,7 +694,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
             return None
         return FitParams.from_dict(raw, cache_type, shape)
 
-    # ── raw fit-params binary call ──
 
     #: Cache value of :meth:`fit_params`: the report triple plus the
     #: KV-pool and recurrent-state lines of the ``-lv 5`` log.
@@ -845,7 +888,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         })
         return artifact
 
-    # ── serve-shaped llama-server measurement ──
 
     def _mtp_measure_flags(self) -> list[str]:
         """Speculative-decode flags mirroring the serve emission exactly."""
@@ -1014,6 +1056,14 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         source: str,
         fit_bin: str,
     ) -> FitParams | None:
+        """Fit ``(model, c, D, compute)`` from the fit-params trio.
+
+        A trio with zero KV and zero RS at every point is an encoder-only
+        pooling arch: it allocates no KV pool, and it serves one fixed
+        window at parallel 1, so the single design point is exact
+        (``c = D = 0``).  Any recurrent-state or negative KV signal keeps
+        the old refusal.
+        """
         r1 = self.fit_params(fit_bin=fit_bin, fit_ctx=design,
                              cache_type=cache_type, parallel=1,
                              llama_args=llama_args)
@@ -1026,7 +1076,22 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
                              cache_type=cache_type, parallel=1,
                              llama_args=llama_args)
         if r1 is None or r2 is None or r3 is None \
-                or design - r3_ctx <= 0 or r1["kv"] <= 0 or r3["kv"] <= 0:
+                or design - r3_ctx <= 0:
+            return None
+        if (r1["kv"] == 0 and r2["kv"] == 0 and r3["kv"] == 0
+                and r1["rs"] == 0 and r3["rs"] == 0):
+            compute_mib = int(r1["compute"]) if r1.get("compute") else int(
+                max(r1["compute"], r2["compute"], r3["compute"]))
+            return FitParams(
+                model_mib=self._weight_mib(int(r1["model"])),
+                kv_per_token_mib=0.0,
+                slot_mib=0.0,
+                compute_mib=compute_mib,
+                source=source,
+                cache_type=cache_type,
+                shape=shape_key(llama_args),
+            )
+        if r1["kv"] <= 0 or r3["kv"] <= 0:
             return None
         kv_per_token = (r1["kv"] - r3["kv"]) / (design - r3_ctx)
         if kv_per_token <= 0:
@@ -1050,21 +1115,42 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         fit_bin: str,
         cache_type: str,
         llama_args: str = "",
+        *,
+        apply_corrections: bool = True,
     ) -> FitParams | None:
         """Serve-shaped estimate from the fast fit-params trio.
 
         ``c`` and ``D`` are exact (derived from pool lines); ``model`` and
         ``compute`` come from fit-params and are unsound until a
         ``--probe-memory`` run persists a ``llama-server`` block.
+        ``apply_corrections=False`` is the probe's own estimate: it must be
+        the uncorrected trio, or its delta would fold in the previous row.
         """
         params = self._measure_affine_trio(self._design_ctx(), cache_type,
                                            llama_args, source="fit-estimate",
                                            fit_bin=fit_bin)
         if params is None:
             return None
+        if not apply_corrections:
+            return params
         mtp_on = self.model.mtp_baked_in
         key = f"{self.model.arch}|{cache_type}|{int(mtp_on)}"
-        if key not in _CORR_WARNED:
+        quiet = (bool(self.model.on_cpu)
+                 or self.model.serves_endpoint(EMBEDDINGS)
+                 or self.model.serves_endpoint(RERANK))
+        row = _load_corrections().get(key)
+        shape = shape_key(llama_args)
+        if not quiet and isinstance(row, dict) and row.get("shape") == shape:
+            params = _apply_correction(params, row, key)
+        elif quiet:
+            if self.model.on_cpu:
+                logger.debug("%s: no correction applied to the host estimate",
+                             self.model.stem)
+            else:
+                logger.debug("%s: estimate uncorrected (arch %r is not "
+                             "calibratable by --probe-memory)",
+                             self.model.stem, self.model.arch)
+        elif key not in _CORR_WARNED:
             _CORR_WARNED.add(key)
             logger.warning("estimate uncorrected for arch %r (mtp=%s) — "
                            "--probe-memory %s calibrates",
@@ -1100,7 +1186,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
                                          llama_args, source="fit-params",
                                          fit_bin=fit_bin)
 
-    # ── static params (model_mib, kv_per_token_mib, slot_mib, compute_mib) ──
 
     def fit_params_static(
         self,
@@ -1184,7 +1269,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
             self._static_cache[(cache_type, shape)] = params
             return params
 
-        # 5. Try safetensors estimation fallback
         params = self._estimate_safetensors(cache_type, self._design_ctx())
         if params is not None:
             self._static_cache[(cache_type, shape)] = params
@@ -1273,7 +1357,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
             cache_type=cache_type,
         )
 
-    # ── companion measurement / estimation ──
 
     def _companion_fit(
         self,
@@ -1410,7 +1493,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         self._effective_cache[cache_key] = params
         return params
 
-    # ── context calculation ──
 
     def solve_context(
         self,
@@ -1420,33 +1502,37 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         spare_mb: int = 0,
         include_mmproj: bool = True,
         include_draft: bool = True,
-        baseline_mb: int = 0,
         cache_type: str = "q8_0",
         design_ctx: int | None = None,
-        memory_margin: float = 0.0,
+        reserve_mib: int = allocation.vram_reserve_mib(
+            allocation.bucket_other_use_mib()),
         llama_args: str = "",
     ) -> int:
-        """Per-slot context for this VRAM; SPEC §Context calculation formula."""
+        """Per-slot context for this VRAM; SPEC §Context calculation formula.
+
+        ``reserve_mib`` is the resolved VRAM reserve (other-use plus margin);
+        a host-RAM serving ignores it.  The default is the static bucket
+        estimate for direct callers; the Planner passes its resolved reserve.
+        """
         # Each solve reports its own budget: clear the gating flags so a
         # tight group's verdict does not leak into a looser group's plan.
         self.over_budget_reason = None
         self.vram_squeezed = False
 
-        reserve = (0 if self.model.on_cpu
-                   else _RESERVE_SYSTEM + max(_RESERVE_VIDEO, baseline_mb))
-        available = (vram_total_mb - reserve - spare_mb) / (1.0 + memory_margin)
+        reserve = 0 if self.model.on_cpu else reserve_mib
+        available = vram_total_mb - reserve - spare_mb
 
         if available <= 0:
             self.over_budget_reason = (
                 f"VRAM budget exhausted: {int(available)} MiB available "
-                f"(total {vram_total_mb} - reserve {reserve} - spare {spare_mb})")
+                f"(total {vram_total_mb} - reserve {reserve} - spare "
+                f"{spare_mb})")
             logger.warning("available VRAM <= 0 for %s (spare=%d)",
                            self.model.stem, spare_mb)
             return _MIN_CTX_SIZE
 
         design = design_ctx if design_ctx is not None else self._design_ctx()
 
-        # Try saved or compute combined static params (main + companions)
         static = self.effective_static(
             fit_bin, cache_type=cache_type,
             design_ctx=design, include_mmproj=include_mmproj,
@@ -1482,7 +1568,7 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
 
         model_mib, kv_per_token, slot_mib, compute_mib = static
         remaining = available - model_mib - compute_mib
-        if remaining <= 0:
+        if remaining < 0 or (remaining == 0 and kv_per_token > 0):
             self.over_budget_reason = (
                 f"weights + compute need {int(model_mib + compute_mib)} MiB, "
                 f"only {int(available)} MiB budgeted (VRAM {vram_total_mb} - "
@@ -1500,7 +1586,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         # image_max_tokens when the budget affords it.
         img_floor = self._image_floor_tokens(include_mmproj)
 
-        # If design context fits, use it (capped by sidecar context_length)
         design_cost = (kv_per_token * design + slot_mib) * parallel
         if design_cost <= remaining:
             sidecar_ctx = self._sidecar_ceiling()
@@ -1508,11 +1593,8 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
             return self._raise_to_image_floor(ctx, img_floor, cap=ctx,
                                               affordable=ctx)
 
-        # Design context does not fit: serve smaller and tell the planner
-        # (the emitted description gets an over-budget note).
         self.vram_squeezed = True
 
-        # Solve the affine equation for the per-slot context
         if kv_per_token <= 0:
             return _MIN_CTX_SIZE
         max_ctx = int((remaining - slot_mib * parallel)
@@ -1622,7 +1704,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
             self.model.stem, floor, ctx, affordable)
         return ctx
 
-    # ── helpers ──
 
     def _warn_once(self, msg: str, *args: object) -> None:
         """Log a warning once per process (deduplicated by formatted message)."""

@@ -254,6 +254,10 @@ Convention: brand + major version; minor only when it changed the architecture
   `BF16`, …) — it is already in `quantization:`.
 * `name:` is an optional display label (≤30 chars); it never affects the id.
   Prefer a pretty variant of `model_id` (`GLM-4.7 Flash` for `glm47-flash`).
+* Keep the whole id inside the picker budget: `model_id` is only the base;
+  `.task.flags` and `:mode` append. Keep the base ≤ 24 characters so the whole
+  string fits ~32. Task `short:` and `id_tokens` live in `profiles.yaml`; the
+  full name goes in `name:`.
 
 ## Tasks and directories
 

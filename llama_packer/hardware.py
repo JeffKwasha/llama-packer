@@ -15,13 +15,15 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 from llama_packer import utils
-from llama_packer.consts import _RESERVE_SYSTEM
+from llama_packer.allocation import bucket_other_use_mib
+from llama_packer.consts import _RESERVE_SCANOUT_FALLBACK_MIB
 
 logger = logging.getLogger(__name__)
 
@@ -142,7 +144,7 @@ def _detect_pool_mb() -> tuple[int, bool]:
 # Default reservation (MiB) for the OS/kernel/driver on unified-memory hosts.
 # These machines exist to run models, so the pool is total system RAM minus a
 # modest system slice rather than 50% of RAM.  Override per-host via
-# ``hardware.unified_system_mb`` in profiles.yaml or ``--unified-system-mb``.
+# ``hardware.unified_system`` in profiles.yaml or ``--unified-system``.
 # The value is a guesstimate: in-use memory on a unified host already includes
 # the slices we reserve, so it is not measured, only reserved.
 _UNIFIED_SYSTEM_RESERVE_DEFAULT = 8192
@@ -153,13 +155,14 @@ def detect_vram_mb() -> int:  # §SPEC_SPECIFICATION_DETECTION
     return _detect_pool_mb()[0]
 
 
-def detect_vram_baseline_mb() -> int:  # §SPEC_SPECIFICATION_DETECTION
-    """Detect baseline VRAM in MiB already consumed by the driver/compositor.
+def detect_vram_baseline_mb() -> int | None:  # §SPEC_SPECIFICATION_DETECTION
+    """Detect VRAM in MiB currently used on the GPU, or None without a tool.
 
     This is the VRAM *used* before any model is loaded (kernel driver,
-    display compositor, other processes). It is reserved on top of the fixed
-    reserves so that VRAM budgets do not assume a blank GPU. Returns 0 when no
-    usable tool is available (treated as no baseline).
+    display compositor, other processes) plus any loaded model servers.
+    Callers subtract the loaded-model sum to get other-use. Returns None when
+    no usable tool is available, so a failed read is distinguishable from a
+    genuine zero.
     """
     try:
         out = subprocess.run(
@@ -168,7 +171,7 @@ def detect_vram_baseline_mb() -> int:  # §SPEC_SPECIFICATION_DETECTION
         )
         if out.returncode == 0:
             baseline = int(json.loads(out.stdout)["gpu_data"][0]["mem_usage"]["used_vram"]["value"])
-            logger.info("vram baseline: %d MiB (amd-smi used_vram)", baseline)
+            logger.info("vram used: %d MiB (amd-smi used_vram)", baseline)
             return baseline
     except Exception:
         pass
@@ -182,12 +185,70 @@ def detect_vram_baseline_mb() -> int:  # §SPEC_SPECIFICATION_DETECTION
             val = out.stdout.strip().splitlines()[0].strip()
             if val not in ("N/A", "[N/A]", "Not Supported", ""):
                 baseline = int(val)
-                logger.info("vram baseline: %d MiB (nvidia-smi memory.used)", baseline)
+                logger.info("vram used: %d MiB (nvidia-smi memory.used)", baseline)
                 return baseline
     except Exception:
         pass
 
-    return 0
+    return None
+
+
+#: llama-swap's /v1/models, where loaded model rows report their packing.
+LLAMA_SWAP_URL_DEFAULT = "http://127.0.0.1:8123"
+_MODELS_FETCH_TIMEOUT_S = 2.0
+
+
+def loaded_model_mib(payload: object) -> int:  # §SPEC_SPECIFICATION_DETECTION
+    """Sum ``packing.vram_mib`` over loaded GPU model rows.
+
+    The packing block is llama-swap's ``meta.llamaswap.packing``.  Alias rows
+    are excluded by the ``type == model`` filter; CPU models carry no
+    ``vram_mib`` and so contribute 0.
+    """
+    rows = payload.get("data") if isinstance(payload, dict) else None
+    total = 0
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        meta = row.get("meta") or {}
+        swap = meta.get("llamaswap") or {}
+        if (row.get("status") or {}).get("value") != "loaded":
+            continue
+        if swap.get("type") != "model":
+            continue
+        packing = swap.get("packing") or {}
+        try:
+            total += int(packing.get("vram_mib") or 0)
+        except (TypeError, ValueError):
+            continue
+    return total
+
+
+def _fetch_models_payload(url: str = LLAMA_SWAP_URL_DEFAULT,
+                          timeout: float = _MODELS_FETCH_TIMEOUT_S
+                          ) -> dict | None:
+    """GET ``<url>/v1/models``; None on any failure (caller assumes 0 loaded)."""
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(f"{url.rstrip('/')}/v1/models",
+                                    timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode())
+    except Exception:
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def other_use_mib(used_mb: int | None,  # §SPEC_SPECIFICATION_DETECTION
+                  loaded_mb: int) -> tuple[int | None, str]:
+    """Total non-model VRAM and its source: measured, or buckets.
+
+    ``None`` means the caller estimates from the reserve buckets.  A measured
+    value is ``used_vram`` minus the loaded model servers, never below 0.
+    """
+    if used_mb is not None:
+        return max(0, used_mb - loaded_mb), "measured"
+    return None, "buckets"
 
 
 def detect_gpu_env_var() -> str:  # §SPEC_SPECIFICATION_DETECTION
@@ -251,13 +312,60 @@ def detect_gpu_vendor() -> str:  # §SPEC_SPECIFICATION_DETECTION
     return "cpu"
 
 
-# ── GpuProfile ────────────────────────────────────────────────────────────
-#
-# Per-library memory rules (cuda11/cuda12/rocm6/rocm7, flash-attention/FP8
-# support, unified vs dedicated VRAM, server) are not implemented yet: today no
-# formula actually diverges by library.  When one does, reintroduce a small
-# handler hierarchy keyed by `family` (see docs/plans/vllm-gb10.md) instead of
-# scattering conditionals through the budget math.
+def classify_host_pool(  # §SPEC_SPECIFICATION_DETECTION
+        raw: object) -> tuple[str, int | float | None]:
+    """Classify ``hardware.host_pool``: auto, percent, memory, or invalid.
+
+    Returns ``(kind, value)``: ``("auto", None)``, ``("percent", pct)``,
+    ``("memory", mib)``, or ``("invalid", None)``.
+    """
+    if raw is None:
+        return "auto", None
+    text = str(raw).strip()
+    if text.lower() == "auto":
+        return "auto", None
+    if text.endswith("%"):
+        try:
+            pct = float(text[:-1])
+        except ValueError:
+            return "invalid", None
+        if not 0 <= pct <= 100:
+            return "invalid", None
+        return "percent", pct
+    try:
+        return "memory", utils.parse_mem_mb(text, require_unit=True)
+    except (TypeError, ValueError):
+        return "invalid", None
+
+
+def detect_scanout_mib(  # §SPEC_SPECIFICATION_DETECTION
+        root: str | Path = "/sys/class/drm") -> int:
+    """Triple-buffered scanout for connected displays, in MiB.
+
+    Sums connected DRM connectors across every card (the pool is the first
+    GPU, and the display cost is charged to it as a whole).  Each charges
+    ``width*height*4*3`` bytes from the first mode line; a trailing interlace
+    marker is ignored.  No connected display on a successful read is 0; any
+    read or parse failure falls back to ``_RESERVE_SCANOUT_FALLBACK_MIB``.
+    """
+    try:
+        total = 0
+        seen = False
+        for status in sorted(Path(root).glob("card*-*/status")):
+            seen = True
+            if status.read_text().strip() != "connected":
+                continue
+            first = status.with_name("modes").read_text().splitlines()[0]
+            match = re.match(r"(\d+)x(\d+)", first.lower())
+            if match is None:
+                raise ValueError(first)
+            width, height = int(match.group(1)), int(match.group(2))
+            total += width * height * 4 * 3
+        if not seen:
+            return _RESERVE_SCANOUT_FALLBACK_MIB
+        return round(total / (1024 * 1024))
+    except (OSError, ValueError, IndexError):
+        return _RESERVE_SCANOUT_FALLBACK_MIB
 
 
 @dataclass
@@ -272,18 +380,13 @@ class GpuProfile:  # §SPEC_SPECIFICATION_DETECTION
 
     vram_mb: int
     family: str = "default"
-    baseline_mb: int = 0
+    other_use_mib: int | None = None
+    other_use_source: str = "buckets"
 
     @classmethod
     def detect(cls) -> GpuProfile:
         """Auto-detect local GPU hardware."""
-        pool_mb, is_unified = _detect_pool_mb()
-        baseline_mb = detect_vram_baseline_mb()
-        if is_unified:
-            reserve = _UNIFIED_SYSTEM_RESERVE_DEFAULT
-            logger.info("unified memory: reserving %d MiB for the system", reserve)
-            baseline_mb = max(baseline_mb, reserve - _RESERVE_SYSTEM)
-        return cls(vram_mb=pool_mb, family="default", baseline_mb=baseline_mb)
+        return cls.from_args()
 
     @classmethod
     def from_args(
@@ -302,56 +405,67 @@ class GpuProfile:  # §SPEC_SPECIFICATION_DETECTION
         # Folded into the reserve only when the pool is auto-detected as
         # unified (explicit --vram/hardware.vram owns the number instead).
         system_mb = _UNIFIED_SYSTEM_RESERVE_DEFAULT
-        if yaml_hw.get("unified_system_mb"):
-            system_mb = utils.parse_mem_mb(str(yaml_hw["unified_system_mb"]))
-            logger.info("unified system reserve: %d MiB (from profiles.yaml hardware.unified_system_mb)",
+        if yaml_hw.get("unified_system"):
+            system_mb = utils.parse_mem_mb(
+                str(yaml_hw["unified_system"]), require_unit=True)
+            logger.info("unified system reserve: %d MiB (from profiles.yaml hardware.unified_system)",
                         system_mb)
         if unified_system_mb is not None:
-            system_mb = utils.parse_mem_mb(str(unified_system_mb))
-            logger.info("unified system reserve: %d MiB (from --unified-system-mb)", system_mb)
+            system_mb = utils.parse_mem_mb(str(unified_system_mb), require_unit=True)
+            logger.info("unified system reserve: %d MiB (from --unified-system)", system_mb)
 
         is_unified = False
         if vram is not None:
-            vram_mb = utils.parse_mem_mb(vram)
+            vram_mb = utils.parse_mem_mb(vram, require_unit=True)
             logger.info("vram: %d MiB (from --vram)", vram_mb)
         elif yaml_hw.get("vram"):
-            vram_mb = utils.parse_mem_mb(str(yaml_hw["vram"]))
+            vram_mb = utils.parse_mem_mb(str(yaml_hw["vram"]), require_unit=True)
             logger.info("vram: %d MiB (from profiles.yaml hardware.vram)", vram_mb)
         else:
             vram_mb, is_unified = _detect_pool_mb()
 
         family = gpu_family or yaml_hw.get("gpu_family", "default")
 
-        # Baseline reserve: explicit (profiles.yaml hardware.baseline_mb or
-        # --baseline) > 0. Auto-detection of the current ``used_vram`` is
-        # intentionally NOT used by default: it includes the packer's own
-        # model servers (llama-swap keeps models loaded), which would
-        # make the budget assume a blank GPU and collapse every context to the
-        # minimum. The fixed _RESERVE_VIDEO (1024 MiB) already covers driver/
-        # compositor overhead. Set hardware.baseline_mb or --baseline to opt in
-        # only when other non-model processes occupy VRAM.
-        baseline_mb = 0
-        explicit_baseline = False
+        # Other-use: an explicit total (profiles.yaml hardware.baseline or
+        # --baseline) wins; then the unified knob; else one snapshot read at
+        # pack entry, never mid-pack, of used VRAM minus the loaded
+        # llama-swap model servers; else the reserve buckets.
+        declared_other = None
         if baseline is not None:
-            baseline_mb = utils.parse_mem_mb(str(baseline))
-            explicit_baseline = True
-            logger.info("vram baseline: %d MiB (from --baseline)", baseline_mb)
-        elif yaml_hw.get("baseline_mb"):
-            baseline_mb = utils.parse_mem_mb(str(yaml_hw["baseline_mb"]))
-            explicit_baseline = True
-            logger.info("vram baseline: %d MiB (from profiles.yaml hardware.baseline_mb)", baseline_mb)
+            declared_other = utils.parse_mem_mb(str(baseline), require_unit=True)
+            logger.info("vram baseline: %d MiB (from --baseline)", declared_other)
+        elif yaml_hw.get("baseline"):
+            declared_other = utils.parse_mem_mb(
+                str(yaml_hw["baseline"]), require_unit=True)
+            logger.info("vram baseline: %d MiB (from profiles.yaml hardware.baseline)", declared_other)
 
-        # Fold the fixed reserve into the unified system reservation so the
-        # knob reads as the total system cost: reserve = _RESERVE_SYSTEM +
-        # max(_RESERVE_VIDEO, baseline).  Setting baseline_mb = knob -
-        # _RESERVE_SYSTEM makes the reserve exactly the knob.  Explicit
-        # --baseline/hardware.baseline_mb (spike detection) wins instead.
-        if is_unified and not explicit_baseline:
-            baseline_mb = max(baseline_mb, system_mb - _RESERVE_SYSTEM)
-            logger.info("unified memory: reserving %d MiB for the system (knob %d MiB)",
-                        system_mb, system_mb)
+        if declared_other is not None:
+            other, source = declared_other, "explicit"
+        elif is_unified:
+            other, source = system_mb, "unified"
+            logger.info("unified memory: reserving %d MiB for the system "
+                        "(knob %d MiB)", system_mb, system_mb)
+        else:
+            measure = yaml_hw.get("baseline_measure", True)
+            used_mb = detect_vram_baseline_mb() if measure else None
+            loaded_mb = 0
+            if used_mb is not None:
+                url = os.environ.get("LLAMA_SWAP_URL", LLAMA_SWAP_URL_DEFAULT)
+                payload = _fetch_models_payload(url)
+                if payload is None:
+                    logger.warning(
+                        "other-use: no reachable llama-swap at %s; assuming "
+                        "no loaded models", url)
+                else:
+                    loaded_mb = loaded_model_mib(payload)
+            other, source = other_use_mib(used_mb, loaded_mb)
+            if other is None:
+                other = bucket_other_use_mib(detect_scanout_mib())
+                source = "buckets"
+        logger.info("other-use: %d MiB (%s)", other, source)
 
-        return cls(vram_mb=vram_mb, family=family, baseline_mb=baseline_mb)
+        return cls(vram_mb=vram_mb, family=family, other_use_mib=other,
+                   other_use_source=source)
 
 
 # ── Host RAM detection (the `device: cpu` budget) ─────────────────────────
@@ -363,7 +477,6 @@ class GpuProfile:  # §SPEC_SPECIFICATION_DETECTION
 # fallback, never assumption.
 
 _PRESSURE_FALLBACK_FRACTION = 0.25
-
 _PROC_MEMINFO = Path("/proc/meminfo")
 _PROC_ZONEINFO = Path("/proc/zoneinfo")
 _VM_MIN_FREE = Path("/proc/sys/vm/min_free_kbytes")
@@ -449,7 +562,7 @@ def _service_cgroup_path(pid: int) -> Path | None:
         if len(fields) != 3:
             continue
         _, controllers, name = fields
-        if controllers == "":           # cgroup v2 root entry
+        if controllers == "":
             return _CGROUP_ROOT / name.lstrip("/")
         if "memory" in controllers.split(","):
             return _CGROUP_ROOT / name.lstrip("/")
@@ -489,7 +602,8 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
 
         total_mb: int | None
         if hw.get("system_ram"):
-            total_mb = utils.parse_mem_mb(str(hw["system_ram"]), 0)
+            total_mb = utils.parse_mem_mb(str(hw["system_ram"]), 0,
+                                         require_unit=True)
             prov["total"] = "declared"
             logger.info("host pool: total %d MiB (declared hardware.system_ram)",
                         total_mb)
@@ -506,7 +620,6 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
                                "totals unknown; declare hardware.system_ram")
                 total_mb = 0
 
-        # Pressure zone: sysctl arm first (requirement 7).
         zone_kb: int | None = None
         min_free_kb = 0
         try:
@@ -533,7 +646,6 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
                         "(fallback-25pct of total: zoneinfo unreadable)",
                         pressure_mb)
 
-        # Declared pressure arm wins over both.
         hp = hw.get("host_pressure")
         if hp is not None:
             s = str(hp).strip().lower()
@@ -546,7 +658,8 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
                 prov["pressure"] = "fallback-25%"
             else:
                 try:
-                    pressure_mb = int(utils.parse_mem_mb(str(hp), total_mb or 0))
+                    pressure_mb = int(utils.parse_mem_mb(str(hp),
+                                                        require_unit=True))
                     prov["pressure"] = "declared"
                 except (TypeError, ValueError, AssertionError):
                     logger.warning("host pool: hardware.host_pressure %r "
@@ -576,7 +689,6 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
                 sys_free_mb = mem_available_mb - pressure_mb
                 prov["sys_free"] = "detected"
 
-        # Service cgroup cap (requirement 9).
         cgroup_free_mb: int | None = None
         cgroup_dir = hw.get("cgroup_dir")
         if cgroup_dir:
@@ -631,30 +743,26 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
 
         if hw.get("host_pool") is not None:
             raw = str(hw["host_pool"]).strip()
-            if raw.lower() == "auto":
+            kind, value = classify_host_pool(hw["host_pool"])
+            if kind == "auto":
                 pool_mb = min(sys_free_mb, cgroup_free_mb) \
                     if cgroup_free_mb is not None else sys_free_mb
                 prov["pool"] = "auto"
-            elif raw.endswith("%"):
-                try:
-                    frac = float(raw[:-1]) / 100.0
-                except ValueError:
-                    frac = None
-                if frac is None:
-                    logger.warning("host pool: hardware.host_pool %r "
-                                   "unreadable; keeping the formula", raw)
-                    pool_mb = min(sys_free_mb, cgroup_free_mb) \
-                        if cgroup_free_mb is not None else sys_free_mb
-                else:
-                    pool_mb = int((total_mb or 0) * frac)
-                    prov["pool"] = "declared"
-                    logger.info("host pool: %d MiB (declared hardware."
-                                "host_pool)", pool_mb)
-            else:
-                pool_mb = utils.parse_mem_mb(raw, total_mb or 0)
+            elif kind == "percent":
+                pool_mb = int((total_mb or 0) * float(value) / 100.0)
+                prov["pool"] = "declared"
+                logger.info("host pool: %d MiB (declared hardware."
+                            "host_pool)", pool_mb)
+            elif kind == "memory":
+                pool_mb = int(value)
                 prov["pool"] = "declared"
                 logger.info("host pool: %d MiB (declared hardware.host_pool)",
                             pool_mb)
+            else:
+                raise ValueError(
+                    f"hardware.host_pool: {raw!r} must be 'auto', a "
+                    "percentage (0-100%), or a memory value with a unit "
+                    "suffix (k, m, or G)")
         else:
             pool_mb = min(sys_free_mb, cgroup_free_mb) \
                 if cgroup_free_mb is not None else sys_free_mb

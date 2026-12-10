@@ -8,6 +8,10 @@ import re
 from collections import namedtuple
 from dataclasses import dataclass
 
+from llama_packer.consts import (_MEMORY_MARGIN_MIB, _RESERVE_COMPOSITOR_MIB,
+                                 _RESERVE_DRIVER_MIB,
+                                 _RESERVE_SCANOUT_FALLBACK_MIB)
+
 log = logging.getLogger(__name__)
 
 
@@ -110,15 +114,21 @@ def leaves(expr: Expr) -> tuple[str, ...]:  # §ALLOCATION_ALLOCATION_MEMBERS
     return leaves(expr.left) + leaves(expr.right)
 
 
-def floor_of(expr: Expr, floors: dict[str, int]) -> int:  # §ALLOCATION_ALLOCATION_FLOOR
+def floor_of(expr: Expr, floors: dict[str, int], *,  # §ALLOCATION_ALLOCATION_FLOOR
+             or_mode: str = "max") -> int:
+    """A set's floor: sum for ``&``, and ``max`` (worst case) or ``min``
+    (cheapest feasible combination) for ``|``."""
     if isinstance(expr, Leaf):
         try:
             return floors[expr.name]
         except KeyError:
             raise KeyError(f"set leaf {expr.name!r} has no floor") from None
     if isinstance(expr, And):
-        return floor_of(expr.left, floors) + floor_of(expr.right, floors)
-    return max(floor_of(expr.left, floors), floor_of(expr.right, floors))
+        return (floor_of(expr.left, floors, or_mode=or_mode)
+                + floor_of(expr.right, floors, or_mode=or_mode))
+    left = floor_of(expr.left, floors, or_mode=or_mode)
+    right = floor_of(expr.right, floors, or_mode=or_mode)
+    return min(left, right) if or_mode == "min" else max(left, right)
 
 
 #: The weight-space whole; docs/allocation.md §The auction.
@@ -154,13 +164,15 @@ def resolve_shares(members, shares, set_name=""):  # §ALLOCATION_ALLOCATION_AUC
 
 def auction(budget: int, sets: dict[str, Expr], floors: dict[str, int],  # §ALLOCATION_ALLOCATION_AUCTION
             shares: dict) -> tuple[dict[str, int], dict[str, int]]:
-    """Allocate each set, take the minimum per role; docs/allocation.md."""
+    """Allocate each set, take the minimum per role; docs/allocation.md.
+
+    Sets are priced by their largest-member floors: a set is a permission,
+    and a degraded one gets a zero ceiling and squeezes its oversized
+    variants downstream.
+    """
     members = {name: leaves(expr) for name, expr in sets.items()}
-    ceilings = {name: budget - floor_of(expr, floors)
+    ceilings = {name: max(0, budget - floor_of(expr, floors))
                 for name, expr in sets.items()}
-    for name, ceiling in ceilings.items():
-        if ceiling < 0:
-            raise ValueError(f"set {name!r} floor exceeds available")
 
     def order(roles):
         return sorted(roles, key=lambda r: (floors[r], r))
@@ -200,8 +212,25 @@ def auction(budget: int, sets: dict[str, Expr], floors: dict[str, int],  # §ALL
     return alloc, unallocated
 
 
+def bucket_other_use_mib(  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
+        scanout_mib: int = _RESERVE_SCANOUT_FALLBACK_MIB) -> int:
+    """Estimated non-model VRAM: driver + compositor + scanout buckets."""
+    return _RESERVE_DRIVER_MIB + _RESERVE_COMPOSITOR_MIB + scanout_mib
+
+
+def vram_reserve_mib(  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
+        other_use_mib: int,
+        margin_mib: int = _MEMORY_MARGIN_MIB) -> int:
+    """VRAM reserve: total non-model VRAM plus one allocator margin.
+
+    Requirements are requirements: the reserve is never scaled down to fit
+    the card.
+    """
+    return other_use_mib + margin_mib
+
+
 def floor_mb(quad: tuple[int, float, float, int], min_context: int,  # §ALLOCATION_ALLOCATION_FLOOR
-             min_parallel: int, margin: float = 0.0) -> int:
+             min_parallel: int) -> int:
     """One serving's floor in MiB from its affine quad.
 
     ``quad`` is ``(model_mib, kv_per_token, slot_mib, compute_mib)``.
@@ -209,17 +238,16 @@ def floor_mb(quad: tuple[int, float, float, int], min_context: int,  # §ALLOCAT
     model_mib, kv, slot, compute = quad
     raw = (model_mib + compute + kv * min_context * min_parallel
            + slot * min_parallel)
-    return math.ceil(raw * (1.0 + margin))
+    return math.ceil(raw)
 
 
-def role_floors(entries: dict[str, list[tuple]], margin: float = 0.0  # §ALLOCATION_ALLOCATION_FLOOR
-                ) -> dict[str, int]:
+def role_floors(entries: dict[str, list[tuple]]) -> dict[str, int]:  # §ALLOCATION_ALLOCATION_FLOOR
     """Per-role floor: the maximum floor of the role's model/task pairs.
 
     ``entries`` maps a role to ``(quad, min_context, min_parallel)`` triples.
     """
     return {
-        role: max(floor_mb(quad, ctx, parallel, margin)
+        role: max(floor_mb(quad, ctx, parallel)
                   for quad, ctx, parallel in demands)
         for role, demands in entries.items()
     }

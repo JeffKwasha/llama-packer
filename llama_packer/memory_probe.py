@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import os
+import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -149,6 +152,26 @@ def _fit_affine(
     return det_fixed / det, det_c / det, det_d / det
 
 
+def _file_correction(key: str, row: dict) -> None:
+    """Merge one correction row into the cache table; latest row wins.
+
+    An IO failure must not fail the probe: the report is still the answer.
+    """
+    path = gpu_state.cache_dir() / "serve-corrections.json"
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    try:
+        data: dict = {}
+        if path.exists():
+            parsed = json.loads(path.read_text())
+            if isinstance(parsed, dict):
+                data = parsed
+        data[key] = row
+        tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        os.replace(tmp, path)
+    except (OSError, ValueError) as exc:
+        logger.warning("could not file serve correction %s: %s", key, exc)
+
+
 def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model: Model,
     fit_bin: str,
@@ -176,7 +199,8 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     reported separately because serve compute is not affine in (C, p)
     under batch flags.
     """
-    est = model.vram._fit_params_serve(fit_bin, cache_type, llama_args)
+    est = model.vram._fit_params_serve(fit_bin, cache_type, llama_args,
+                                       apply_corrections=False)
     bufs: dict[tuple[int, int], dict] = {}
     for ctx, parallel in (grid or _probe_grid(model.design_context)):
         buf = model.vram._run_measure_server(
@@ -199,12 +223,37 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
         buf = bufs[key]
         return buf["kv"] + buf["rs"]
 
-    c = 2.0 * (pool((big, 1)) - pool((big // 2, 1))) / big
-    d = pool((small, 2)) - pool((small, 1))
-    if c <= 0:
-        return None
+    pools = {key: pool(key) for key in bufs}
+    if all(value == 0 for value in pools.values()):
+        c = 0.0
+        d = 0.0
+    else:
+        c = 2.0 * (pools[(big, 1)] - pools[(big // 2, 1)]) / big
+        d = pools[(small, 2)] - pools[(small, 1)]
+        if c <= 0:
+            return None
     fixed = bufs[(big, 1)]["weights"] + bufs[(big, 1)]["compute"] \
         + max(0.0, bufs[(big, 1)]["output"])
+
+    # Law residuals over the whole grid, computed before the correction is
+    # filed: a failed fit must not produce a confidently wrong row (C6).
+    residuals: dict[str, float] = {}
+    max_abs = 0.0
+    max_total_abs = 0.0
+    for key, buf in bufs.items():
+        ctx, parallel = key
+        err = pool(key) - (c * ctx + d * parallel)
+        denom = pool(key)
+        residuals[f"{ctx}/{parallel}"] = abs(err) / denom if denom else 0.0
+        max_abs = max(max_abs, abs(err))
+        predicted_total = fixed + c * ctx + d * parallel
+        total = sum(buf.values())
+        max_total_abs = max(max_total_abs,
+                            abs(predicted_total - total) / total
+                            if total else 0.0)
+    max_residual = max(residuals.values(), default=0.0)
+    ok = (max_residual <= tolerance
+          or max_abs <= AFFINE_ABS_TOLERANCE_MIB)
 
     if est is None:
         est_row: dict | None = None
@@ -219,52 +268,46 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
                 "rep_stem": model.stem,
                 "cache_type": cache_type,
                 "shape": shape_key(llama_args)}
-        # The correction table's mtp dimension is the *baked-in* draft shape
-        # only (Model.mtp_baked_in — the same predicate the packer keys its
-        # lookup on).  A witness that ran with --spec-draft-model carries the
-        # companion's own weights/KV in its delta, and the reader adds those
-        # separately via effective_static, so filing it would double-count
-        # here and over-reserve every baked-in model of the same arch.
-        # Compute the law's residuals first, so the correction is filed only
-        # when the grid actually passed the law check (C6): a failed fit
-        # produces a confidently wrong row.
-        residuals: dict[str, float] = {}
-        max_abs = 0.0
-        max_total_abs = 0.0
-        for key, buf in bufs.items():
-            ctx, parallel = key
-            err = pool(key) - (c * ctx + d * parallel)
-            residuals[f"{ctx}/{parallel}"] = abs(err) / pool(key)
-            max_abs = max(max_abs, abs(err))
-            predicted_total = fixed + c * ctx + d * parallel
-            total = sum(buf.values())
-            max_total_abs = max(max_total_abs,
-                                abs(predicted_total - total) / total)
-        max_residual = max(residuals.values(), default=0.0)
-        ok = (max_residual <= tolerance
-              or max_abs <= AFFINE_ABS_TOLERANCE_MIB)
-        if model.mtp_baked_in and ok and corr is not None:
-            measured = FitParams(
-                model_mib=int(bufs[(big, 1)]["weights"]),
-                kv_per_token_mib=c,
-                slot_mib=d,
-                compute_mib=int(bufs[(big, 1)]["compute"]),
-                source="llama-server",
-                cache_type=cache_type,
-                shape=shape_key(llama_args),
-            )
-            persist = getattr(model, "persist_measured", None)
-            if callable(persist):
-                persist(measured.to_dict())
-            else:
-                logger.debug("%s: no persist_measured", model.stem)
-        elif model.mtp_baked_in and not ok:
-            logger.warning(
-                "%s: measured block not persisted — grid fit failed the law check",
-                model.stem)
-        elif not model.mtp_baked_in:
+    # The correction table's mtp dimension is the *baked-in* draft shape
+    # only (Model.mtp_baked_in — the same predicate the packer keys its
+    # lookup on).  A witness that ran with --spec-draft-model carries the
+    # companion's own weights/KV in its delta, and the reader adds those
+    # separately via effective_static, so filing it would double-count
+    # here and over-reserve every baked-in model of the same arch.
+    if model.mtp_baked_in and ok:
+        # compute is ctx-independent; design reserve scales, so read at small.
+        compute = bufs.get((small, 1), bufs[(big, 1)])["compute"]
+        measured = FitParams(
+            model_mib=int(bufs[(big, 1)]["weights"]),
+            kv_per_token_mib=c,
+            slot_mib=d,
+            compute_mib=int(compute),
+            source="llama-server",
+            cache_type=cache_type,
+            shape=shape_key(llama_args),
+        )
+        persist = getattr(model, "persist_measured", None)
+        if callable(persist):
+            persist(measured.to_dict())
+        else:
+            logger.debug("%s: no persist_measured", model.stem)
+    elif model.mtp_baked_in and not ok:
+        logger.warning(
+            "%s: measured block not persisted — grid fit failed the law check",
+            model.stem)
+    elif not model.mtp_baked_in:
+        companion = getattr(model, "mtp", None)
+        if companion is not None:
             logger.info("%s: companion %s not persisted (baked-in only)",
-                        model.stem, model.mtp.stem)
+                        model.stem, companion.stem)
+        else:
+            logger.debug("%s: no companion to persist", model.stem)
+    if (ok and corr is not None
+            and getattr(model, "mtp", None) is None):
+        row = {k: v for k, v in corr.items() if k != "cache_type"}
+        row["ts"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        _file_correction(
+            f"{model.arch}|{cache_type}|{int(model.mtp_baked_in)}", row)
     return {
         "model": model,
         "kv_per_token_mib": c,

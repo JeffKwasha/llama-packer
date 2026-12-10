@@ -45,15 +45,9 @@ AUDIO_CPP_SERVER_KNOBS = (
     "min_free_memory_mb", "voice_dir", "model_spec_override",
 )
 
-# The audio.cpp server-JSON backend enum (upstream app/server/README.md).
-# ``rocm`` is a CLI alias for ``hip`` and is normalized here; ``best`` exists
-# only in the CLI enum, not as a server-JSON value.
 _AUDIO_CPP_BACKENDS = frozenset({"cuda", "vulkan", "cpu", "metal", "hip"})
 _BACKEND_ALIASES = {"rocm": "hip"}
 
-# audio.cpp family → default ``task`` for the families shipped/verified here
-# (audio.cpp 0.8.0 loader table).  Unknown families fall back to the role
-# default (t2s→tts, s2t→asr).
 _FAMILY_TASK_DEFAULTS = {
     "kokoro_tts": "tts", "chatterbox": "clon", "chatterbox_turbo": "tts",
     "qwen3_tts": "tts", "pocket_tts": "tts",
@@ -69,7 +63,6 @@ _PORT_SENTINEL = "__AUDIOCPP_PORT__"
 
 
 def _first_int(model: "Model", default: int, *candidates) -> int:
-    """First coercible candidate (sidecar layering) else *default*."""
     for value in candidates:
         if value in (None, ""):
             continue
@@ -88,12 +81,9 @@ class AudioCppBackend(BaseBackend):  # §AUDIO_CPP_BACKEND
     formats = frozenset({".gguf", ".safetensors", "hf_repo"})
     endpoints = ENGINE_ENDPOINTS["audio-cpp"]
     handles = frozenset({"audio_cpp"})
-    # Host first; a container transport is a later deployment (the engine
-    # would reuse transport.py unchanged).
     transports = frozenset({"host"})
     host_requires = frozenset({"audio_cpp_bin"})
     proxied = True
-    # audio.cpp answers readiness on /health (returns configured-model count).
     check_endpoint = "/health"
 
     def _resolve_backend(self, model: "Model", tvars: dict, cfg: dict) -> str:
@@ -205,9 +195,6 @@ class AudioCppBackend(BaseBackend):  # §AUDIO_CPP_BACKEND
         if cfg.get("model_spec_override"):
             model_entry["model_spec_override"] = cfg["model_spec_override"]
 
-        # Voice handling (upstream resolution precedence: voice_ref wins;
-        # `voice` names a configured preset, a voice_dir wav, or a model-
-        # native cached voice id).
         voice_ref = cfg.get("voice_ref")
         voice = cfg.get("voice")
         if voice_ref is not None:
@@ -224,8 +211,6 @@ class AudioCppBackend(BaseBackend):  # §AUDIO_CPP_BACKEND
             "host": "127.0.0.1",
             "port": _PORT_SENTINEL,
             "backend": backend,
-            # llama-swap swaps the whole process; defer the framework load
-            # until the first request instead of loading at server start.
             "lazy_load": True,
             "device": _first_int(model, 0, cfg.get("device"),
                                  tvars.get("audio_cpp_device")),
@@ -244,9 +229,6 @@ class AudioCppBackend(BaseBackend):  # §AUDIO_CPP_BACKEND
         payload = payload.replace(f'"{_PORT_SENTINEL}"', "${PORT}")
 
         config_path = f"/tmp/llama-swap/audiocpp-{utils.slugify(model.stem)}-${{PORT}}.json"
-        # `env TMPDIR=…` shields the engine's sidecar-extraction cache
-        # (/tmp/audiocpp-gguf) from other-uid ownership wedges on shared
-        # boxes; profiles.yaml audio_cpp.tmpdir sets it.
         tmpdir = str(tvars.get("audio_cpp_tmpdir") or "")
         launch = f"exec {binary} --config {config_path}"
         if tmpdir:

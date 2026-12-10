@@ -41,17 +41,16 @@ def test_from_dir_dedupes_symlinks_to_same_file(tmp_path):  # §SPEC_SPECIFICATI
 
 
 def test_role_trees_and_companions(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
-    # trees with dir:; nested dirs keep the owning role.
     root = tmp_path / "models"
     for sub, files in {
         "chat": ["c1.gguf"],
-        "vision": ["v1.gguf", "v1-mmproj.gguf"],  # mmproj is a companion, not a main
+        "vision": ["v1.gguf", "v1-mmproj.gguf"],
         "doc": ["d1.gguf"],
         "embed": ["e1.gguf"],
-        "embed/jina-v5": ["e2.gguf"],  # nested keeps the owning role
+        "embed/jina-v5": ["e2.gguf"],
         "rerank": ["r1.gguf"],
         "img": ["sd-checkpoint.gguf"],
-        "misc": ["junk.gguf"],         # no role owns it: skipped
+        "misc": ["junk.gguf"],
     }.items():
         d = root / sub
         d.mkdir(parents=True, exist_ok=True)
@@ -68,15 +67,14 @@ def test_role_trees_and_companions(tmp_path):  # §PROFILES_AUTHORING_PROFILES_Y
     by_stem = {m.stem: m for m in models}
     assert set(by_stem) == {"c1", "v1", "d1", "e1", "e2", "r1",
                             "sd-checkpoint"}
-    assert by_stem["v1"].role == "chat"         # vision belongs to chat
+    assert by_stem["v1"].role == "chat"
     assert by_stem["e1"].role == "embeddings"
-    assert by_stem["e2"].role == "embeddings"   # nested keeps the owning role
+    assert by_stem["e2"].role == "embeddings"
     assert by_stem["r1"].role == "rerank"
     assert by_stem["sd-checkpoint"].role == "image"
 
 
 def test_role_trees_are_operator_data(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
-    # carry no meaning; the role that lists them in dir: owns them.
     from llama_packer import roles
     from llama_packer.discover import discover
     root = tmp_path / "models"
@@ -99,7 +97,6 @@ def test_role_trees_are_operator_data(tmp_path):  # §PROFILES_AUTHORING_PROFILE
 
 
 def test_model_without_a_role_is_an_error(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
-    # default role, so an unowned model stops the run.
     import pytest
     from llama_packer.discover import DiscoveryError
     root = tmp_path / "models"
@@ -111,7 +108,6 @@ def test_model_without_a_role_is_an_error(tmp_path):  # §PROFILES_AUTHORING_PRO
 
 
 def test_undefined_sidecar_role_is_an_error(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
-    # a role the file does not define stops the run.
     import pytest
     from llama_packer.discover import DiscoveryError
     root = tmp_path / "models"
@@ -130,18 +126,15 @@ def test_embed_rerank_orphans_get_role_stubs(tmp_path):  # §SPEC_SPECIFICATION_
     (root / "rerank").mkdir()
     (root / "rerank" / "r1.gguf").write_bytes(b"x")
 
-    models = Model.from_dir([root])  # stubs on
+    models = Model.from_dir([root])
     by_stem = {m.stem: m for m in models}
     assert by_stem["e1"].role == "embeddings"
     assert by_stem["r1"].role == "rerank"
-    # Stub sidecars are EMPTY (no inferred data) — role is derived from the
-    # directory at discovery time, not baked into the file.
     assert (root / "embed" / "e1.md").read_text() == "---\n---\n\n# e1\n"
     assert (root / "rerank" / "r1.md").read_text() == "---\n---\n\n# r1\n"
 
 
 def test_type_field_does_not_choose_a_role(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
-    # owning tree or an explicit role:; type: is metadata.
     root = tmp_path / "models"
     (root / "chat").mkdir(parents=True)
     (root / "chat" / "e.gguf").write_bytes(b"x")
@@ -175,7 +168,6 @@ def test_usage_is_an_alien_sidecar_key(tmp_path, caplog):  # §PROFILES_AUTHORIN
 
 
 def test_unknown_device_value_warns(tmp_path, caplog):  # §PROFILES_AUTHORING_PROFILES_YAML
-    # default GPU as if the key were absent.
     import logging
     root = tmp_path / "models"
     root.mkdir()
@@ -191,8 +183,6 @@ def test_unknown_device_value_warns(tmp_path, caplog):  # §PROFILES_AUTHORING_P
 
 
 def test_unowned_subtrees_are_skipped(tmp_path, caplog):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
-    # role owns is skipped and named; a nested name inside an owned tree does
-    # not change the role.
     import logging
     from llama_packer.discover import discover
     root = tmp_path / "models"
@@ -200,7 +190,7 @@ def test_unowned_subtrees_are_skipped(tmp_path, caplog):  # §PROFILES_AUTHORING
         d = root / sub
         d.mkdir(parents=True)
         (d / f"{sub}.gguf").write_bytes(b"x")
-    (root / "chat" / "img").mkdir()          # inside chat/: still chat
+    (root / "chat" / "img").mkdir()
     (root / "chat" / "img" / "deep.gguf").write_bytes(b"x")
 
     with caplog.at_level(logging.INFO):
@@ -235,7 +225,6 @@ def test_model_resolves_gguf_from_hf_cache(tmp_path):  # §SPEC_SPECIFICATION_SI
     m.resolve_companions()
     assert m.gguf_path is not None
     assert m.gguf_path.name == "Qwen-x.Q4_K_M.gguf"
-    # Companion resolution searches the model's parent (snapshot) for mmproj-BF16/FP16.
     assert m.mmproj is not None and m.mmproj.stem == "Qwen-x-mmproj-BF16"
 
 
@@ -272,7 +261,6 @@ def test_snapshot_glob_ambiguous_is_none(tmp_path, caplog):  # §SPEC_SPECIFICAT
 
 
 def test_model_companion_mmproj_from_hub_by_name_and_glob(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
-    # Sidecar references the snapshot filename (not a local symlink name).
     hf_home = _hf_tree(tmp_path, files=("Dirk-Q4_K_M.gguf", "mmproj-F16.gguf"))
     md_path = tmp_path / "dirk.md"
     fm = {"name": "dirk", "model": "Dirk-Q4_K_M.gguf",
@@ -281,7 +269,6 @@ def test_model_companion_mmproj_from_hub_by_name_and_glob(tmp_path):  # §SPEC_S
     m.resolve_companions()
     assert m.mmproj is not None and m.mmproj.gguf_path.name == "mmproj-F16.gguf"
 
-    # Same via glob — covers repos that name it mmproj-model-f16 etc.
     fm2 = {**fm, "name": "dirk2", "mmproj": {"file": "mmproj*.gguf"}}
     m2 = Model(md_path.parent / "dirk2.md", fm2, hf_home=hf_home)
     m2.resolve_companions()
@@ -345,13 +332,11 @@ def test_modelignore_excludes_files(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
 
 
 def test_diffusion_weights_excluded_from_served_role(tmp_path, caplog):  # §SPEC_SPECIFICATION_BACKEND
-    # A GGUF whose header architecture is a diffusion family is excluded from
-    # a served chat role with an error log; the run itself continues.
     root = tmp_path / "models"
     chat = root / "chat"
     chat.mkdir(parents=True)
     write_gguf(chat / "fluxdev.gguf", arch="flux1")
-    (chat / "ok.gguf").write_bytes(b"x")  # unparseable header → still served
+    (chat / "ok.gguf").write_bytes(b"x")
 
     with caplog.at_level(logging.ERROR):
         models = Model.from_dir(root, generate_stubs=False)
@@ -364,7 +349,6 @@ def test_diffusion_weights_excluded_from_served_role(tmp_path, caplog):  # §SPE
 
 
 def test_text_gguf_media_like_name_still_served(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
-    # Header classification only: an LLM whose filename mentions media stays.
     root = tmp_path / "models"
     chat = root / "chat"
     chat.mkdir(parents=True)
@@ -374,10 +358,7 @@ def test_text_gguf_media_like_name_still_served(tmp_path):  # §SPEC_SPECIFICATI
     assert [m.stem for m in models] == ["minimax-h3"]
 
 
-
 def test_s2t_optin_serves_sidecar_bin_models(tmp_path):  # §WHISPER_SERVER_BACKEND
-    # A role owning s2t/ serves whisper .bin models; each needs an authored
-    # same-stem sidecar (no stubs are generated for .bin orphans).
     root = tmp_path / "models"
     (root / "s2t").mkdir(parents=True)
     (root / "s2t" / "ggml-large-v3.bin").write_bytes(b"x")
@@ -398,13 +379,12 @@ def test_s2t_orphan_bin_without_sidecar_skipped_no_stub(tmp_path, caplog):  # §
     with caplog.at_level(logging.INFO):
         models = Model.from_dir(root, generate_stubs=True)
     assert models == []
-    assert not (root / "s2t" / "ggml-base.md").exists()  # no stub written
+    assert not (root / "s2t" / "ggml-base.md").exists()
     assert any("ggml-base.bin" in r.message and "sidecar" in r.message
                for r in caplog.records)
 
 
 def test_s2t_is_skipped_when_no_role_owns_it(tmp_path):  # §WHISPER_SERVER_BACKEND
-    # owns is not served.
     from llama_packer import roles
     from llama_packer.discover import discover
     root = tmp_path / "models"
@@ -421,8 +401,6 @@ def test_s2t_is_skipped_when_no_role_owns_it(tmp_path):  # §WHISPER_SERVER_BACK
 
 
 def test_bin_model_is_classified_by_its_task(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
-    # The tree allocates; the task decides. A .bin under chat/ with an s2t
-    # task is an ASR model, not a chat model.
     from llama_packer.endpoints import TRANSCRIPTIONS
     root = tmp_path / "models"
     (root / "chat").mkdir(parents=True)
@@ -436,18 +414,11 @@ def test_bin_model_is_classified_by_its_task(tmp_path):  # §SPEC_SPECIFICATION_
     assert models[0].serves_endpoint(TRANSCRIPTIONS)
 
 
-
-
-# Weight files nested below the snapshot top level resolve via explicit
-# relative paths, unique bare basenames, and single-model auto-detect.
-
-
 def test_snapshot_exact_subdir_and_bare(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     hf_home = _hf_tree(tmp_path, files=("Sub/model.gguf", "README.md"))
     f = WeightFinder()
     hit = f.snapshot_exact("org/repo", "Sub/model.gguf", hf_home)
     assert hit is not None and hit.parent.name == "Sub"
-    # Bare basename finds the single nested hit (config files never match).
     bare = f.snapshot_exact("org/repo", "model.gguf", hf_home)
     assert bare is not None and bare == hit
 
@@ -458,7 +429,6 @@ def test_snapshot_exact_bare_ambiguous_across_depths_warns(tmp_path, caplog):  #
     with caplog.at_level(logging.WARNING):
         assert f.snapshot_exact("org/repo", "model.gguf", hf_home) is None
     assert any("ambiguous" in r.message for r in caplog.records)
-    # The explicit relative path still resolves.
     hit = f.snapshot_exact("org/repo", "Sub/model.gguf", hf_home)
     assert hit is not None and hit.parent.name == "Sub"
 
@@ -531,7 +501,6 @@ def test_snapshot_auto_detect_several_nested_models_errors(tmp_path):  # §SPEC_
 
 
 def test_task_device_places_the_model_on_the_host(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
-    # requirement; s2t declares cpu, so its models run on the host.
     from llama_packer.discover import discover
     from llama_packer.scope import ScopeStack
     from llama_packer.tasks import TaskCatalogue
@@ -593,7 +562,6 @@ def test_task_device_conflict_leaves_placement_alone(tmp_path, caplog):  # §SPE
 
 
 def test_discover_without_a_stack_handles_tasks(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
-    # Model.from_dir() takes no stack; a sidecar with tasks: must not crash.
     from llama_packer.discover import discover
     root = tmp_path / "models"
     (root / "chat").mkdir(parents=True)

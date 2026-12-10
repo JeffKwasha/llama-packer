@@ -36,7 +36,6 @@ def _proc(tmp_path, pid, *, client="100", vram="711892 KiB",
 
 
 def test_fdinfo_reports_per_process_vram(tmp_path):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
-    # per-process VRAM without root or debugfs.
     _proc(tmp_path, 4242)
     procs = mon.sample_gpu_processes_fdinfo(tmp_path)
     assert len(procs) == 1
@@ -47,14 +46,12 @@ def test_fdinfo_reports_per_process_vram(tmp_path):  # §MEMORY_AND_EVICTION_EVI
 
 
 def test_fdinfo_counts_a_client_once_across_fds(tmp_path):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
-    # render-node fds on one client are one allocation.
     _proc(tmp_path, 4242, fds=3)
     assert len(mon.sample_gpu_processes_fdinfo(tmp_path)) == 1
     assert mon.sample_gpu_processes_fdinfo(tmp_path)[0]["vram_mib"] == 695.2
 
 
 def test_fdinfo_sums_distinct_clients_in_one_process(tmp_path):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
-    # clients in one process are separate allocations and are summed.
     root = _proc(tmp_path, 4242, client="100", vram="1024 KiB", fds=1)
     extra = root / "fdinfo" / "9"
     extra.write_text("drm-client-id:\t101\ndrm-resident-vram:\t2048 KiB\n"
@@ -66,8 +63,6 @@ def test_fdinfo_sums_distinct_clients_in_one_process(tmp_path):  # §MEMORY_AND_
 
 def test_attribution_reports_incomplete_when_gpu_is_busy_but_unreadable(  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
         monkeypatch, tmp_path):
-    # with VRAM figures while the GPU is in use is an explicit warning, not
-    # an empty list a caller can mistake for an idle GPU.
     monkeypatch.setattr(mon, "sample_gpu_processes_with_source",
                         lambda: ([], "none"))
     monkeypatch.setattr(mon, "read_sysfs", lambda p: 8 * 1024**3
@@ -79,7 +74,6 @@ def test_attribution_reports_incomplete_when_gpu_is_busy_but_unreadable(  # §ME
 
 
 def test_attribution_names_fdinfo_when_it_reports_vram(monkeypatch):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
-    # named so a consumer knows the scope of the figures.
     monkeypatch.setattr(mon, "sample_gpu_processes_with_source",
                         lambda: ([{"pid": 1, "vram_mib": 695.2}], "fdinfo"))
     monkeypatch.setattr(mon, "read_sysfs", lambda p: None)
@@ -89,7 +83,6 @@ def test_attribution_names_fdinfo_when_it_reports_vram(monkeypatch):  # §MEMORY
 
 
 def test_fdinfo_ignores_unreadable_and_non_gpu_fds(tmp_path):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
-    # caller cannot inspect is skipped, not reported with a bogus zero.
     root = _proc(tmp_path, 4242, vram="no such value", fds=1)
     (root / "fd" / "3").unlink()
     os.symlink(tmp_path / "renderD128", root / "fd" / "3")

@@ -66,9 +66,7 @@ class Transport(ABC):  # §DOCKER_TRANSPORT
     """How a bound backend's process is launched and supervised."""
 
     name: str = "host"
-    #: True for container runtimes (needs the runtime binary + an image).
     container: ClassVar[bool] = False
-    #: llama-swap lifecycle fields; only container servers set these.
     stop_cmd: str | None = None
     unload_timeout: int | None = None
 
@@ -80,7 +78,6 @@ class Transport(ABC):  # §DOCKER_TRANSPORT
         return engine_name if self.name == "host" else f"{engine_name}-{self.name}"
 
     def is_available(self, avail: dict) -> bool:
-        """Whether this transport's own resources (runtime binary, …) exist."""
         return True
 
     def path_map(self, tvars: dict, extra_paths: Sequence[Path]) -> PathMap:
@@ -89,7 +86,6 @@ class Transport(ABC):  # §DOCKER_TRANSPORT
 
     def wrap(self, serve_cmd: str, model: "Model", launch: Launch,
              paths: PathMap) -> str:
-        """Wrap a finished serve command in the transport's launcher."""
         return serve_cmd
 
 
@@ -161,14 +157,12 @@ class ContainerTransport(Transport):  # §DOCKER_TRANSPORT
 
 
 def _container_roots(tvars: dict) -> tuple[list[str], str]:
-    """(models_dirs, hf_cache) from template vars, normalised."""
     models_dirs = tvars.get("models_dirs") or [tvars.get("models_dir", "")]
     models_dirs = [str(d) for d in models_dirs if d]
     return models_dirs, str(tvars.get("hf_cache") or "")
 
 
 def _root_mounts(models_dirs: list[str], hf_cache: str) -> list[str]:
-    """Bind mounts for the models roots and the shared HF hub."""
     mounts = [f"-v {d}:{'/models' if i == 0 else f'/models{i + 1}'}"
               for i, d in enumerate(models_dirs)]
     if hf_cache:

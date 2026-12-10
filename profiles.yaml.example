@@ -16,11 +16,10 @@ defaults:
   # disable auto-parallel; leaving it unset lets the packer choose the
   # context size and slot count.
   #
-  # Headroom for the desktop, browser, or other tenants. This comes on top
-  # of the fixed reserve: reserve = 1024 + max(1024, baseline_mb), and
-  # pools.default = VRAM - reserve - spare. Pick it from vram_log --report
-  # over days; --once is a snapshot that includes loaded models. Allocations
-  # fill the pool on purpose, so reserve + spare is the whole headroom.
+  # Headroom for the desktop, browser, or other tenants, on top of the
+  # reserve. pools.default = VRAM - reserve - spare; see SPEC §Context
+  # calculation formula. Pick spare from vram_log --report over days; --once
+  # is a snapshot that includes loaded models.
   spare: 1G
   temperature: 1.0
   top_p: 0.95
@@ -80,6 +79,7 @@ tasks:
     min_parallel: 1
     sacrifice: [vision]
     keep: [draft]
+    short: c               # id segment; default is the slugged task id
   qa:
     endpoint: openai.chat.completions
     min_context: 32k
@@ -107,6 +107,19 @@ tasks:
     # CPU default is 3600 s; set ttl: 0 to keep it warm.
   t2s:
     endpoint: openai.audio.speech
+
+# ── ID tokens (optional) ─────────────────────────────
+# The fleet token registry shortens stem-derived model ids. Codes are your
+# vocabulary; the packer ships none. A phrase may belong to one code only,
+# a code may not also be a phrase, and `drop` is explicit removal. Legacy
+# aliases (default false) keep the full old id routable, but the old id is a
+# separate picker row and loses the mode sampling; prefer updating clients.
+# id_tokens:
+#   short:
+#     hh: [huihui]
+#     q3v: [qwen3-vl]
+#   drop: [gguf]
+#   legacy_aliases: false
 
 # ── Roles (required) ───────────────────────────────────
 # A role is an operator-defined purpose and allocation policy. The code ships
@@ -337,29 +350,31 @@ profiles:
 
 # ── Hardware (optional) ─────────────────────────────────
 # Override the auto-detected VRAM pool and host-RAM budget. CLI --vram /
-# --baseline / --unified-system-mb win over the VRAM side.
-# Use `defaults.spare` for ordinary tenant/desktop headroom. `baseline_mb`
-# is an advanced override for a known fixed pre-existing load; it only
-# matters above the fixed 1 GiB video reserve and subtracts from the same
-# pool.
+# --baseline / --unified-system win over the VRAM side.
+# Use `defaults.spare` for ordinary tenant/desktop headroom. `baseline`
+# is an advanced override for a known total non-model load; it replaces the
+# measured value and subtracts from the same pool.
 # hardware:
 #   vram: 48G
-#   # baseline_mb: 512m        # known pre-existing load, above the 1 GiB floor
-#   # unified_system_mb: 8192  # system slice on unified hosts (default 8192)
-#   # memory_margin: 0.04      # fraction inflated against every measured VRAM
-#   #                          # term when solving (default 0.04: covers the
-#   #                          # allocator overhead llama.cpp's own buffers
-#   #                          # don't report, ~4% observed on Vulkan/radv)
+#   # baseline: 512m        # TOTAL other-use VRAM (driver, scanout,
+#   #                          # compositor, other tenants); replaces the
+#   #                          # measured value
+#   # baseline_measure: true   # read used VRAM at pack start (default true;
+#   #                          # loaded llama-swap model rows are subtracted)
+#   # unified_system: 8G  # system slice on unified hosts (8G default; say
+#   #                    # 8192 MiB when describing the internal default)
+#   # memory_margin: 256m  # added once to the VRAM reserve (256m default)
 #   # fast_storage: /mnt/@/ssd_ai   # physical branch (or list) that holds
 #   #                          # SSD-backed models — reads ~6x faster than
 #   #                          # platter branches.  Family representatives and
 #   #                          # measurement prefer models resolved here;
 #   #                          # unset = no tier preference.
-#   # host RAM budget for `device: cpu` models (docs/plans/cpu-residency-budget.md):
+#   # host RAM budget for `device: cpu` models
+#   # (docs/profiles-authoring.md#hardware-hardware):
 #   host_pool: auto            # auto (min formula) | <abs> | <frac>%
 #   # system_ram: 64G          # total override; default /proc/meminfo MemTotal
-#   # host_pressure: sysctl    # arm: sysctl (zone high-wms floored by
-#   #                          # vm.min_free_kbytes) | 25% | <abs>
+#   # host_pressure: 25%       # arm: sysctl | 25% | a memory value with a
+#   #                          # unit (e.g. 512m)
 #   # cgroup_dir: /sys/fs/cgroup/system.slice/llama-swap.service
 
 # ── Roles are defined above ────────────────────────────
@@ -421,8 +436,8 @@ profiles:
 #     voice: "chat & t2s"
 #
 # ── Capacity routing knobs (optional) ──────────────────
-# The generated config uses capacity routing:
-#   reserve       = 1024 + max(1024, baseline_mb)
+# The generated config uses capacity routing; reserve and pool arithmetic are
+# in SPEC §Context calculation formula:
 #   pools.default = detected VRAM - reserve - spare
 #   pools.ram     = detected host pool
 #   pools.<role>  = 1 (one serving per role)
@@ -437,12 +452,12 @@ profiles:
 #   # drive_mbps: 1000
 
 # ── VRAM and RAM pools (optional) ───────────────────────────
-# The emitted `default` pool is detected VRAM minus the measured reserve and
-# `spare`. A per-pool `spare` overrides the fleet value for that pool and
-# reduces its emitted pool.
+# The emitted `default` pool is detected VRAM minus the reserve and `spare`.
+# A per-pool `spare` overrides the fleet value for that pool and reduces its
+# emitted pool. Retired pool keys fail validation; see SPEC.
 # pools:
 #   default:
-#     spare: 2G                  # added to the measured reserve
+#     spare: 2G                  # added to the reserve
 #   ram:
 #     spare: 2G                  # keep 2G of host RAM free
 

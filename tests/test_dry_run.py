@@ -28,7 +28,6 @@ from llama_packer import model as _modelmod
 from llama_packer import discover, utils
 from llama_packer.model import Model
 
-# module attributes rather than re-exports: the counter is internal state
 persisted_sidecars = _modelmod.persisted_sidecars
 persisted_sidecars_reset = _modelmod.persisted_sidecars_reset
 
@@ -76,8 +75,6 @@ def _bound_model(dir_: Path) -> Model:
     return model
 
 
-
-
 def test_discovery_creates_no_stub_when_stubs_disabled(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
     # The pre-existing escape hatch. Kept: --no-stubs means "never", and must
     # keep working when not dry-running. --dry-run turns it on implicitly.
@@ -87,8 +84,6 @@ def test_discovery_creates_no_stub_when_stubs_disabled(tmp_path):  # §SPEC_SPEC
     (d / "lonely.gguf").write_bytes(b"x")
     Model.from_dir([tmp_path], generate_stubs=False)
     assert not (d / "lonely.md").exists()
-
-
 
 
 def test_discovery_writes_no_file_fingerprint_when_cache_disabled(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
@@ -119,7 +114,7 @@ def test_persist_measured_writes_when_enabled(tmp_path):  # §SPEC_SPECIFICATION
 
 def test_persist_measured_skips_the_write_when_cache_disabled(tmp_path):  # §SPEC_SPECIFICATION_PERSISTENCE
     m = _bound_model(tmp_path)
-    persisted_sidecars_reset()   # construction writes the file: fingerprint
+    persisted_sidecars_reset()
     before = m.md_path.read_bytes()
 
     utils.set_dry_run(True)
@@ -139,7 +134,6 @@ def test_dry_run_creates_no_stub_via_the_cli_gate(tmp_path):  # §SPEC_SPECIFICA
     (d / "lonely.gguf").write_bytes(b"x")
     snapshot = _tree(tmp_path)
 
-    # What main() does for --dry-run.
     from llama_packer.__main__ import parse_args
     assert parse_args(["llama-packer", "--dry-run"]).dry_run is True
     utils.set_dry_run(True)
@@ -149,8 +143,6 @@ def test_dry_run_creates_no_stub_via_the_cli_gate(tmp_path):  # §SPEC_SPECIFICA
 
     assert not (d / "lonely.md").exists()
     assert _tree(tmp_path) == snapshot
-
-
 
 
 def test_dry_run_previews_agents_instead_of_writing_it(tmp_path, caplog):  # §SPEC_SPECIFICATION_PERSISTENCE
@@ -171,8 +163,6 @@ def test_dry_run_parses_and_defaults_off():  # §SPEC_SPECIFICATION_PERSISTENCE
     from llama_packer.__main__ import parse_args
     assert parse_args(["llama-packer", "--dry-run"]).dry_run is True
     assert parse_args(["llama-packer"]).dry_run is False
-
-
 
 
 def test_dry_run_reports_each_withheld_write(tmp_path, caplog):  # §SPEC_SPECIFICATION_PERSISTENCE

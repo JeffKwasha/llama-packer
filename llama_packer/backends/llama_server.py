@@ -43,7 +43,6 @@ class LlamaServerBackend(BaseBackend):  # §LLAMA_SERVER_BACKEND
     }
 
     def _mtp_args(self, model: "Model") -> tuple[list[str], dict]:
-        """Speculative-decoding flags plus metadata contributions."""
         mtp_on, n_max = model._mtp_info()
         if not mtp_on:
             return [], {"mtp_enabled": False}

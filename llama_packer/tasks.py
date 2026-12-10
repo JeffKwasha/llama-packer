@@ -22,11 +22,12 @@ from typing import Mapping
 
 from llama_packer.consts import KNOWN_CAPABILITIES
 from llama_packer.endpoints import ENDPOINTS
-from llama_packer.utils import parse_ctx_size, parse_device
+from llama_packer.utils import parse_ctx_size, parse_device, slugify
 
 log = logging.getLogger(__name__)
 
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+_SHORT_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,13 @@ class Task:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     #: Idle-unload lifetime for an entry serving this task, in seconds.
     #: ``0`` means "no idle unload". Smallest declared lifetime wins.
     ttl: int | None = None
+    #: Entry-id segment, when it differs from the slugged task id.
+    short: str | None = None
+
+    @property
+    def id_segment(self) -> str:
+        """The ``<category>`` segment an entry id carries for this task."""
+        return self.short or slugify(self.id)
 
     def satisfied_by(self, ctx: int, parallel: int) -> bool:
         """True when an entry served at (ctx, parallel) meets this demand."""
@@ -107,6 +115,14 @@ class TaskCatalogue:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
             task = _parse(name, spec)
             if task is not None:
                 by_id[task.id] = task
+        seen: dict[str, str] = {}
+        for task in by_id.values():
+            prev = seen.get(task.id_segment)
+            if prev is not None:
+                log.warning("tasks: %s and %s share id segment %r; entry ids "
+                            "will collide", prev, task.id, task.id_segment)
+            else:
+                seen[task.id_segment] = task.id
         return cls(by_id=by_id)
 
 
@@ -176,6 +192,13 @@ def _parse(name: object, spec: object) -> Task | None:
                             "ignoring it", task_id, value)
                 continue
             changes["ttl"] = value
+        elif key == "short":
+            if not isinstance(value, str) or not _SHORT_RE.fullmatch(value):
+                log.warning("tasks: %s.short=%r must match "
+                            "^[a-z0-9][a-z0-9_-]*$; ignoring it",
+                            task_id, value)
+                continue
+            changes["short"] = value
         elif key in ("require", "keep"):
             if not isinstance(value, (list, tuple)):
                 log.warning("tasks: %s.%s=%r is not a list of capabilities; "
@@ -258,3 +281,58 @@ def resolve_tasks(tags: object, catalogue: TaskCatalogue,  # §SPEC_SPECIFICATIO
         if task not in out:
             out.append(task)
     return tuple(out)
+
+
+def validate_short_ids(tasks_cfg: object) -> list[str]:  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    """Authoring-time problems in ``tasks.<id>.short`` values.
+
+    Invalid task ids are out of scope here: the runtime ``_parse`` drops them
+    with a warning.
+    """
+    if tasks_cfg is None:
+        return []
+    if not isinstance(tasks_cfg, dict):
+        return ["tasks: must be a mapping"]
+    declared: dict[str, str] = {}
+    problems: list[str] = []
+    for name, spec in tasks_cfg.items():
+        if not isinstance(name, str) or not _ID_RE.match(name.strip()):
+            continue
+        task_id = name.strip()
+        if not isinstance(spec, dict):
+            continue
+        short = spec.get("short")
+        if short is None:
+            continue
+        if not isinstance(short, str) or not _SHORT_RE.fullmatch(short):
+            problems.append(f"tasks.{task_id}.short={short!r} must match "
+                            "^[a-z0-9][a-z0-9_-]*$")
+            continue
+        declared[task_id] = short
+    by_id: dict[str, str] = {}
+    first_for: dict[str, str] = {}
+    for name in tasks_cfg:
+        if not isinstance(name, str) or not _ID_RE.match(name.strip()):
+            continue
+        task_id = name.strip()
+        segment = declared.get(task_id, slugify(task_id))
+        by_id[task_id] = segment
+        prev = first_for.get(segment)
+        if prev is not None:
+            problems.append(f"tasks.{prev} and tasks.{task_id} share effective "
+                            f"id segment {segment!r}")
+        else:
+            first_for[segment] = task_id
+    for task_id, short in declared.items():
+        for other in tasks_cfg:
+            if not isinstance(other, str):
+                continue
+            other_id = other.strip()
+            if other_id == task_id:
+                continue
+            if short == slugify(other_id):
+                if by_id.get(task_id) == by_id.get(other_id):
+                    continue
+                problems.append(f"tasks.{task_id}.short={short!r} equals "
+                                f"task {other_id!r}'s full id segment")
+    return problems

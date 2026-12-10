@@ -19,8 +19,6 @@ TVARS = {"llama_bin": "/opt/llama-server"}
 
 
 def _profiles_no_pin():
-    # No `parallel` anywhere: defaults carry only cache_type, so every group
-    # is auto-parallel-eligible (nothing pinned).
     return Profiles({"defaults": {"cache_type": "q8_0"},
                      "profiles": {"default": {}}})
 
@@ -32,7 +30,7 @@ def _scripted_by_parallel(model, by_parallel):
     MB of spare costs 2 tokens of context in the fake.
     """
     def fake(vram_total_mb, *, server_bin=None, parallel=1, spare_mb=0,
-             include_mmproj=True, baseline_mb=0, cache_type="q8_0",
+             include_mmproj=True, reserve_mib=0, cache_type="q8_0",
              design_ctx=None, **kw):
         return max(0, by_parallel.get(parallel, 0) - spare_mb * 2)
     model.vram.solve_context = fake
@@ -48,24 +46,19 @@ def _view(stem="m", **fm):
                            design_context=fm.get("design_context", 262144))
 
 
-
 def test_value_two_slots_beat_one_stretched():  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
     assert (parallel_value(131072, 131072, 2, 0.75)
             > parallel_value(262144, 131072, 1, 0.75))
 
 
 def test_value_bump_happens_on_less_than_half_cut():  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
-    # 1x200k vs 2x128k: the 1->2 bump happens even though ctx is cut by
-    # less than half.
     assert (parallel_value(131072, 131072, 2, 0.75)
             > parallel_value(204800, 131072, 1, 0.75))
 
 
 def test_value_big_stretch_beats_slots():  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
-    # 1x512k vs 2x128k: the stretch wins — the math simply decides.
     assert (parallel_value(524288, 131072, 1, 0.75)
             > parallel_value(131072, 131072, 2, 0.75))
-
 
 
 def test_floor_explicit_min_context_wins():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
@@ -91,7 +84,7 @@ def test_floor_tools_get_agentic_floor():  # §SPEC_SPECIFICATION_MANAGEMENT_TAS
 
 def test_floor_non_tools_get_half_max():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     v = _view()
-    assert resolve_min_ctx(v) == 131072  # 262144 // 2
+    assert resolve_min_ctx(v) == 131072
 
 
 def test_floor_explicit_cli_flag_overrides_defaults():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
@@ -113,7 +106,6 @@ def test_floor_garbage_min_context_ignored(caplog):  # §SPEC_SPECIFICATION_MANA
     v = _view(min_context="lots", capabilities=["tools"])
     assert resolve_min_ctx(v, tools_min_ctx=65536) == 65536
     assert any("not a positive integer" in r.message for r in caplog.records)
-
 
 
 def test_knobs_auto_parallel_defaults_on():  # §SPEC_SPECIFICATION_ALLOCATION_KEYS
@@ -146,7 +138,6 @@ def test_knobs_auto_parallel_garbage_warns_and_defaults(caplog):  # §SPEC_SPECI
     assert len([r for r in caplog.records if "matrix:" in r.message]) == 3
 
 
-
 def _planner(model, matrix_extra=None):
     cfg = {"auto_parallel": True}
     cfg.update(matrix_extra or {})
@@ -155,11 +146,9 @@ def _planner(model, matrix_extra=None):
 
 
 def test_plan_picks_two_slots_over_stretch(make_model):  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
-    # floor 8k (explicit), cap = design default 32k. p1 affords 32k, p2
-    # affords 32k, p3 affords 16k: 2x32k wins on score.
     m = make_model("ap", backend="llama-server", role="chat",
                    min_context=8192)
-    del m.frontmatter["context_length"]  # unpinned: no serving pin
+    del m.frontmatter["context_length"]
     _scripted_by_parallel(m, {1: 32768, 2: 32768, 3: 16384, 4: 8192})
     variants = _planner(m).plan()["ap"]
     assert len(variants) == 1
@@ -197,17 +186,12 @@ def test_task_parallel_power_overrides_the_matrix_knob(make_model):  # §SPEC_SP
                        vram_total=48 * 1024,
                        matrix_cfg={"auto_parallel": True}).plan()["ap"]
     by_task = {v.category.id: v for v in variants if v.category and v.category.id}
-    # B=0.1: the second slot costs half the window for almost no score, so the
-    # stretch wins. B=2.0: slots are worth full value twice over, so it takes
-    # the maximum slot count.
     assert (by_task["coding"].parallel, by_task["coding"].ctx_size) == (1, 32768)
     assert by_task["describe"].parallel >= 2
     assert by_task["describe"].ctx_size < by_task["coding"].ctx_size
 
 
 def test_plan_pinned_ctx_searches_slots_only(make_model):  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
-    # Fixture default context_length=32768 is a serving pin: ctx is fixed,
-    # the search runs over p alone. Both p1/p2 afford the pin → p2 wins.
     m = make_model("ap", backend="llama-server", role="chat")
     _scripted_by_parallel(m, {1: 32768, 2: 32768, 3: 16384})
     variants = _planner(m).plan()["ap"]
@@ -216,31 +200,14 @@ def test_plan_pinned_ctx_searches_slots_only(make_model):  # §SPEC_SPECIFICATIO
 
 
 def test_design_max_is_a_ceiling_not_a_floor(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
-    """context_length: is what the model was built for, not what to serve.
-
-    The floor is half the design context, and with VRAM to spare the slot
-    count rises while the served context holds at the design cap.
-
-    ceiling applied when serving, never a floor.
-    """
-    # Plentiful VRAM: the model holds its 32768 cap at two slots as well as
-    # one, so the null category's exponent-0 score ties and the tie-break
-    # decides. With only one slot's worth of headroom (32768 -> 16384) the
-    # score is not tied and parallel 1 is the right answer.
     m = make_model("ap", backend="llama-server", role="chat")
     _scripted_by_parallel(m, {1: 32768, 2: 32768, 3: 16384, 4: 8192})
     variants = _planner(m).plan()["ap"]
-    # p=1 and p=2 both hold the cap, so they tie at exponent 0 and the later
-    # (higher) slot count wins. p=3 and p=4 afford less context, so they
-    # score lower and are not tied.
     assert variants[0].parallel == 2, "ties must go to more slots"
     assert variants[0].ctx_size == 32768, "while holding the design cap"
 
 
 def test_explicit_max_context_still_pins_and_floors(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
-    """--max-context is a real pin, so the old behaviour survives there.
-
-    """
     m = make_model("ap", backend="llama-server", role="chat")
     _scripted_by_parallel(m, {1: 32768, 2: 16384})
     planner = _planner(m)
@@ -259,12 +226,6 @@ def test_plan_floor_unreachable_emits_nothing(make_model):  # §SPEC_SPECIFICATI
 
 
 def test_plan_floor_unreachable_solves_once(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
-    """An unaffordable model is not emitted, and not warned about twice.
-
-    The probe count moved from one to one-per-axis -- solve_rung walks the
-    shed ladder and the slot solve walks the slot curve -- so the assertion
-    is on the outcome, which is what the old count was guarding.
-    """
     m = make_model("ap", backend="llama-server", role="chat",
                    min_context=999999)
     del m.frontmatter["context_length"]
@@ -289,15 +250,12 @@ def test_plan_sidecar_parallel_pin_skips_solve(make_model):  # §SPEC_SPECIFICAT
     del m.frontmatter["context_length"]
     _scripted_by_parallel(m, {1: 32768, 2: 32768, 3: 32768})
     variants = _planner(m).plan()["ap"]
-    # Group parallel (the pin) is kept; no solve runs.
     assert variants[0].parallel == 2
 
 
 def test_plan_profile_parallel_pin_skips_solve(make_model):  # §SPEC_SPECIFICATION_METADATA_OPTIONS
     m = make_model("ap", backend="llama-server", role="chat")
     del m.frontmatter["context_length"]
-    # The planner now probes at the pinned slot count as well, so the fake
-    # has to know what that many slots affords.
     _scripted_by_parallel(m, {1: 32768, 2: 32768, 3: 32768})
     profiles = Profiles({"defaults": {"cache_type": "q8_0"},
                          "profiles": {"default": {"parallel": 3}}})
@@ -321,8 +279,6 @@ def test_plan_auto_parallel_off_keeps_today(make_model):  # §SPEC_SPECIFICATION
 
 
 def test_plan_non_chat_backend_untouched(make_model):  # §SPEC_SPECIFICATION_ALLOCATION_CONTROLS
-    # without a parallel pin on llama-server and vLLM enter the
-    # auto-parallel solve.
     from llama_packer import roles
     m = make_model("ap", role="embeddings")
     del m.frontmatter["context_length"]
@@ -345,7 +301,7 @@ def test_emit_parallel_in_cmd_and_metadata(make_model):  # §SPEC_SPECIFICATION_
     config = emit_config([m], {"ap": variants}, profiles, TVARS)
     entry = entry_for(config, "ap")
     assert "--parallel 2" in entry["cmd"]
-    assert "parallel" not in entry["metadata"]  # cmd-level, not metadata
+    assert "parallel" not in entry["metadata"]
     assert entry["metadata"]["ctx_size"] == 32768
 
 
@@ -365,29 +321,26 @@ def test_agentic_floor_default_unchanged():  # §SPEC_SPECIFICATION_CONSTANTS
     assert _MIN_AGENTIC_CTX == 131072
 
 
-
 def test_pools_cfg_parsing():  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
     p = Profiles({"defaults": {}, "profiles": {},
-                  "pools": {"gpu0": {"vram": "24G", "spare": "2G"}}})
+                  "pools": {"gpu0": {"spare": "2G"}}})
     spec = p.pools_cfg["default"]
-    assert spec["vram"] == "24G"
     assert spec["spare"] == "2G"
+    assert "vram" not in spec
     assert Profiles({"defaults": {}}).pools_cfg == {}
 
 
 def test_pools_cfg_garbage_tolerated(caplog):  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
     p = Profiles({"defaults": {}, "profiles": {},
-                  "pools": {"gpu0": "huge", "gpu1": {"vram": "1G"}}})
-    assert p.pools_cfg == {"gpu1": {"vram": "1G", "spare": None}}
+                  "pools": {"gpu0": "huge", "gpu1": {"spare": "1G"}}})
+    assert p.pools_cfg == {"gpu1": {"spare": "1G"}}
     assert Profiles({"pools": ["x"]}).pools_cfg == {}
 
 
 def test_ledger_spare_override_and_device_pools():  # §SPEC_SPECIFICATION_ALLOCATION_POOLS
     from llama_packer.writer import PoolLedger
-    pools = {"gpu1": {"vram": "24G", "spare": "2G"}}
+    pools = {"gpu1": {"spare": "2G"}}
     ledger = PoolLedger(96 * 1024, pools)
-    assert ledger.pool_vram_mb("gpu1") == 24576
-    assert ledger.pool_vram_mb("default") == 96 * 1024
     assert ledger.spare_for("gpu1", 512) == 2048
     assert ledger.spare_for("default", 512) == 512
     assert ledger.pool_id_for(SimpleNamespace(frontmatter={})) == "default"
@@ -426,9 +379,7 @@ def test_plan_pools_spare_override_applies(make_model):  # §SPEC_SPECIFICATION_
     assert v.ctx_size == 40000 - 4096 * 2
 
 
-
 def test_serving_pin_rejects_non_positive():  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
-    # in parallel_value); treat it as absent instead
     p = Planner.__new__(Planner)
     p.max_context = None
     assert p._serving_pin(_view(context_length=0)) is None
@@ -438,11 +389,6 @@ def test_serving_pin_rejects_non_positive():  # §SPEC_SPECIFICATION_MANAGEMENT_
 
 
 def test_serving_pin_ignores_the_design_max():  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
-    """context_length is a ceiling; --max-context is the pin.
-
-    min_context: is a separate key, for expressing a serving floor.
-
-    """
     p = Planner.__new__(Planner)
     p.max_context = 0
     assert p._serving_pin(_view(context_length=8192)) is None
@@ -450,28 +396,13 @@ def test_serving_pin_ignores_the_design_max():  # §SPEC_SPECIFICATION_MANAGEMEN
     assert p._serving_pin(_view(context_length=4096)) == 8192
 
 
-
-
 def test_category_floor_beats_the_tools_heuristic():  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
-    """Declaring the work must not make the model less satisfiable.
-
-    `resolve_min_ctx` fell back to tools_min_ctx (131072) for any model
-    listing the `tools` capability, and a usage demand could only *raise*
-    that floor. So a model tagged `aux` (80k) that also lists `tools` was
-    floored at an unreachable 131072, fell back to one slot, and then failed
-    its own category's min_parallel of 2 -- declaring it aux made it strictly
-    harder to serve.
-
-    """
     view = _view(capabilities=["tools", "image"])
-    assert resolve_min_ctx(view) == 131072          # untagged: unchanged
+    assert resolve_min_ctx(view) == 131072
     assert resolve_min_ctx(view, category_floor=81920) == 81920
 
 
 def test_category_floor_never_overrides_the_operator():  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
-    """`min_context:` and --max-context are the operator's, not a guess.
-
-    """
     view = _view(capabilities=["tools"], min_context=200000)
     assert resolve_min_ctx(view, category_floor=81920) == 200000
     pinned = _view(capabilities=["tools"])
@@ -480,9 +411,6 @@ def test_category_floor_never_overrides_the_operator():  # §SPEC_SPECIFICATION_
 
 
 def test_multi_category_takes_the_heaviest():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
-    """`usage: [coding, chat]` serves at coding's window, not chat's.
-
-    """
     view = _view(capabilities=["tools"])
     assert resolve_min_ctx(view, category_floor=133120) == 133120
 

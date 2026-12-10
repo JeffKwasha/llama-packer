@@ -16,7 +16,6 @@ from llama_packer.ggufmeta import gguf_tensor_bytes
 
 def test_gguf_tensor_bytes_reports_data_span(tmp_path):  # §GGUFMODELANALYSIS_REFERENCE_TENSORS
     p = tmp_path / "m.gguf"
-    # two (16,16) f32 tensors = 2 * 1024 bytes of data section
     write_gguf(p, tensor_names=["t0.weight", "t1.weight"])
     assert gguf_tensor_bytes(p) == 2048
 

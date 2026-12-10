@@ -39,7 +39,7 @@ def test_active_bar_routes_logs_through_console(monkeypatch):  # §ARCHITECTURE_
     """While the bar is shown, log records render through the bar's rich
     console (which prints them ABOVE the bar) and the previous handlers are
     restored on stop."""
-    pytest.importorskip("rich")          # the bar is a no-op without it
+    pytest.importorskip("rich")
     import llama_packer.progress as prog
 
     p = prog.PackerProgress(enabled=True)
@@ -75,7 +75,7 @@ def test_active_bar_restores_handlers_even_on_stop_error(monkeypatch):  # §ARCH
     assert any(isinstance(h, prog._ConsoleLogHandler) for h in root.handlers)
     monkeypatch.setattr(p._progress, "stop",
                         lambda: (_ for _ in ()).throw(RuntimeError("nope")))
-    p.stop()  # must not raise
+    p.stop()
     after = [(type(h), h) for h in root.handlers]
     assert after == before
 
@@ -140,7 +140,6 @@ def test_estimate_vllm_kv_scales_with_cache_type(monkeypatch):  # §VLLM_BACKEND
     model_mib, ctx_factor, _ = vllm_estimate.estimate_vllm(
         "org/repo", 4096, cache_type="q8_0")
     assert model_mib == 10 * 1024
-    # 1 GiB bf16 KV -> 1.0625/2 = 0.53125 of it at fp8-equivalent bytes
     assert ctx_factor == (1.0 * 1024 * 1.0625 / 2.0) / 4096
 
 
@@ -167,7 +166,6 @@ def test_fit_params_cache_hit_is_silent(make_model, fit_params_block,  # §SPEC_
 
     m = make_model("pc", **{"derived": fit_params_block})
     budget = m.vram
-    # Prime the in-memory cache via a first call backed by saved frontmatter.
     budget.fit_params_static("fit-bin")
     calls = []
     monkeypatch.setattr(subprocess, "run",

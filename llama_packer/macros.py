@@ -101,7 +101,6 @@ def _flags_for_settings(
             val = _resolve_macro_path(raw, base_dir, hf_home, finder)
             if val is not None:
                 val = sub(val) if sub else val
-                # presence of a chat template implies --jinja as well
                 flags["--jinja"] = ""
                 flags["--chat-template-file"] = val
 
@@ -166,7 +165,6 @@ class Macro:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
             )
         Macro._registry[name] = self
 
-    # --- registry access -------------------------------------------------
 
     def __class_getitem__(cls, name: str) -> "Macro":
         return cls._registry[name]
@@ -189,7 +187,6 @@ class Macro:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
         """{name: rendered} for inclusion in config ``macros:`` block."""
         return {m.name: m.rendered for m in cls._registry.values()}
 
-    # --- application -----------------------------------------------------
 
     @classmethod
     def apply(cls, cmd: str) -> str:
@@ -206,7 +203,6 @@ class Macro:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
         try:
             tokens = shlex.split(cmd)
         except ValueError:
-            # Fallback: don't try to be clever on unparsable commands
             logger.warning("macros: cannot parse cmd for reduction: %r", cmd)
             return cmd
         if not tokens:
@@ -218,14 +214,12 @@ class Macro:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
         except Exception:
             return cmd
 
-        # Greedy longest-first subset match
-        remaining = dict(entry_flags)  # ordered copy
+        remaining = dict(entry_flags)
         matched: list[str] = []
         matched_macros: list[Macro] = []
         for macro in cls.all():
             if not macro.flags:
                 continue
-            # need exact subset: every k/v in macro.flags present with same value
             if all(k in remaining and remaining[k] == v for k, v in macro.flags.items()):
                 matched.append(macro.name)
                 matched_macros.append(macro)
@@ -241,7 +235,6 @@ class Macro:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
         owner_map: dict[str, str] = {}
         for name, macro in zip(matched, matched_macros):
             for k in macro.flags:
-                # first macro to claim a key wins (already ensured no overlap)
                 if k not in owner_map:
                     owner_map[k] = name
 
@@ -253,7 +246,6 @@ class Macro:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
                 if mname not in emitted:
                     out.append(f"${{{mname}}}")
                     emitted.add(mname)
-                # skip the flag itself (covered by macro)
                 continue
             out.append(k)
             if v != "":
@@ -311,7 +303,6 @@ class Macros:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
         self._build()
 
     def _build(self) -> None:
-        # 1. profile defaults
         if self.profiles is not None:
             dflags = _flags_from_cache_parallel(self.profiles.defaults)
             if dflags:
@@ -324,7 +315,6 @@ class Macros:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
                     mname = f"PROFILE_{pname.upper().replace('-', '_')}"
                     Macro(mname, f"profiles.yaml:profiles.{pname}", pflags)
 
-        # 3. Explicit macros from profiles.yaml:macros
         explicit = self.profiles_cfg.get("macros") if isinstance(self.profiles_cfg.get("macros"), dict) else None
         if isinstance(explicit, dict):
             for mname, mval in explicit.items():
@@ -346,7 +336,6 @@ class Macros:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
                 if flags:
                     Macro(mname, "profiles.yaml:macros", flags)
 
-        # 4. Per-directory models.yaml
         for models_dir in self.models_dirs:
             if not models_dir.is_dir():
                 continue
@@ -359,7 +348,6 @@ class Macros:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
                 if not isinstance(data, dict):
                     continue
                 base_dir = cfg_path.parent
-                # Relative name for macro
                 try:
                     rel = base_dir.relative_to(models_dir)
                     if rel == Path("."):
@@ -370,7 +358,6 @@ class Macros:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
                 except ValueError:
                     mname = f"MODELS_{base_dir.name.upper().replace('-', '_')}"
 
-                # defaults
                 defaults = data.get("defaults") or {}
                 agg_flags: dict[str, str] = {}
                 if isinstance(defaults, dict):
@@ -384,7 +371,6 @@ class Macros:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
                     for rule in overrides:
                         if not isinstance(rule, dict):
                             continue
-                        # settings are all keys except "when"
                         for k, v in rule.items():
                             if k == "when":
                                 continue
@@ -396,6 +382,3 @@ class Macros:  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
                 if agg_flags:
                     Macro(mname, f"{cfg_path}:defaults+overrides", agg_flags)
 
-        # 5. Builtin common GPU flag — llama-server defaults --n-gpu-layers
-        #    to "auto" (offload everything), so nothing needs pinning; a
-        #    CPU-served model gets its explicit "0" from the backend itself.

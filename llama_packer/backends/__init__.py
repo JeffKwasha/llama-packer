@@ -40,7 +40,6 @@ from llama_packer.backends.whisper_server import WhisperServerBackend
 if TYPE_CHECKING:
     from llama_packer.model import Model
 
-#: Engines in inference preference order.
 ENGINES: tuple[type[BaseBackend], ...] = (
     LlamaServerBackend,
     VllmBackend,
@@ -49,13 +48,9 @@ ENGINES: tuple[type[BaseBackend], ...] = (
     AudioCppBackend,
 )
 
-#: Bare engine names — the vocabulary a sidecar's ``engines:`` list uses.
-#: Bound names (``vllm-podman``) are a transport choice, not a model fact.
 ENGINE_NAMES: tuple[str, ...] = tuple(e.name for e in ENGINES)
 
 
-#: Transport instances by name.  Container runtimes share one implementation;
-#: only the runtime binary/tag differs.
 TRANSPORTS: dict[str, Transport] = {
     "host": HostTransport(),
     "podman": ContainerTransport("podman"),
@@ -101,7 +96,6 @@ class BoundBackend(BaseBackend):  # §SPEC_SPECIFICATION_BACKEND
 
 
 def _iter_bound_backends():
-    """Yield one bound backend per valid (engine, transport) pair."""
     for engine_cls in ENGINES:
         for tname in TRANSPORT_PREFERENCE:
             if tname in engine_cls.transports:
@@ -114,12 +108,10 @@ BACKENDS: dict[str, BoundBackend] = {
 
 
 def _names_for(engine_cls: type[BaseBackend]) -> frozenset[str]:
-    """Bound names whose engine is *engine_cls* (any transport)."""
     return frozenset(n for n, b in BACKENDS.items()
                      if isinstance(b.engine, engine_cls))
 
 
-# Backends that serve from an HF repo / safetensors rather than a local GGUF.
 VLLM_BACKENDS = _names_for(VllmBackend)
 SD_BACKENDS = _names_for(SdServerBackend)
 WHISPER_BACKENDS = _names_for(WhisperServerBackend)
@@ -129,8 +121,6 @@ AUDIO_CPP_BACKENDS = _names_for(AudioCppBackend)
 # excluded from the shared chat matrix solve.
 FIXED_OVERHEAD_BACKENDS = SD_BACKENDS | WHISPER_BACKENDS | AUDIO_CPP_BACKENDS
 
-# Fallback backend when nothing is declared and inference cannot run
-# (e.g. a bare Model constructed outside the normal pipeline).
 DEFAULT_BACKEND = "llama-server"
 
 

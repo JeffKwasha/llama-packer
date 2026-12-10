@@ -35,7 +35,7 @@ the run directory can load it.
   the tree it owns; models in the same role evict each other on request.
   The packaged defaults are data; rename or replace them.
 - **Task** — a named kind of work bound to an API endpoint.
-- **Pool** — a memory allowance with a measured reserve and an operator
+- **Pool** — a memory allowance with a reserve and an operator
   spare. Models sharing it must fit; the router unloads one to make room.
 
 ## file: Minimal file
@@ -97,7 +97,7 @@ capacity:
 
 pools:
   default:
-    spare: 2G               # added to the measured reserve
+    spare: 2G               # added to the reserve
 
 hardware:
   vram: 32G
@@ -114,12 +114,13 @@ set it.
 | `defaults` | Baseline sampling values plus `cache_type`, `parallel`, `spare` | [SPEC §profiles.yaml](../SPEC.md#profilesyaml) |
 | `profiles` | Named sampling overlays; **required** | [SPEC §Sampling Modes](../SPEC.md#sampling-modes) |
 | `tasks` | Named kinds of work and their floors | [SPEC §profiles.yaml](../SPEC.md#profilesyaml) |
+| `id_tokens` | Fleet token registry that shortens stem-derived model ids | [id_tokens](#id_tokens-id_tokens) |
 | `models_dirs` | Model root directories | [SPEC §Model Discovery](../SPEC.md#model-discovery-and-stub-sidecars) |
 | `hf_home` | Hugging Face cache root | [SPEC §Path Macros](../SPEC.md#path-macros-macros-block-and-configenv) |
 | `backends` | Ordered enable/prefer list | [SPEC §Backend Selection](../SPEC.md#backend-selection) |
 | `roles` | Operator-defined purposes, owned trees, placement, allocation | [roles-tasks-routing](roles-tasks-routing.md) |
 | `matrix` | Sizing knobs and matrix `sets:` | [SPEC §VRAM Allocation](../SPEC.md#vram-allocation) |
-| `pools` | Per-pool spare and nominal size | [SPEC §Capacity routing](../SPEC.md#capacity-routing) |
+| `pools` | Per-pool spare | [SPEC §Capacity routing](../SPEC.md#capacity-routing) |
 | `capacity` | Eviction-cost inputs (`pp_tps`, `drive_mbps`) | [SPEC §Capacity routing](../SPEC.md#capacity-routing) |
 | `hardware` | Physical overrides | [SPEC §Hardware Detection](../SPEC.md#hardware-detection) |
 | `overrides` | Pattern-scoped serving rules | [SPEC §Override Rules](../SPEC.md#override-rules) |
@@ -186,12 +187,47 @@ tasks:
 - `sacrifice` — what to give up first; a preference, not a cost order.
 - `parallel_power` — per-task override of `matrix.parallel_power`.
 - `ttl` — idle unload for models serving this task.
+- `short` — the id segment used in entry ids instead of the slugged task id
+  (`Task.id_segment`). Lowercase letters, digits, `-`, `_`; it must be unique
+  across the catalogue's effective segments and may not equal another task's
+  full slug. Invalid or duplicate is a `profiles.yaml` error and the run
+  exits.
 
 Tasks that share an endpoint (chat, coding, qa, aux, describe) are aliases
 of one serving. Tasks on different endpoints cannot share a serving — the
 engine flag differs (`--embeddings` vs chat) — so a model's tasks must name
 one endpoint.
 `role:` is retired inside a task; the model declares it.
+
+### id_tokens: `id_tokens`
+
+The fleet token registry shortens stem-derived model ids before llama-swap
+sees them. It is operator vocabulary, not per-model knowledge: the packer
+ships an empty table.
+
+```yaml
+id_tokens:
+  short:                     # code -> the long phrases it replaces
+    hh: [huihui]
+    q3v: [qwen3-vl]
+  drop: [gguf]               # explicit removal; never implicit
+  legacy_aliases: false      # opt-in routability bridge
+```
+
+- `short:` maps a code to one or more phrase synonyms. Tokenization splits on
+  `-`, `_` and `.`; the longest phrase wins; unmatched text passes through
+  verbatim. A code is `[a-z0-9][a-z0-9_-]*` (no dot or colon: those are id and
+  alias separators).
+- `drop:` removes listed phrases.
+- A phrase may appear under one code only, a code may not also be a phrase,
+  and a phrase may not be both shortened and dropped. Violations are errors.
+- `legacy_aliases:` (default false) also emits each entry's full pre-shorten
+  id as a native llama-swap alias. It is a routability bridge, not a
+  parameter-identical one: the alias is a separate picker row, it does not
+  receive `${MODEL_ID}` sampling, and `<old-id>:<mode>` is 404. The default
+  rollout leaves it off and updates clients instead.
+- An explicit sidecar `model_id:` is never shortened; that is the per-model
+  override.
 
 ### sources: Model sources
 
@@ -299,18 +335,16 @@ for something llama-packer does not model. Keys per pool id (`default`,
 ```yaml
 pools:
   default:
-    spare: 2G               # added to the measured reserve
+    spare: 2G               # added to the reserve
   ram:
     spare: 2G               # keep 2G of host RAM free
 ```
 
-- `spare:` — added to the measured reserve for that pool. It overrides the
+- `spare:` — added to the reserve for that pool. It overrides the
   fleet `defaults.spare` for that pool and reduces the emitted pool.
-- `vram:` — the nominal size used to resolve bare-number memory values. It
-  does not change the emitted `default` pool.
-- `reserve_extra:` and `pins:` are retired and error.
+- `reserve_extra:` and `pins:` are retired and error; see `SPEC.md`.
 
-The pool the router sees is `--vram` (or `hardware.vram`) minus the measured
+The pool the router sees is `--vram` (or `hardware.vram`) minus the
 reserve and that pool's spare.
 
 ### capacity: `capacity`
@@ -332,10 +366,11 @@ Physical overrides for the pool and host budget.
 ```yaml
 hardware:
   vram: 48G
-  baseline_mb: 512m
-  unified_system_mb: 8192
+  baseline: 512m        # TOTAL other-use; replaces the measured value
+  baseline_measure: true   # read used VRAM at pack start (default true)
+  unified_system: 8G
   gpu_family: rdna4
-  memory_margin: 0.04
+  memory_margin: 256m
   fast_storage: /mnt/@/ssd_ai
   host_pool: auto
   system_ram: 64G
@@ -343,9 +378,21 @@ hardware:
   cgroup_dir: /sys/fs/cgroup/system.slice/llama-swap.service
 ```
 
-`vram`, `baseline_mb`, `unified_system_mb`, `gpu_family`, and
+`vram`, `baseline`, `unified_system`, `gpu_family`, and
 `memory_margin` are the commonly used ones; `host_*`, `system_ram`, and
 `cgroup_dir` tune the RAM pool for `device: cpu` models.
+`baseline` is a total non-model VRAM figure (driver, scanout, compositor,
+other tenants), not a video-slice add-on. `baseline_measure: false` turns off
+the pack-start used-VRAM read, leaving the buckets.
+`memory_margin` is added to the VRAM reserve once, never per model or per
+set: `256m` when set, and the built-in default is 256 MiB when absent. The
+host pool has no margin. `unified_system` is `8G` when set; when unset the
+default is 8192 MiB.
+
+Memory values require a unit suffix (`k`, `m`, or `G`, case-insensitive);
+a bare number is rejected for the memory keys. The full rule, including
+`host_pool`/`host_pressure` exceptions and the separate token-key family, is
+in [SPEC §Memory values](../SPEC.md#memory-values).
 
 ### overrides: `overrides`
 
@@ -396,25 +443,13 @@ macros:
 
 ## get: How much memory models get
 
-Two deductions come off the top of the GPU: a **reserve** for the OS and
-display, and **spare** for other programs that come and go.
-
-```
-reserve       = 1 GiB + max(1 GiB, fixed baseline)
-model memory  = total GPU memory - reserve - spare
-```
-
-The reserve is 1 GiB for the OS plus at least 1 GiB for the driver,
-compositor and scanout. If something is *always* on the GPU (a VM, a game
-left running), set `hardware.baseline_mb`; for ordinary headroom, raise
-`spare`.
-
-A 32 GiB card with 1 GiB spare and no fixed baseline:
-
-```
-reserve       = 1 + 1      = 2 GiB
-model memory  = 32 - 2 - 1 = 29 GiB
-```
+Two deductions come off the top of the GPU: a **reserve** (total non-model
+VRAM plus one allocator margin) and **spare** for other programs that come
+and go. The reserve sources and formula are in
+[SPEC §Context calculation formula](../SPEC.md#formula-context-calculation-formula);
+in one line, `model memory = total GPU memory - reserve - spare`. If
+something is *always* on the GPU (a VM, a game left running), set
+`hardware.baseline`; for ordinary headroom, raise `spare`.
 
 `spare` is on top of the reserve. That memory is divided among the models
 kept loaded, and is meant to be used up: a nearly full pool is normal, not a
@@ -433,7 +468,7 @@ transient programs. `llama-packer --probe-memory` measures a model family's
 memory at a given context and slot count; it is not a headroom measurement.
 
 Allocations are **derived, not authored**: do not hand-write a model's
-memory. The packer measures it; `spare`, `baseline_mb`, and `pools:` are
+memory. The packer measures it; `spare`, `baseline`, and `pools:` are
 the knobs that change what is left over.
 
 ## chosen: How context and slots are chosen

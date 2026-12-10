@@ -14,8 +14,6 @@ from llama_packer.utils import parse_ctx_size as _parse_ctx_size
 from llama_packer.writer import KNOWN_CAPABILITIES, fallback_task
 
 
-
-
 @pytest.mark.parametrize("raw,expected", [
     (131072, 131072),
     ("128k", 131072),
@@ -45,8 +43,6 @@ def test_task_declares_device_and_max_context():  # §PROFILES_AUTHORING_PROFILE
     assert task.min_context == 2048
 
 
-
-
 def test_catalogue_parses_full_spec():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     cat = catalogue({
         "coding": {"min_context": "128k", "min_parallel": 1,
@@ -58,7 +54,6 @@ def test_catalogue_parses_full_spec():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     assert set(cat.order) == set(TASK_ENDPOINT)
     coding = _d(cat, "coding")
     assert (coding.min_context, coding.min_parallel) == (131072, 1)
-    # sacrifice keeps the declared order -- it is a preference order
     assert coding.sacrifice == ("vision", "draft")
     assert _d(cat, "chat").sacrifice == ("draft", "vision")
     assert cat.get("qa").require == frozenset({"vision"})
@@ -80,7 +75,6 @@ def test_catalogue_warns_and_drops_malformed_categories(caplog):  # §SPEC_SPECI
         })
     assert set(cat.order) == set(TASK_ENDPOINT) - {"coding"}
     assert "not a mapping" in caplog.text
-    # an unusable minimum is dropped, the task survives with its default
     assert cat.get("qa").min_context == 0
     assert cat.get("aux").min_parallel == 1
 
@@ -119,8 +113,6 @@ def test_known_capabilities_are_the_ladder_axes():  # §GLOSSARY_GLOSSARY_LADDER
     assert KNOWN_CAPABILITIES == frozenset({"vision", "draft"})
 
 
-
-
 def test_resolve_tasks_accepts_blessed_tags():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     cat = catalogue({"coding": {"min_context": "128k"},
                                    "chat": {"min_context": "64k"}})
@@ -140,7 +132,6 @@ def test_resolve_tasks_ignores_unblessed_tag_with_warning(caplog):  # §SPEC_SPE
     assert [d.id for d in got] == ["chat"]
     assert "is not a declared task" in caplog.text
     assert "code" in caplog.text
-    # the warning names what *is* blessed, so the operator can see the fix
     assert "chat" in caplog.text
 
 
@@ -154,8 +145,6 @@ def test_resolve_tasks_no_tags_means_no_demands(caplog):  # §SPEC_SPECIFICATION
     assert resolve_tasks(None, cat) == ()
     with caplog.at_level("WARNING"):
         assert resolve_tasks(42, cat) == ()
-
-
 
 
 def _cat(**specs) -> TaskCatalogue:
@@ -173,7 +162,6 @@ def _demands(cat: TaskCatalogue, *names: str) -> tuple[Task, ...]:
     return tuple(_d(cat, n) for n in names)
 
 
-
 from llama_packer.writer import (  # noqa: E402
     Planner,
     _split_top,
@@ -183,26 +171,23 @@ from llama_packer.writer import (  # noqa: E402
 def test_split_top_respects_parentheses():  # §SPEC_SPECIFICATION_ALLOCATION_KEYS
     assert _split_top("a & b & c", "&") == ["a", "b", "c"]
     assert _split_top("a | b & c", "|") == ["a", "b & c"]
-    # a term fully wrapped in parens yields the bare term
     assert _split_top("(a | b) & c", "&") == ["a | b", "c"]
-    # outer parens are dropped so consumers see var names
     assert _split_top("((a))", "&") == ["a"]
     # a `|` nested inside parens is not a top-level alternative, and the
     # outer parens are not stripped because they belong to sub-terms
     assert _split_top("(a | b) & c", "|") == ["(a | b) & c"]
 
 
-
 from llama_packer.writer import ctx_label  # noqa: E402
 
 
 @pytest.mark.parametrize("ctx,expected", [
-    (262144, "256k"),        # the user's worked example
+    (262144, "256k"),
     (139264, "136k"),
     (32768, "32k"),
     (4096, "4k"),
     (999424, "976k"),
-    (1048762, "1M"),         # and the other worked example
+    (1048762, "1M"),
     (1048576, "1M"),
     (2097152, "2M"),
 ])
@@ -211,8 +196,6 @@ def test_ctx_label(ctx, expected):  # §SPEC_SPECIFICATION_FORMAT
 
 
 def test_ctx_label_never_exceeds_four_characters():  # §SPEC_SPECIFICATION_FORMAT
-    # A client scans the id list; an id that wanders past four characters
-    # stops being comparable at a glance.
     for ctx in range(0, 4 * 1024 * 1024, 4096):
         assert len(ctx_label(ctx)) <= 4, ctx
 
@@ -226,8 +209,6 @@ def test_ctx_labels_below_the_mega_threshold_are_unique():  # §SPEC_SPECIFICATI
         seen[lbl] = ctx
 
 
-
-
 def _auto_par(table, **kw):
     """Drive _auto_parallel against a scripted (parallel -> ctx) table."""
     from llama_packer.writer import MatrixKnobs as _MK
@@ -235,8 +216,9 @@ def _auto_par(table, **kw):
     pl.knobs = _MK(auto_parallel_max=8, parallel_power=0.75)
     pl.vram_total = 48 * 1024
     pl.fit_bin = "unused"
-    pl.memory_margin = 0.04
-    pl.baseline_mb = 0
+    pl.reserve_mib = 0
+    pl.other_use_mib = 0
+    pl.other_use_source = "explicit"
     pl.chat_ctx = 262144
     pl.profiles = _profiles_stub()
     pl.max_context = None
@@ -261,18 +243,11 @@ def test_min_parallel_is_honoured_when_a_candidate_qualifies():  # §SPEC_SPECIF
 
 
 def test_min_parallel_is_hard_when_no_candidate_meets_it():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
-    # Two slots would drop under the demand's 64k floor, so there is no
-    # serving that meets both floors: no entry, rather than one below the
-    # declared slot count. parallel_power is the knob for making the solver
-    # try harder for slots; it does not lower the floor.
     table = {1: 262144, 2: 40000}
     assert _auto_par(table, floor=65536, min_parallel=2) is None
 
 
 def test_demand_never_trades_below_its_context_floor():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
-    # The budget only reaches ~96k however few slots are used, so a 128k
-    # coding demand is unreachable: no candidate qualifies, and the task
-    # emits nothing rather than inventing a context.
     table = {p: 98304 for p in range(1, 9)}
     assert _auto_par(table, floor=131072, min_parallel=1) is None
 
@@ -281,8 +256,6 @@ def _profiles_stub(**kw):
     from types import SimpleNamespace
     return SimpleNamespace(default_cache_type=kw.get("default_cache_type", "q8_0"),
                            default_parallel=1)
-
-
 
 
 from llama_packer.writer import (  # noqa: E402
@@ -307,7 +280,7 @@ def _id_cat() -> TaskCatalogue:
 
 @pytest.mark.parametrize("caps,expected", [
     (["tools", "image", "video", "audio", "speech"], "tivas"),
-    (["video", "tools"], "tv"),          # emission order, not input order
+    (["video", "tools"], "tv"),
     (["image"], "i"),
     ([], ""),
     (None, ""),
@@ -316,13 +289,11 @@ def test_flags_label_subset_and_order(caps, expected):  # §SPEC_SPECIFICATION_F
     assert flags_label(caps) == expected
 
 
-
 def test_served_flags_drops_image_and_demoted_tools(make_model, tmp_path):  # §SPEC_SPECIFICATION_ALLOCATION_DEMOTION
     (tmp_path / "vis-mmproj.gguf").write_bytes(b"x")
     m = make_model("vis", capabilities=["tools", "image", "video"],
                    mmproj={"file": "vis-mmproj.gguf", "capabilities": ["image"]})
     assert served_flags(m, True, False) == "tiv"
-    # no-mmproj serving sheds the image/video inputs the companion enabled
     assert served_flags(m, False, False) == "t"
     # tools demoted (served below tools_min_ctx) cannot be claimed
     assert served_flags(m, True, True) == "iv"
@@ -390,9 +361,6 @@ def test_same_model_two_groups_disambiguated(make_model):  # §SPEC_SPECIFICATIO
     """
     disambiguator describes the serving and never the solve.
     """
-    # Two profile groups can land on the same category+flags; the first keeps
-    # the stable name, the duplicate appends a discriminator rather than
-    # colliding into a fatal error.
     m = make_model("qwen38", context_length=262144,
                    capabilities=["tools", "image"])
     profiles = _profiles_with_usage()
@@ -418,7 +386,6 @@ def test_duplicate_ids_do_not_move_when_context_moves(make_model):  # §SPEC_SPE
     first = emit_config([m], {"qwen38": [_variant(150000, usage),
                                          _variant(140000, usage)]},
                         profiles, TVARS)
-    # Same two servings, both re-solved against a different budget.
     second = emit_config([m], {"qwen38": [_variant(300000, usage),
                                           _variant(280000, usage)]},
                          profiles, TVARS)
@@ -470,11 +437,9 @@ def test_require_gates_existence(make_model, tmp_path):  # §SPEC_SPECIFICATION_
     assert planner.can_meet(with_vision, need_vision)
     assert not planner.can_meet(text_only, need_vision)
 
-    # And the draft case: no companion, no category.
     need_draft = Task("c", CHAT, "chat", min_context=32768,
                              require=frozenset({"draft"}))
     assert not planner.can_meet(text_only, need_draft)
-    # keep, by contrast, does not gate.
     keeps = Task("c2", CHAT, "chat", min_context=32768,
                         keep=frozenset({"draft"}))
     assert planner.can_meet(text_only, keeps)
@@ -488,8 +453,6 @@ def test_shed_levels_are_prefixes_of_the_declared_order():  # §SPEC_SPECIFICATI
 
     category's own sacrifice order, not a global one.
     """
-    # Cumulative along the declared order, then the default tail: a category
-    # that named one thing still concedes the other once that is gone.
     assert writer.shed_levels(("vision",)) == (
         frozenset(), frozenset({"vision"}),
         frozenset({"vision", "draft"}))
@@ -535,9 +498,7 @@ def test_fallback_is_a_bare_minimum_category():  # §SPEC_SPECIFICATION_MANAGEME
     assert fb.id == ""
     assert fb.min_context == 4096
     assert fb.min_parallel == 1
-    assert fb.sacrifice == ()      # default order, floor-gated
-
-
+    assert fb.sacrifice == ()
 
 
 def test_keep_protects_from_shedding_without_gating_existence():  # §SPEC_SPECIFICATION_TIERS
@@ -551,13 +512,8 @@ def test_keep_protects_from_shedding_without_gating_existence():  # §SPEC_SPECI
     """
     d = Task("coding", CHAT, "chat", min_context=133120, keep=frozenset({"draft"}))
     assert d.require == frozenset()
-    # MTP is protected from the ladder...
     levels = writer.shed_levels(d.sacrifice, required=d.require, kept=d.keep)
     assert all("draft" not in lvl for lvl in levels), levels
-    # ...but a model without it still satisfies the category. The existence
-    # gate lives in met_demands, which drops a demand whose required
-    # capability is not in the served flags -- satisfied_by itself only ever
-    # looked at context and slots.
     assert _served_without_draft(d), "keep must NOT gate existence"
     strict = Task("coding", CHAT, "chat", min_context=133120,
                          require=frozenset({"draft"}))
@@ -596,8 +552,6 @@ def test_keep_is_parsed_from_profiles():  # §SPEC_SPECIFICATION_TIERS
     assert d.require == frozenset()
 
 
-
-
 def test_task_ids_resolve_to_declared_demands():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
     """A sidecar's `tasks:` resolves to exactly what profiles.yaml declared.
 
@@ -610,7 +564,6 @@ def test_task_ids_resolve_to_declared_demands():  # §SPEC_SPECIFICATION_MANAGEM
     got = resolve_tasks(["coding", "aux"], cat)
     assert [d.id for d in got] == ["coding", "aux"]
     assert [d.min_context for d in got] == [133120, 81920]
-    # Declaration order is preserved, not sorted by weight.
     assert [d.id for d in resolve_tasks(["aux", "coding"], cat)] == \
         ["aux", "coding"]
 
@@ -640,7 +593,6 @@ def test_usage_warnings_lead_with_the_sidecar_name(caplog):  # §DEVELOPMENT_COD
     import logging
     cat = catalogue({"chat": {"min_context": "64k"}})
     with caplog.at_level(logging.WARNING):
-        # all three failure shapes: not a list, not a category, not declared
         assert resolve_tasks(42, cat, stem="s1") == ()
         assert [d.id for d in resolve_tasks(["chat", 7], cat, stem="s1")] \
             == ["chat"]
@@ -659,8 +611,6 @@ def test_audio_cpp_task_must_match_the_model_task(make_model, caplog):  # §SPEC
     with caplog.at_level("WARNING"):
         _warn_unsupported_values(m, "tts.md")
     assert "audio_cpp.task 'tts' is a t2s task" in caplog.text
-
-
 
 
 def test_a_declared_task_id_is_arbitrary(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
@@ -709,3 +659,58 @@ def test_an_undeclared_task_id_fails(make_model, caplog):  # §SPEC_SPECIFICATIO
     config = emit_config([m], {"qwen3-8b": [_variant(16000, ())]},
                          profiles, TVARS)
     assert list(config["models"]) == ["qwen3-8b"]
+
+
+def test_task_short_is_the_id_segment():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    cat = TaskCatalogue.from_cfg({"spot": {"endpoint": CHAT, "short": "s"}})
+    task = cat.get("spot")
+    assert task.short == "s"
+    assert task.id_segment == "s"
+
+
+def test_task_id_segment_defaults_to_the_slugged_id():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    cat = TaskCatalogue.from_cfg({"spot": {"endpoint": CHAT}})
+    assert cat.get("spot").id_segment == "spot"
+
+
+def test_task_short_invalid_warns_and_is_ignored(caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    with caplog.at_level("WARNING"):
+        cat = TaskCatalogue.from_cfg({"spot": {"endpoint": CHAT,
+                                               "short": "Bad.Dot"}})
+    assert cat.get("spot").short is None
+    assert cat.get("spot").id_segment == "spot"
+    assert "short" in caplog.text
+
+
+def test_validate_short_ids_names_charset_duplicates_and_full_id_clash():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    problems = tasks.validate_short_ids({
+        "chat": {"endpoint": CHAT, "short": "c"},
+        "coding": {"endpoint": CHAT, "short": "c"},
+        "qa": {"endpoint": CHAT, "short": "chat"},
+        "aux": {"endpoint": CHAT, "short": "Bad"},
+    })
+    text = "\n".join(problems)
+    assert "Bad" in text
+    assert "chat" in text and "coding" in text
+    assert "chat" in text and "qa" in text
+    assert len(problems) == 3
+
+
+def test_validate_short_ids_rejects_slug_collisions_of_no_short_tasks():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    problems = tasks.validate_short_ids({
+        "a.b": {"endpoint": CHAT},
+        "ab": {"endpoint": CHAT},
+    })
+    assert len(problems) == 1
+    assert "a.b" in problems[0] and "ab" in problems[0]
+    assert "'ab'" in problems[0]
+
+
+def test_validate_short_ids_reports_a_short_vs_slug_collision_once():  # §SPEC_SPECIFICATION_MANAGEMENT_TASKS
+    problems = tasks.validate_short_ids({
+        "a.b": {"endpoint": CHAT, "short": "ab"},
+        "ab": {"endpoint": CHAT},
+    })
+    assert len(problems) == 1
+    assert "a.b" in problems[0] and "ab" in problems[0]
+    assert "share effective" in problems[0]

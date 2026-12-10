@@ -329,9 +329,9 @@ class InstallUnit:  # §INSTALL_SYSTEMD_INSTALLS
     """How one target's installs are recognized on disk."""
 
     key: str
-    primary: str                  # stable name; always a symlink after install
+    primary: str
     versioned: tuple[str, ...]
-    env: str = ""                 # *_BIN_DIR, shared with llama-packer
+    env: str = ""
 
     def _entries(self, directory: Path) -> list[Path]:
         try:
@@ -609,7 +609,7 @@ def extract_tar_gz(archive: Path, dest: Path) -> None:  # §INSTALL_SYSTEMD_ENGI
         # No try/except fallback: on an interpreter without `filter` the
         # unfiltered call is full CVE-2007-4559 traversal, and silently
         # dropping a security control is worse than refusing to run.
-        tf.extractall(dest, filter="data")  # Python >= 3.11.4, 3.12+
+        tf.extractall(dest, filter="data")
 
 
 def extract_zip(archive: Path, dest: Path) -> None:  # §INSTALL_SYSTEMD_ENGINES

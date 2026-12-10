@@ -12,14 +12,11 @@ available(pool) = physical(pool) − reserve(pool)
 ```
 
 - `reserve` is memory not available to allocation: one term per pool, never
-  subtracted a second time. It is measured — the system and driver floor
-  (about 2 GiB) on a GPU pool, host pressure on a CPU pool.
-- The operator adds to the measured reserve with `spare`, one value per pool.
-  There is no `reserve:` key: replacing the measured floor is unsafe, and
-  adding to it is what `spare` already means.
-- `reserve_extra` and `pins` are retired and error. Reserving memory for a
-  named role or model is future work and must name the device tuple it
-  reserves.
+  subtracted a second time. Its VRAM form (other-use plus margin) and source
+  precedence are in SPEC §Context calculation formula; the host pool has no
+  margin.
+- The operator adds to the reserve with `spare`, one value per pool.
+- Retired pool keys fail `profiles.yaml` validation; see `SPEC.md`.
 - Pools are independent. Settings and CLI arguments name the pool whose
   spare they change (`default` or its device alias `gpu0`, `ram` or
   `system`). `--spare-pool POOL=MiB` sets one pool and is repeatable.
@@ -28,8 +25,8 @@ available(pool) = physical(pool) − reserve(pool)
   for unified memory, plus any fake resource that exists to impose a limit
   (a role pool of 1 is one). A namedtuple is created from those ids, so
   every number has a name. `cpu` is emitted as `ram`; a single GPU as
-  `default`. Detecting unified memory is future work; today the pools are
-  discrete.
+  `default`. Unified-memory detection is implemented; it publishes one
+  shared `default` pool (see SPEC §Hardware Detection).
 - The allocation controls (`min`, `0`, a weight, `fill`) apply only on the
   model's device pool. On every other pool the role is `min`: it pays its
   static footprint and accepts nothing above it. A GPU model's host floor
@@ -61,15 +58,17 @@ A set's floor is computed by its expression, component-wise:
 
 ```
 floor(A & B)        = floor(A) + floor(B)
-floor(A | B)        = max(floor(A), floor(B))
+floor(A | B)        = max(floor(A), floor(B))      # default, worst case
+floor(A | B)        = min(floor(A), floor(B))      # floor_of(..., or_mode="min")
 floor(A & (B | C))  = floor(A) + max(floor(B), floor(C))
+floor(A & (B | C))  = floor(A) + min(floor(B), floor(C))   # min mode
 floor(+set)         = floor(set)
 ```
 
-If any component of `floor(set)` exceeds `available`, the set cannot be
-placed. The simple rule: **drop the whole set and log an error**. The older
-rule drops the role that brings the pool back under `available`; the simple
-rule is preferred until the role-drop order is specified.
+Set approval, the warning, and the drop rule are in
+[SPEC §Allocation](../SPEC.md#allocation-vram-allocation): a set is approved by
+its cheapest feasible combination, and the auction prices sets by their
+largest-member floors.
 
 A role holding models on different pools contributes its floor to each
 field, even though only one model runs. That over-reserves. Splitting the
