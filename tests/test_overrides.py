@@ -27,9 +27,7 @@ def test_rule_matches_regex_on_base_model(make_model):  # §SPEC_SPECIFICATION_R
 
 def test_rule_matches_requires_all_fields(make_model):  # §SPEC_SPECIFICATION_RULES
     m = make_model("q", base_model="qwen3.6", parameters="35B-A3B")
-    # both fields must match
     assert rule_matches({"base_model": "qwen3\\.6", "parameters": "35B"}, m)
-    # one misses
     assert not rule_matches({"base_model": "qwen3\\.6", "parameters": "70B"}, m)
 
 
@@ -51,12 +49,11 @@ def test_apply_overrides_last_wins_per_key(make_model, tmp_path):  # §PROFILES_
     }
     m = make_model("qwen3-27b", base_model="qwen3.6", name="qwen3-27b")
     _run([m], profiles)
-    assert m.backend == "vllm-docker"          # first rule set it
-    assert m.hf_repo == "org/new"             # last-wins per key (name rule)
+    assert m.backend == "vllm-docker"
+    assert m.hf_repo == "org/new"
 
 
 def test_apply_overrides_sidecar_seed(make_model, tmp_path):  # §SPEC_SPECIFICATION_RULES
-    # A sidecar-declared setting survives when no rule overrides it.
     profiles = {"overrides": [{"when": {"base_model": "qwen"}, "backend": "vllm"}]}
     m = make_model("q", base_model="qwen3.8", name="qwen3-8", cli_args="--seed 1")
     _run([m], profiles)
@@ -83,9 +80,9 @@ def test_missing_when_stops_run(make_model, tmp_path):  # §PROFILES_AUTHORING_P
     # A rule without 'when' is a config error that must abort the run —
     # silently ignoring it would compound the misconfiguration.
     for bad in (
-        {"backend": "vllm"},                       # no when at all
-        {"when": None, "backend": "vllm"},         # null when
-        {"when": {}, "backend": "vllm"},           # empty when
+        {"backend": "vllm"},
+        {"when": None, "backend": "vllm"},
+        {"when": {}, "backend": "vllm"},
     ):
         with pytest.raises(SystemExit, match="missing 'when'"):
             _run([make_model("q")], {"overrides": [bad]})
@@ -107,8 +104,6 @@ def test_infer_backend_gguf_defaults_llama_server(make_model, tmp_path):  # §SP
 
 
 def test_infer_backend_safetensors_prefers_podman(make_model, tmp_path):  # §SPEC_SPECIFICATION_BACKEND
-    # Transport preference host > podman > docker: with only an image
-    # configured, podman wins (no runtime probed in this unit avail).
     m = make_model("s", hf_repo="org/model")
     m.gguf_path = m.gguf_path.with_suffix(".safetensors")
     _run([m], avail={"vllm_image": "img:1"})
@@ -129,8 +124,6 @@ def test_infer_backend_no_available_backend_skips(make_model, tmp_path, caplog):
     with caplog.at_level(logging.INFO):
         _run([m])
     assert getattr(m, "_override_error", None) is not None
-    # Expected as info when engine unconfigured: ordinary fleets without a
-    # backend should not warn/error. Wording: “No backend supports … in …”
     assert any("No backend supports" in r.message for r in caplog.records)
     assert not any(r.levelno >= logging.WARNING
                    and "No backend supports" in r.message
@@ -140,7 +133,7 @@ def test_infer_backend_no_available_backend_skips(make_model, tmp_path, caplog):
 def test_declared_backend_beats_inference(make_model, tmp_path):  # §SPEC_SPECIFICATION_BACKEND
     profiles = {"overrides": [{"when": True, "backend": "vllm",
                                "hf_repo": "org/m"}]}
-    m = make_model("g")  # local gguf would infer llama-server
+    m = make_model("g")
     _run([m], profiles)
     assert m.backend == "vllm"
 
@@ -171,15 +164,14 @@ def test_invalid_reasoning_format_ignored(make_model, caplog):  # §SPEC_SPECIFI
                    **{"reasoning-format": "bogus"})
     with caplog.at_level(logging.ERROR):
         out = _filter_supported([m])
-    assert m.stem in [x.stem for x in out]          # model survives
-    assert "reasoning-format" not in m.frontmatter  # option dropped
+    assert m.stem in [x.stem for x in out]
+    assert "reasoning-format" not in m.frontmatter
     assert any("unknown reasoning-format" in r.message for r in caplog.records)
 
 
 def test_reasoning_flags_ignored_on_non_reasoning_model(make_model, caplog):  # §SPEC_SPECIFICATION_REASONING
     import logging
     from llama_packer.writer import _filter_supported
-    # embeddings role is never reasoning-capable
     m = make_model("e", backend="llama-server", role="embeddings",
                    **{"reasoning-format": "deepseek"})
     with caplog.at_level(logging.ERROR):
@@ -191,7 +183,6 @@ def test_reasoning_flags_ignored_on_non_reasoning_model(make_model, caplog):  # 
 def test_reasoning_flags_ignored_on_chat_without_capability(make_model, caplog):  # §SPEC_SPECIFICATION_REASONING
     import logging
     from llama_packer.writer import _filter_supported
-    # a chat model that does not advertise reasoning support
     m = make_model("c", backend="llama-server", capabilities=["tools"],
                    **{"reasoning-format": "deepseek", "reasoning-preserve": True})
     with caplog.at_level(logging.ERROR):
@@ -229,9 +220,7 @@ def test_known_cache_type_kept(make_model):  # §SPEC_SPECIFICATION_CACHETYPE
 def test_infer_backend_respects_allowed_list(make_model):  # §SPEC_SPECIFICATION_BACKEND
     from llama_packer.backends import infer_backend
     m = make_model("g")
-    # gguf + only llama-server enabled -> served
     assert infer_backend(m, {"llama_bin": "/opt/ls"}, allowed=["llama-server"]) == "llama-server"
-    # llama-server disabled -> nothing can serve a gguf
     assert infer_backend(m, {"llama_bin": "/opt/ls"}, allowed=["vllm"]) is None
 
 

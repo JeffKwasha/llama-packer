@@ -89,7 +89,6 @@ def test_getitem_dedups_sidecar_and_canonical(tmp_path):  # §SPEC_SPECIFICATION
     md.write_text("---\nmodel: dup.gguf\n---\n")
     Model(md, {"model": "dup.gguf"})
     assert Model.from_file(g) is not None
-    # sidecar-bound claimant shadows the canonical file instance
     assert [m.stem for m in Model["dup.gguf"]] == ["dup"]  # type: ignore[misc]
 
 
@@ -109,7 +108,6 @@ def test_header_read_once_shared_across_claimants(tmp_path, caplog):  # §SPEC_S
         assert m1.arch == "qwen3" == m2.arch
         assert m1.max_context == 131072 == m2.max_context
     reads = [r for r in caplog.records if "reading GGUF header" in r.message]
-    # one probe walk + one context walk, shared by both claimants
     assert len(reads) == 2
 
 
@@ -165,7 +163,6 @@ def test_measured_file_sync_and_validity(tmp_path, caplog):  # §SPEC_SPECIFICAT
     assert "derived:" in content
     assert "arch: qwen3" in content
 
-    # second instance over the same files: no header re-read, still valid
     caplog.clear()
     m2 = Model(md, {"name": "v", "model": "v.gguf"})
     with caplog.at_level(logging.INFO, logger="llama_packer.utils"):
@@ -173,7 +170,6 @@ def test_measured_file_sync_and_validity(tmp_path, caplog):  # §SPEC_SPECIFICAT
     assert m2.measured_file_valid()
     assert not [r for r in caplog.records if "reading GGUF header" in r.message]
 
-    # touching the file invalidates the block
     g.write_bytes(g.read_bytes() + b"\x00")
     assert not m2.measured_file_valid()
 
@@ -239,8 +235,6 @@ def test_stamp_serves_later_runs(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION
     assert isinstance(block, dict)
     assert block.get("file", {}).get("mtp_baked") is True
 
-    # A fresh instance over the same sidecar reads the verdict from the
-    # ``derived:`` block: no new tensor scan.
     m2 = Model(md, utils.parse_frontmatter(md))
     assert m2.mtp_baked_in is True
     assert len(calls) == 1
@@ -268,7 +262,6 @@ def test_snapshot_listing_cached_by_mtime(tmp_path):  # §SPEC_SPECIFICATION_RUL
     (snap / "b.gguf").write_bytes(b"y")
     import os
     import time
-    # force a visible mtime change (listing validity is mtime-keyed)
     ns = time.time_ns() + 10_000_000
     os.utime(snap, ns=(ns, ns))
     _, third = s.snapshot_files("org/r")
@@ -293,9 +286,6 @@ def test_min_context_is_a_consumed_field(make_model):  # §SPEC_SPECIFICATION_ME
 
 
 def test_audio_keys_are_consumed_fields(make_model, caplog):  # §SPEC_SPECIFICATION_METADATA_THROUGH
-    # documented sidecar keys (AGENTS.md): vram_mb pins fixed-overhead
-    # VRAM (vram.py/writer.py), audio_cpp drives AudioCppBackend.build_cmd.
-    # Neither may warn nor leak to clients as metadata.
     import logging
     m = make_model("a", vram_mb=4096,
                    audio_cpp={"family": "qwen3_asr", "task": "asr"})
@@ -319,9 +309,6 @@ def test_tasks_is_a_consumed_field(make_model, caplog):  # §SPEC_SPECIFICATION_
 
 
 def test_removed_keys_warn_and_pass_through(make_model, caplog):  # §SPEC_SPECIFICATION_METADATA_CHANNEL
-    # attention/kv_cache/tool_args/targets/sidecar-spare are accepted but
-    # unread: using one warns (fail loud) and the value flows to metadata
-    # rather than silently doing nothing.
     import logging
     m = make_model("r", targets=["x"], spare="1G")
     with caplog.at_level(logging.WARNING):

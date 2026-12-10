@@ -51,9 +51,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# ── FitParams: persisted categorized VRAM measurements ──────────────────
 
-# Required keys in the measured frontmatter block
 _FIT_PARAMS_REQUIRED = frozenset(
     {"model_mib", "kv_per_token_mib", "slot_mib", "compute_mib"})
 
@@ -64,7 +62,6 @@ _FIT_PARAMS_REQUIRED = frozenset(
 _INVARIANT_PARAMS_REQUIRED = frozenset(
     {"model_mib", "kv_per_token_mib", "slot_mib"})
 
-# Per-backend fixed compute map, assembled from the backend name sets.
 _FIXED_COMPUTE_MB = {**{n: _SD_COMPUTE_MB for n in SD_BACKENDS},
                      **{n: _WHISPER_COMPUTE_MB for n in WHISPER_BACKENDS},
                      **{n: _AUDIO_CPP_COMPUTE_MB for n in AUDIO_CPP_BACKENDS}}
@@ -306,7 +303,7 @@ def shape_key(llama_args: str) -> str:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_
             i += 1
             if "=" not in token and i < len(tokens) \
                     and not tokens[i].startswith("-"):
-                i += 1  # the flag's value, e.g. the `5` in `-lv 5`
+                i += 1
             continue
         out.append(token)
         i += 1
@@ -607,8 +604,6 @@ def _apply_correction(params: FitParams, row: dict,
     )
 
 
-# ── fit-params failure evidence ──────────────────────────────────────────
-
 _FIT_FAILURE_DIR = "fit-params-failures"
 #: `-lv 5` logs are a few hundred KiB; cap a pathological run rather than
 #: fill the cache with one file.
@@ -637,9 +632,6 @@ def _exit_text(rc: int | None) -> str:
         return "no exit"
     name = _signal_name(rc)
     return f"{name}, exit {rc}" if name else f"exit {rc}"
-
-
-# ── VramBudget: per-model VRAM calculator ────────────────────────────────
 
 
 class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_SPECIFICATION_MANAGEMENT_ACCOUNTING §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
@@ -685,7 +677,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         #: Reset alongside ``over_budget_reason`` on every ``solve_context`` call.
         self.vram_squeezed: bool = False
 
-    # ── saved fit-params from frontmatter ──
 
     def saved_for(self, cache_type: str, shape: str = "") -> FitParams | None:
         """Return the persisted measured block when it matches the *requested*
@@ -703,7 +694,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
             return None
         return FitParams.from_dict(raw, cache_type, shape)
 
-    # ── raw fit-params binary call ──
 
     #: Cache value of :meth:`fit_params`: the report triple plus the
     #: KV-pool and recurrent-state lines of the ``-lv 5`` log.
@@ -898,7 +888,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         })
         return artifact
 
-    # ── serve-shaped llama-server measurement ──
 
     def _mtp_measure_flags(self) -> list[str]:
         """Speculative-decode flags mirroring the serve emission exactly."""
@@ -1197,7 +1186,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
                                          llama_args, source="fit-params",
                                          fit_bin=fit_bin)
 
-    # ── static params (model_mib, kv_per_token_mib, slot_mib, compute_mib) ──
 
     def fit_params_static(
         self,
@@ -1281,7 +1269,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
             self._static_cache[(cache_type, shape)] = params
             return params
 
-        # 5. Try safetensors estimation fallback
         params = self._estimate_safetensors(cache_type, self._design_ctx())
         if params is not None:
             self._static_cache[(cache_type, shape)] = params
@@ -1370,7 +1357,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
             cache_type=cache_type,
         )
 
-    # ── companion measurement / estimation ──
 
     def _companion_fit(
         self,
@@ -1507,7 +1493,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         self._effective_cache[cache_key] = params
         return params
 
-    # ── context calculation ──
 
     def solve_context(
         self,
@@ -1548,7 +1533,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
 
         design = design_ctx if design_ctx is not None else self._design_ctx()
 
-        # Try saved or compute combined static params (main + companions)
         static = self.effective_static(
             fit_bin, cache_type=cache_type,
             design_ctx=design, include_mmproj=include_mmproj,
@@ -1602,7 +1586,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         # image_max_tokens when the budget affords it.
         img_floor = self._image_floor_tokens(include_mmproj)
 
-        # If design context fits, use it (capped by sidecar context_length)
         design_cost = (kv_per_token * design + slot_mib) * parallel
         if design_cost <= remaining:
             sidecar_ctx = self._sidecar_ceiling()
@@ -1610,11 +1593,8 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
             return self._raise_to_image_floor(ctx, img_floor, cap=ctx,
                                               affordable=ctx)
 
-        # Design context does not fit: serve smaller and tell the planner
-        # (the emitted description gets an over-budget note).
         self.vram_squeezed = True
 
-        # Solve the affine equation for the per-slot context
         if kv_per_token <= 0:
             return _MIN_CTX_SIZE
         max_ctx = int((remaining - slot_mib * parallel)
@@ -1724,7 +1704,6 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
             self.model.stem, floor, ctx, affordable)
         return ctx
 
-    # ── helpers ──
 
     def _warn_once(self, msg: str, *args: object) -> None:
         """Log a warning once per process (deduplicated by formatted message)."""

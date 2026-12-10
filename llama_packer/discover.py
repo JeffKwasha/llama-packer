@@ -98,7 +98,6 @@ def discover(  # §SPEC_SPECIFICATION_SIDECARS
             continue
         if gguf.with_suffix(".md").is_file():
             continue
-        # Defensive: companions should never have been collected, but re-check.
         if utils.companion_kind(gguf.stem):
             continue
         _model_from_orphan(gguf, root, role, stack_snapshot, generate_stubs,
@@ -150,7 +149,7 @@ def discover(  # §SPEC_SPECIFICATION_SIDECARS
             st = os.stat(model.md_path)
             cur_stat = (st.st_dev, st.st_ino)
         except OSError:
-            cur_stat = None  # fallback to path string
+            cur_stat = None
         prev_path = id_to_sidecar.get(mid)
         if prev_path is None:
             id_to_sidecar[mid] = sidecar_abs
@@ -214,15 +213,14 @@ def _walk(d: Path, root: Path, ignore: list[str], stack: ScopeStack,
                                 ".md sidecar (write one to serve it)", p.name)
             elif suffix in (".gguf", ".safetensors"):
                 if utils.companion_kind(p.stem):
-                    continue  # companions join via fuzzy resolution, never walked
+                    continue
                 if p.with_suffix(".md").is_file():
-                    continue  # exact-stem sidecar owns this file
+                    continue
                 # A safetensors weight declares its engine and tasks in a
                 # sidecar; guessing from the filename is exactly what this
                 # project refuses to do. GGUF orphans still auto-stub.
                 if suffix == ".safetensors":
                     continue
-                # Remember candidate; Model.is_claimed (global registry) decides later.
                 orphan_candidates.append((p, root, role, copy.deepcopy(stack)))
         for child in sorted(d.iterdir()):
             if not child.is_dir():
@@ -378,7 +376,7 @@ def _model_from_sidecar(md_path: Path, root: Path, role: str | None,
     fm = utils.parse_frontmatter(md_path)
     if not fm and not any(md_path.with_suffix(e).is_file()
                           for e in (".gguf", ".safetensors", ".bin", ".onnx")):
-        return  # no data and no model beside it: not a sidecar (README, ...)
+        return
     if fm.get("ignore"):
         logger.info("ignore: skipping %s", md_path.name)
         return

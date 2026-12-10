@@ -22,7 +22,6 @@ def _args(**kw):
 
 def _model(tmp_path, size_mb=0, backend="llama-server"):
     gguf = tmp_path / f"m{size_mb}-{backend}.gguf"
-    # Sparse file: correct stat().st_size without allocating the bytes.
     with gguf.open("wb") as f:
         f.seek(size_mb * 1024 * 1024)
         f.write(b"\0")
@@ -30,12 +29,12 @@ def _model(tmp_path, size_mb=0, backend="llama-server"):
 
 
 def test_health_check_floor_and_formula(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT
-    models = [_model(tmp_path, 1000)]  # 1000 MiB at 500 MB/s -> 2.4s -> floor
+    models = [_model(tmp_path, 1000)]
     assert _health_check_timeout(models, _args()) == 120
 
 
 def test_health_check_scales_with_model(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT
-    models = [_model(tmp_path, 100000)]  # 100000/500*1.2 = 240s
+    models = [_model(tmp_path, 100000)]
     assert _health_check_timeout(models, _args()) == 240
 
 
@@ -50,7 +49,6 @@ def test_health_check_vllm_size_floor(tmp_path):  # §SPEC_SPECIFICATION_MANAGEM
     # the 1.2 * size / drive_speed term (144 s here) must not undercut it.
     models = [_model(tmp_path, 60000, backend="vllm")]
     assert _health_check_timeout(models, _args()) == 600
-    # Non-vLLM models are unaffected by the vLLM size floor.
     models = [_model(tmp_path, 60000)]
     assert _health_check_timeout(models, _args()) == 144
 
@@ -59,13 +57,10 @@ def test_health_check_explicit_speed_and_env(tmp_path, monkeypatch):  # §SPEC_S
     models = [_model(tmp_path, 100000)]
     assert _health_check_timeout(models, _args(drive_speed=1000)) == 120
     monkeypatch.setenv("GEN_CONFIG_DRIVE_SPEED", "1000")
-    # 100000/1000*1.2 = 120 -> floor
     assert _health_check_timeout(models, _args(drive_speed=None)) == 120
 
 
 def test_apply_env_subst_longest_prefix_wins():  # §SPEC_SPECIFICATION_CONFIG_ENV
-    # Manual prefix map: compute_env_prefixes groups by mount, which is
-    # environment-dependent; this test targets substitution ordering only.
     sub = make_subp = make_subst({"/opt/bin": "LLAMA_DIR",
                                   "/data/models": "MODELS_DIR"})
     config = {"models": {
@@ -88,23 +83,18 @@ def test_backend_args_validation(caplog):  # §LLAMA_SERVER_BACKEND_PROFILES_YAM
     import logging
     from llama_packer.__main__ import backend_args
 
-    # Missing/empty section or key -> empty string, never None.
     assert backend_args(None, "llama_server") == ""
     assert backend_args({}, "llama_server") == ""
     assert backend_args({"args": None}, "llama_server") == ""
     assert backend_args({"args": "   "}, "llama_server") == ""
-    # Valid free-form flags pass through stripped.
     assert backend_args({"args": " --flash-attn on -b 512 "},
                         "llama_server") == "--flash-attn on -b 512"
-    # Bad quoting aborts the run (fail fast, not per-command).
     with pytest.raises(SystemExit):
         backend_args({"args": "--foo 'unclosed"}, "llama_server")
-    # Non-string YAML values are rejected, not stringified into garbage flags.
     with pytest.raises(SystemExit):
         backend_args({"args": 4096}, "llama_server")
     with pytest.raises(SystemExit):
         backend_args({"args": ["--flash-attn", "on"]}, "llama_server")
-    # A stringified container still passes (verbatim) but warns.
     with caplog.at_level(logging.WARNING):
         assert backend_args({"args": "['--flash-attn']"}, "sd") == "['--flash-attn']"
     assert "stringified container" in caplog.text
@@ -117,7 +107,6 @@ def test_detect_matrix_returns_none_without_a_section():  # §PROFILES_AUTHORING
 
 
 def test_detect_matrix_returns_the_section():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
-    # model ids; there is no RAG pair or category pick.
     from llama_packer.__main__ import _detect_matrix
 
     matrix_cfg = {"sets": {"rag": "chat & embeddings & rerank"}}
@@ -140,9 +129,6 @@ def test_parse_args_spare_and_baseline():  # §SPEC_SPECIFICATION_ALLOCATION
     assert args.baseline == "10G"
 
 
-
-
-
 def _bin(path, name="engine", text="#!/bin/sh\n"):
     path.write_text(text)
     path.chmod(0o755)
@@ -150,10 +136,6 @@ def _bin(path, name="engine", text="#!/bin/sh\n"):
 
 
 def test_host_binary_found_in_run_directory(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_SELECTION
-    # The standard: binaries sit beside the config, so no profiles.yaml
-    # entry, no env var, and no PATH edit is needed. llama.cpp has always
-    # worked this way (a cwd scan for llama-b[0-9]*); every other backend
-    # used to require its own *_BIN_DIR to match.
     monkeypatch.delenv("AUDIOCPP_BIN_DIR", raising=False)
     monkeypatch.setattr(shutil, "which", lambda n: None)
     _bin(tmp_path / "audiocpp_server")
@@ -171,16 +153,12 @@ def test_host_binary_precedence_cli_then_profiles_then_env_then_run_dir(  # §SP
     _bin(tmp_path / "from-env")
     _bin(tmp_path / "from-profiles")
     args = ("AUDIOCPP_BIN_DIR", "audiocpp_server")
-    # CLI wins over everything
     assert resolve_host_binary(str(tmp_path / "from-cli"), None, *args,
                                run_dir=tmp_path) == str(tmp_path / "from-cli")
-    # then profiles.yaml
     assert resolve_host_binary(None, str(tmp_path / "from-profiles"), *args,
                                run_dir=tmp_path) == str(tmp_path / "from-profiles")
-    # then the env var
     assert resolve_host_binary(None, None, *args,
                                run_dir=tmp_path) == str(tmp_path / "from-env")
-    # and only then the run directory
     monkeypatch.delenv("AUDIOCPP_BIN_DIR")
     assert resolve_host_binary(None, None, *args,
                                run_dir=tmp_path) == str(tmp_path / "audiocpp_server")
@@ -201,7 +179,6 @@ def test_host_binary_path_used_when_nothing_resolves(tmp_path, monkeypatch):  # 
     got = resolve_host_binary(None, None, "SD_BIN_DIR", "sd-server",
                               run_dir=tmp_path)
     assert got is None
-    # ...unless a fallback was supplied (vLLM keeps its built-in default)
     assert resolve_host_binary(None, None, "SD_BIN_DIR", "sd-server",
                               fallback="sd", run_dir=tmp_path) == "sd"
 
@@ -219,21 +196,14 @@ def test_host_binary_stale_explicit_path_is_not_silently_replaced(  # §SPEC_SPE
 
 
 def test_every_backend_uses_the_same_chain():  # §SPEC_SPECIFICATION_SELECTION
-    # The point of the helper: one rule, not three copies of it.
     import inspect
     src = inspect.getsource(resolve_host_binary)
-    # the source of the *body*, not the docstring: the docstring names the
-    # tiers, so a search over the whole source would pass even with a tier
-    # gone from the code.
     body = src.split('"""', 2)[-1]
     for tier in ("run_dir", "shutil.which", "env_var"):
         assert tier in body
 
 
-
-
 def test_role_device_places_every_model_of_the_role(tmp_path):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
-    # owns, indistinguishable from a sidecar device: cpu.
     from llama_packer import roles
     from llama_packer.discover import discover
     root = tmp_path / "models"
@@ -334,7 +304,6 @@ def _build(root, tag="llama-b9"):
 
 
 def test_llama_server_prefers_profiles_over_the_environment(tmp_path, monkeypatch):  # §LLAMA_SERVER_BACKEND
-    # profiles.yaml is the first tier after the CLI, then the environment.
     base = tmp_path / "run"
     base.mkdir()
     env_bin = tmp_path / "env"
@@ -351,7 +320,6 @@ def test_llama_server_prefers_profiles_over_the_environment(tmp_path, monkeypatc
 
 
 def test_llama_server_profiles_bin_accepts_a_directory(tmp_path):  # §LLAMA_SERVER_BACKEND
-    # directory names the binary inside it, as the env tier does.
     base = tmp_path / "run"
     base.mkdir()
     binary = _build(tmp_path / "opt", "llama-b12")
@@ -362,8 +330,6 @@ def test_llama_server_profiles_bin_accepts_a_directory(tmp_path):  # §LLAMA_SER
 
 
 def test_llama_server_config_names_the_stable_link(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD
-    # 'The updater installs the engines': a config that names the link follows
-    # an engine update instead of pinning the build it was generated against.
     base = tmp_path / "run"
     base.mkdir()
     build = _build(base / "tools", "llama-b12")
@@ -377,7 +343,6 @@ def test_llama_server_config_names_the_stable_link(tmp_path, monkeypatch):  # §
 
 
 def test_llama_server_profiles_bin_keeps_a_stable_link(tmp_path):  # §LLAMA_SERVER_BACKEND
-    # link stays a link in the config; only its siblings need the real build.
     base = tmp_path / "run"
     base.mkdir()
     build = _build(tmp_path / "opt", "llama-b12")
@@ -391,7 +356,6 @@ def test_llama_server_profiles_bin_keeps_a_stable_link(tmp_path):  # §LLAMA_SER
 
 
 def test_llama_server_refuses_a_dangling_named_link(tmp_path):  # §INSTALL_SYSTEMD
-    # link with a missing target is refused, not emitted as a broken command.
     link = tmp_path / "llama-server"
     link.symlink_to(tmp_path / "llama-b9999/llama-server")
     with pytest.raises(SystemExit):
@@ -400,7 +364,6 @@ def test_llama_server_refuses_a_dangling_named_link(tmp_path):  # §INSTALL_SYST
 
 def test_llama_server_falls_back_to_the_environment_then_tools(  # §LLAMA_SERVER_BACKEND
         tmp_path, monkeypatch):
-    # with no profiles entry, the environment wins, then tools/.
     base = tmp_path / "run"
     base.mkdir()
     _build(base / "tools", "llama-b9")

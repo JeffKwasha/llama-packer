@@ -27,7 +27,6 @@ class Completed:
         self.stderr = ""
 
 
-
 def test_get_available_versions_lists_sorted_dirs_only(tmp_path):  # §SPEC_SPECIFICATION_SELECTION
     for n in (100, 99, 101):
         (tmp_path / f"llama-b{n}").mkdir()
@@ -55,12 +54,6 @@ def test_find_bin_dir_unknown_version_exits(tmp_path, monkeypatch):  # §SPEC_SP
     with pytest.raises(SystemExit) as exc:
         utils.find_bin_dir("9", tmp_path)
     assert "9" in str(exc.value) and "7" in str(exc.value)
-
-
-# A deployment keeps its engines in <run dir>/tools so the directory holding
-# config.yaml is not also a 400 MB binary dump. Everything that resolved a
-# binary from the run directory has to know that, and every layout installed
-# before it has to keep resolving.
 
 
 def _build(base: Path, name: str = "llama-b11714") -> Path:
@@ -111,12 +104,10 @@ def test_find_bin_dir_latest_with_no_builds_exits(tmp_path, monkeypatch):  # §S
         utils.find_bin_dir("latest", tmp_path)
 
 
-
 def test_get_model_size_mb_rounds_down(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT
     f = tmp_path / "m.bin"
     f.write_bytes(b"x" * (2 * 1024 * 1024 + 5))
     assert utils.get_model_size_mb(str(f)) == 2
-
 
 
 def _lsblk(mount_to_line: dict[str, str]):
@@ -136,7 +127,6 @@ def test_drive_speed_classifies_and_returns_slowest(monkeypatch):  # §SPEC_SPEC
         "hdd": "sda         1\n",
         "ssd": "sdb         0\n",
     }))
-    # Slowest drive bounds the estimate.
     assert utils._detect_drive_speed(
         [Path("nvme"), Path("hdd"), Path("ssd")]) == _HDD_READ_MBPS
 

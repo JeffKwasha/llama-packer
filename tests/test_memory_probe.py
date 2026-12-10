@@ -25,8 +25,6 @@ def _fake(stem, tmp, arch="qwen3", size=100, suffix=".gguf",
     path.write_bytes(b"\x00" * 8)
     kw.setdefault("on_cpu", False)
     kw.setdefault("_override_error", None)
-    # The correction table's mtp dimension (Model.mtp_baked_in): True only
-    # for a draft baked into the main GGUF.  No companion here.
     kw.setdefault("mtp_baked_in", True)
     return SimpleNamespace(
         stem=stem, arch=arch, size_mb=size, gguf_path=path, **kw)
@@ -39,14 +37,12 @@ def test_picks_largest_per_family(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_
         _fake("other", arch="llama", size=50, tmp=tmp_path),
     ]
     reps = pick_family_representatives(models)
-    assert list(reps) == ["llama", "qwen3"]  # arch-sorted
+    assert list(reps) == ["llama", "qwen3"]
     assert reps["qwen3"].stem == "big"
     assert reps["llama"].stem == "other"
 
 
 def test_picks_fast_storage_over_larger_platter(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
-    # a fast-tier model wins the family even when a bigger file sits on
-    # the slow branch (the SSD loads ~6x faster; (c, D) are arch-given)
     ssd = tmp_path / "ssd"
     hdd = tmp_path / "hdd"
     ssd.mkdir()
@@ -59,10 +55,8 @@ def test_picks_fast_storage_over_larger_platter(tmp_path):  # §SPEC_SPECIFICATI
         return path.startswith(str(ssd))
     reps = pick_family_representatives(models, None, is_fast)
     assert reps["gemma4"].stem == "small-fast"
-    # without tier knowledge, the largest still wins
     reps = pick_family_representatives(models)
     assert reps["gemma4"].stem == "big-slow"
-    # fast-vs-fast falls back to largest
     hdd_fast = tmp_path / "hdd2"
     hdd_fast.mkdir()
     (hdd_fast / "x").write_bytes(b"")
@@ -103,18 +97,13 @@ def test_skips_unmeasurable(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_
 
 def test_probe_grid_spans_both_axes(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     grid = _probe_grid(262144)
-    # top p=1 point is the design context (c measured at target); p=2 stays
-    # at the cap (D is context-independent, and (design,2) does not fit)
     assert grid == ((262144, 1), (131072, 1), (65536, 1),
                     (65536, 2), (32768, 2))
-    # small design: the design point and the cap coincide, still spans C
     assert _probe_grid(32768) == ((32768, 1), (16384, 1), (8192, 1),
                                   (32768, 2), (16384, 2))
 
 
 def test_fit_affine_exact_and_overdetermined():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
-    # exactly-determined trio reproduces the law (real Dirk numbers:
-    # totals 25435 / 26005 / 23891 at (65536,1), (65536,2), (32768,1))
     fit = _fit_affine([(65536, 1, 25435), (65536, 2, 26005),
                        (32768, 1, 23891)])
     assert fit is not None
@@ -122,12 +111,10 @@ def test_fit_affine_exact_and_overdetermined():  # §SPEC_SPECIFICATION_MANAGEME
     assert d == pytest.approx(570.0)
     assert c == pytest.approx(0.047119140625, abs=1e-9)
     assert fixed == pytest.approx(21777.0, abs=0.5)
-    # overdetermined grid still recovers the same constants
     pts = [(C, p, 1100 + round(0.01 * C) + 150 * p)
            for C in (65536, 32768) for p in (1, 2, 4)]
     fit2 = _fit_affine(pts)
     assert fit2 is not None
-    # MiB-rounding noise in the synthetic points bounds precision ~1e-4
     assert fit2[1] == pytest.approx(0.01, abs=1e-4)
     assert fit2[2] == pytest.approx(150.0, abs=0.01)
     assert fit2[0] == pytest.approx(1100.0, abs=1.0)
@@ -138,13 +125,11 @@ def test_fit_affine_exact_and_overdetermined():  # §SPEC_SPECIFICATION_MANAGEME
 def test_affine_report_exact_law_passes(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     from types import SimpleNamespace
 
-    C64 = 1 / 64  # exact MiB/token: every grid pool is an integer
+    C64 = 1 / 64
 
     class FakeVram:
         def _run_measure_server(self, server_bin, cache_type, ctx, parallel,
                                 llama_args):
-            # truth: fixed 1100 + c*C + p*D, with the ctx-scaling part in
-            # the KV pool line (where the derivation reads it)
             return {"weights": 1100.0,
                     "kv": float(ctx // 64 + 150 * parallel),
                     "rs": 0.0, "compute": 0.0, "output": 0.0}
@@ -153,8 +138,6 @@ def test_affine_report_exact_law_passes(tmp_path, monkeypatch):  # §SPEC_SPECIF
     m.design_context = 32000
     m._mtp_info = lambda: (False, 0)
     m.vram = FakeVram()
-    # estimate is the truth minus a known correction: fit-params sees
-    # c=C64/2, D=100, fixed=1000 -> correction closes to (C64, 150, 1100)
     m.vram._fit_params_serve = lambda *a, **k: SimpleNamespace(
         model_mib=900, compute_mib=100, kv_per_token_mib=C64 / 2,
         slot_mib=100.0)
@@ -179,7 +162,6 @@ def test_affine_report_nonlinear_fails(tmp_path):  # §SPEC_SPECIFICATION_MANAGE
     class FakeVram:
         def _run_measure_server(self, server_bin, cache_type, ctx, parallel,
                                 llama_args):
-            # one gross outlier point; the rest sits on an exact pool law
             extra = 50000 if (ctx, parallel) == (32768, 2) else 0.0
             return {"weights": 1000.0,
                     "kv": float(ctx // 64 + 150 * parallel + extra),
@@ -521,7 +503,6 @@ def test_affine_report_insufficient_points(tmp_path):  # §SPEC_SPECIFICATION_MA
     m = _fake("m", tmp=tmp_path)
     m.design_context = 32768
     m.vram = FakeVram()
-    # only three points measure: no residual degrees of freedom -> None
     assert affine_report(m, "/bin/fit", "/bin/llama-server", "q8_0") is None
 
 
@@ -539,14 +520,11 @@ def test_format_reports_shows_verdicts(tmp_path):  # §SPEC_SPECIFICATION_MANAGE
 
 
 def test_run_probe_end_to_end(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
-    # The probe pre-flight reads running processes; this repo's normal state
-    # is a running llama-swap, so the test stubs a clean GPU.
     monkeypatch.setattr("llama_packer.gpu_state.llama_processes", lambda: [])
 
     class FakeVram:
         def _run_measure_server(self, server_bin, cache_type, ctx, parallel,
                                 llama_args):
-            # exact law: fixed 1100 + c*C + p*D, c=1/64, D=100
             return {"weights": 1100.0,
                     "kv": float(ctx // 64 + 100 * parallel),
                     "rs": 0.0, "compute": 0.0, "output": 0.0}
@@ -561,7 +539,7 @@ def test_run_probe_end_to_end(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_MA
         m._mtp_info = lambda: (False, 0)
         m.vram = FakeVram()
     text = run_probe([a, b], "/bin/fit", "/bin/llama-server", "q8_0")
-    assert "qb" in text and "qa" not in text  # largest represents qwen3
+    assert "qb" in text and "qa" not in text
     assert "PASS" in text and "FAIL" not in text
 
 
@@ -589,13 +567,12 @@ def test_probe_does_not_file_companion_draft_as_baked_in(tmp_path, monkeypatch):
     companion = _fake("dirk", arch="qwen35", size=400, tmp=tmp_path)
     companion.design_context = 32768
     companion.mtp = _fake("dspark", arch="qwen35", size=50, tmp=tmp_path)
-    companion.mtp_baked_in = False          # the companion shape
+    companion.mtp_baked_in = False
     companion.persist_measured = _persist
     companion.vram = FakeVram()
     run_probe([companion], "/bin/fit", "/bin/llama-server", "q8_0")
     assert persisted == []
 
-    # The same model without a companion persists the measured block.
     baked = _fake("baked", arch="qwen35", size=400, tmp=tmp_path)
     baked.design_context = 32768
     baked.mtp = None

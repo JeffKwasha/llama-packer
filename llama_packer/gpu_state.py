@@ -48,7 +48,6 @@ logger = logging.getLogger(__name__)
 _PROCESS_RE = re.compile(
     r"(?:^|/)llama-(?:server|fit-params)(?:\s|$)|llama-swap(?:\s|$)")
 
-#: Seconds a graceful kill is given before escalation to SIGKILL.
 _KILL_GRACE_S = 15.0
 
 

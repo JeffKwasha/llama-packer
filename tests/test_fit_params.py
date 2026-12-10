@@ -57,7 +57,7 @@ def test_to_dict_roundtrip():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAM
     fp = FitParams(10000, 0.5, 150.0, 1000, "vllm-estimate", "q8_0")
     d = fp.to_dict()
     assert d["source"] == "vllm-estimate"
-    assert "parallel" not in d and "ctx_factor" not in d  # legacy keys gone
+    assert "parallel" not in d and "ctx_factor" not in d
     fp2 = FitParams.from_dict(d, "q8_0")
     assert fp2 == fp
 
@@ -87,8 +87,6 @@ def test_from_dict_missing_shape_key_returns_none():  # §SPEC_SPECIFICATION_MAN
 
 
 def test_from_dict_shape_not_enforced_for_flag_free_sources():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
-    # vllm/safetensors estimates are flag-independent: any stored shape is
-    # accepted (presence still required).
     fp = FitParams.from_dict(make_block(source="vllm-estimate",
                                         shape="whatever"), "q8_0",
                              shape="")
@@ -104,12 +102,10 @@ def test_to_dict_records_shape():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_P
 
 def test_vram_mib_affine_prediction():  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
     fp = FitParams(18114, 0.0332, 150.0, 505, "llama-server", "q8_0")
-    # The law: model + compute + c*pool + p*D, pool = per-slot * slots.
     assert fp.vram_mib(ctx_per_slot=32768, parallel=8) == int(
         18114 + 505 + 0.0332 * (32768 * 8) + 150 * 8)
     assert fp.vram_mib(ctx_per_slot=262144, parallel=1) == int(
         18114 + 505 + 0.0332 * 262144 + 150)
-
 
 
 def test_invariant_from_dict_ignores_shape():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
@@ -135,20 +131,16 @@ def test_invariant_from_dict_rejects_unmeasured_source():  # §SPEC_SPECIFICATIO
 
 
 def test_from_dict_still_rejects_shape_mismatch():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
-    # The full block is shape-bound for compute; only the invariant terms
-    # survive a shape change (see the C7 reuse path below).
     assert FitParams.from_dict(make_block(shape="-ub 2048"), "q8_0",
                                shape="") is None
-
 
 
 def test_weight_mib_prefers_tensor_bytes(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model = make_model("w", context_length=32768)
     write_gguf(model.gguf_path, tensor_names=["w.weight"],
                tensor_shape=(2048, 1024))
-    assert model.vram._weight_mib(5) == 8       # tensor footprint wins
-    assert model.vram._weight_mib(100) == 100   # header estimate is the floor
-
+    assert model.vram._weight_mib(5) == 8
+    assert model.vram._weight_mib(100) == 100
 
 
 def test_fit_params_static_reuses_invariant_on_shape_change(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
@@ -163,9 +155,7 @@ def test_fit_params_static_reuses_invariant_on_shape_change(  # §SPEC_SPECIFICA
     model.resolve_companions()
     vram = model.vram
     new_shape = "--flash-attn on -ub 256"
-    # the saved block's shape differs, so the full block is rejected...
     assert vram.saved_for("q8_0", new_shape) is None
-    # ...but its invariant terms are reused and only compute is re-measured.
     monkeypatch.setattr(vram, "_fit_params_compute", lambda *a, **k: 777)
     got = vram.fit_params_static("/bin/fit", "q8_0", llama_args=new_shape)
     assert got is not None
@@ -186,6 +176,4 @@ def test_fit_params_static_shape_change_without_invariant(  # §SPEC_SPECIFICATI
     model.resolve_companions()
     vram = model.vram
     monkeypatch.setattr(vram, "_fit_params_compute", lambda *a, **k: 777)
-    # no invariant terms -> the C7 reuse path cannot fire; the full estimate
-    # path is attempted (and returns None here: no fit-params binary).
     assert vram.fit_params_static("/bin/fit", "q8_0", llama_args="x") is None

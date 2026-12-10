@@ -31,8 +31,6 @@ sys.modules[_spec.name] = bld
 _spec.loader.exec_module(bld)
 
 
-
-
 def make_binary(path: Path, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"#!/bin/sh\n{text}\n")
@@ -70,8 +68,6 @@ def stub_download(monkeypatch, files: dict[str, bytes]):
     return blob
 
 
-
-
 def test_a_built_engine_is_named_apart_from_a_downloaded_one():  # §BUILD_ENGINE_SOURCE_NAMING
     """Same version, different artifact; conflating them breaks rollback.
 
@@ -93,17 +89,11 @@ def test_the_arch_is_in_the_name_only_when_there_is_one():  # §BUILD_ENGINE_SOU
                                                    "hip", "gfx1201;gfx1100")
 
 
-
-
 def test_the_plan_pins_the_arch_and_asks_for_a_deployment_build(tmp_path):  # §BUILD_ENGINE_SOURCE_PLAN
     argv = bld.build_argv(bld.AUDIO, "hip", "gfx1201", 8,
                           Path("/src"), Path("/src/build"))
     joined = " ".join(argv)
-    # gfx1201 is the entire point: stock ROCm packages carry no offload
-    # binary for it, so the target has to be named rather than detected.
     assert "--gpu-targets gfx1201" in joined
-    # A deployment build embeds the model specs and runs outside the checkout,
-    # which is what makes the tree movable into tools/ afterwards.
     assert "--deployment-build" in joined
     assert "--backend hip" in joined
     assert "--jobs 8" in joined
@@ -121,11 +111,7 @@ def test_source_url_is_the_codeload_endpoint():  # §BUILD_ENGINE_SOURCE
     url = bld.source_url(bld.AUDIO, "v0.9.2")
     assert url == ("https://codeload.github.com/0xShug0/audio.cpp/"
                    "tar.gz/refs/tags/v0.9.2")
-    # codeload, not the archive/ redirect: a redirect that lands on an HTML
-    # login page would extract as a source tree with nothing in it.
     assert "github.com" in url and "codeload" in url
-
-
 
 
 def test_targets_come_from_amdgpu_arch_when_present(tmp_path, monkeypatch):  # §BUILD_ENGINE_SOURCE_TARGET
@@ -159,8 +145,6 @@ def test_no_device_means_no_target_rather_than_a_guess(tmp_path, monkeypatch):  
     assert bld.detect_gpu_targets() == ""
 
 
-
-
 def test_probe_reads_the_backends_a_binary_enumerates(tmp_path):  # §BUILD_ENGINE_SOURCE_TARGET
     binary = make_binary(tmp_path / "srv",
                          'echo "Available devices:"; echo "  HIP0: AMD Radeon"')
@@ -188,7 +172,7 @@ def test_a_build_for_the_wrong_arch_is_refused(tmp_path):  # §BUILD_ENGINE_SOUR
 def test_a_cpu_build_is_exempt_from_the_device_check(tmp_path):  # §BUILD_ENGINE_SOURCE_TARGET
     """The cpu backend is the portable one, not a mistake."""
     binary = make_binary(tmp_path / "srv", "true")
-    bld.check_backends(binary, "cpu", {"cpu"})     # must not raise
+    bld.check_backends(binary, "cpu", {"cpu"})
 
 
 def test_vulkan_and_hip_are_not_interchangeable(tmp_path):  # §BUILD_ENGINE_SOURCE_TARGET
@@ -196,8 +180,6 @@ def test_vulkan_and_hip_are_not_interchangeable(tmp_path):  # §BUILD_ENGINE_SOU
     with pytest.raises(bld.BuildError, match="no VULKAN device"):
         bld.check_backends(binary, "vulkan", {"hip"})
     bld.check_backends(binary, "hip", {"hip"})
-
-
 
 
 def test_a_build_tree_without_the_binary_is_an_error(tmp_path):  # §BUILD_ENGINE_SOURCE
@@ -211,8 +193,6 @@ def test_the_whole_tree_is_collected_because_libs_must_travel(tmp_path):  # §BU
     artifact = bld.collect_artifact(tree / "build", bld.AUDIO)
     assert (artifact / "audiocpp_server").is_file()
     assert (artifact / "libggml-hip.so").is_file()
-
-
 
 
 def _stub_everything(monkeypatch, tmp_path, *, devices="HIP0: AMD Radeon",
@@ -240,7 +220,6 @@ def test_a_good_build_installs_beside_the_prebuilt_one_and_moves_the_link(  # §
     assert (final / "libggml-hip.so").is_file(), "libraries must travel"
     link = install / "audiocpp_server"
     assert os.readlink(link) == f"./{final.name}/audiocpp_server"
-    # and the build log is kept next to it, not thrown away with the staging
     assert (install / f"{final.name}.build.log").is_file()
 
 
@@ -273,7 +252,6 @@ def test_a_build_that_cannot_see_the_card_is_never_installed(tmp_path,  # §BUIL
         bld.install_built(bld.AUDIO, install, "v0.9.2", "hip", "gfx1201", 8)
 
     assert not (install / "audiocpp_server").is_symlink()
-    # the build log is kept (someone has to read it); no build tree is left
     assert not [d for d in install.glob("audiocpp_server-src-*") if d.is_dir()]
 
 
@@ -319,8 +297,6 @@ def test_a_real_file_where_the_symlink_belongs_is_not_overwritten(tmp_path,  # �
 
     assert "someone put a real file here" in (
         install / "audiocpp_server").read_text()
-
-
 
 
 def test_the_toolchain_check_accepts_a_rocm_that_keeps_clang_under_llvm(  # §BUILD_ENGINE_SOURCE_TOOLCHAIN
@@ -437,8 +413,6 @@ def test_the_edits_are_recorded_next_to_the_installed_engine(tmp_path,  # §BUIL
     install = tmp_path / "tools"
     install.mkdir()
 
-    # A source tree that both contains the flag to patch and (from the stub)
-    # a finished build tree, so the whole install path runs for real.
     real_stub = bld.fetch_source
 
     def source_with_flag(engine, ref, dest):
@@ -459,8 +433,6 @@ def test_a_built_engine_says_it_was_patched_in_its_name(tmp_path):  # §BUILD_EN
     """-src- is the flag; the .patched file is the detail."""
     name = bld.versioned_name(bld.AUDIO, "v0.9.2", "hip", "gfx1201")
     assert name.startswith("audiocpp_server-src-")
-
-
 
 
 def test_both_device_line_spellings_are_recognised(tmp_path):  # §BUILD_ENGINE_SOURCE_TARGET

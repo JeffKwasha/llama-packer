@@ -45,7 +45,6 @@ class FakeFinder(WeightFinder):
         return (None, [])
 
 
-
 def test_from_ref_absolute_path(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
     f = tmp_path / "m.gguf"
     f.write_bytes(b"x")
@@ -70,7 +69,7 @@ def test_from_ref_hub_form_and_malformed(tmp_path):  # §SPEC_SPECIFICATION_SIDE
     f.write_bytes(b"x")
     assert Model.from_ref("hub:org/repo:w.gguf",
                           finder=FakeFinder(exact=f)) is not None
-    assert Model.from_ref("hub:onlyrepo") is None       # missing ':file'
+    assert Model.from_ref("hub:onlyrepo") is None
 
 
 def test_from_ref_glob_requires_single_match(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
@@ -84,7 +83,6 @@ def test_from_ref_glob_requires_single_match(tmp_path):  # §SPEC_SPECIFICATION_
 
 def test_from_ref_unresolvable_is_none():  # §SPEC_SPECIFICATION_SIDECARS
     assert Model.from_ref("nope.gguf", finder=FakeFinder()) is None
-
 
 
 def test_find_by_gguf_returns_canonical_instance(tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
@@ -108,7 +106,6 @@ def test_get_or_create_companion_is_idempotent(tmp_path):  # §SPEC_SPECIFICATIO
     f = tmp_path / "mmproj.gguf"
     f.write_bytes(b"x")
     assert Model._get_or_create_companion(f) is Model._get_or_create_companion(f)
-
 
 
 def test_resolve_ref_finds_file_beside_sidecar(make_model, tmp_path):  # §SPEC_SPECIFICATION_SIDECARS
@@ -155,7 +152,7 @@ def test_resolve_hub_ref_without_hint_returns_none(make_model, monkeypatch):  # 
 
 
 def test_resolve_hub_ref_hint_requires_repo(make_model, monkeypatch):  # §SPEC_SPECIFICATION_SIDECARS
-    m = make_model("m")  # no hf_repo
+    m = make_model("m")
     seen: list[str] = []
 
     class Hit:
@@ -170,7 +167,6 @@ def test_resolve_hub_ref_hint_requires_repo(make_model, monkeypatch):  # §SPEC_
     assert seen == ["missing.bin"]
 
 
-
 def test_write_md_round_trips_all_frontmatter(make_model):  # §SPEC_SPECIFICATION_SIDECARS
     m = make_model("m", strengths=["fast"], custom_meta={"a": 1})
     m.write_md()
@@ -183,7 +179,6 @@ def test_write_md_to_alternate_path(make_model, tmp_path):  # §SPEC_SPECIFICATI
     m.write_md(output_path=out)
     assert out.exists()
     assert utils.parse_frontmatter(out) == m.frontmatter
-
 
 
 def test_context_length_override_and_default(make_model):  # §SPEC_SPECIFICATION_METADATA
@@ -221,7 +216,6 @@ def test_mmproj_size_mb_zero_without_companion(make_model):  # §SPEC_SPECIFICAT
     assert make_model("m").mmproj_size_mb == 0
 
 
-
 def test_safetensors_kind_and_numeric_estimate(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     monkeypatch.setattr(utils, "sniff_safetensors", lambda p: "text")
     calls: list[str] = []
@@ -232,7 +226,6 @@ def test_safetensors_kind_and_numeric_estimate(tmp_path, monkeypatch):  # §SPEC
     m = Model.from_file(f)
     assert m is not None
     assert m.kind == "text"
-    # Estimate is computed once per cache_type (memoized on the header).
     assert m.safetensors_numbers("q8_0") == (1000, 50.0)
     assert m.safetensors_numbers("q8_0") == (1000, 50.0)
     assert calls == ["q8_0"]
@@ -254,7 +247,6 @@ def test_safetensors_numbers_none_on_estimate_failure(tmp_path, monkeypatch):  #
 
 
 def test_base_model_safetensors_numbers_is_none():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
-    # A non-safetensors canonical file has no numeric estimate.
     m = object.__new__(Model)
     m._file = None
     assert m.safetensors_numbers() is None

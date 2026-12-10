@@ -27,12 +27,10 @@ def test_visible_mem_falls_back_to_nvidia(monkeypatch):  # §PROFILES_AUTHORING_
             return _R(1, "")
         return _R(0, "32624, 4254, 28370")
     monkeypatch.setattr(vram_log.subprocess, "run", run)
-    # nvidia-smi has no GTT figure → reported as 0.
     assert vram_log.visible_mem() == (32624, 4254, 28370, 0)
 
 
 def test_visible_mem_none_when_all_tools_fail(monkeypatch):  # §PROFILES_AUTHORING_PROFILES_YAML_GET
-    # No GPU tools, no sysfs matches → None (sample records blank memory).
     monkeypatch.setattr(vram_log.subprocess, "run", lambda *a, **k: _R(1, ""))
     monkeypatch.setattr(vram_log.Path, "glob", lambda self, pat: [])
     assert vram_log.visible_mem() is None
@@ -47,8 +45,8 @@ def test_tenants_counts_each_class():  # §PROFILES_AUTHORING_PROFILES_YAML_GET
         "user /usr/bin/whisper-server",
     ]
     t = vram_log.tenants(lines)
-    assert t["audio"] == 2          # audiocpp + whisper
-    assert t["models"] == 1         # llama-server, not the swap manager
+    assert t["audio"] == 2
+    assert t["models"] == 1
     assert t["immich"] == 1
     assert t["browsers"] == 1
     assert t["image"] == 0
@@ -90,7 +88,6 @@ def test_report_floor_and_tenant_medians(tmp_path):  # §PROFILES_AUTHORING_PROF
     assert "floor=1700" in txt
     assert "max=4250" in txt
     assert "spread=2550" in txt
-    # nearest-rank percentile: median of [4200, 4250] is 4200
     assert "with audio" in txt and "median=4200" in txt
 
 
@@ -108,15 +105,13 @@ def test_report_weights_by_count(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAM
     txt = vram_log.report(p)
     assert "samples: 11" in txt
     assert "rows: 2" in txt
-    assert "floor=1700" in txt and "p50=1700" in txt   # plateau not outvoted
-
-
+    assert "floor=1700" in txt and "p50=1700" in txt
 
 
 def test_accumulator_compresses_within_threshold(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_GET
     p = tmp_path / "v.csv"
     acc = vram_log.Accumulator(p, threshold=128, low_mib=0)
-    for used in (4000, 4050, 4100):        # all within 128 of 4000
+    for used in (4000, 4050, 4100):
         acc.add(_row(used))
     acc.close()
     rows = _read(p)
@@ -129,7 +124,7 @@ def test_accumulator_opens_row_on_big_change(tmp_path):  # §PROFILES_AUTHORING_
     p = tmp_path / "v.csv"
     acc = vram_log.Accumulator(p, threshold=128, low_mib=0)
     acc.add(_row(2000))
-    acc.add(_row(4300))                    # +2300 > 128 → new row
+    acc.add(_row(4300))
     acc.close()
     assert [r["used_mib"] for r in _read(p)] == ["2000", "4300"]
 
@@ -137,10 +132,10 @@ def test_accumulator_opens_row_on_big_change(tmp_path):  # §PROFILES_AUTHORING_
 def test_accumulator_holds_rows_while_low(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_GET
     p = tmp_path / "v.csv"
     acc = vram_log.Accumulator(p, threshold=128, low_mib=2048)
-    acc.add(_row(1700))                    # below low → buffered in RAM
-    acc.add(_row(1750))                    # within threshold → count bump
+    acc.add(_row(1700))
+    acc.add(_row(1750))
     assert not p.exists(), "no disk writes while idle"
-    acc.close()                            # quit → flush
+    acc.close()
     rows = _read(p)
     assert len(rows) == 1 and rows[0]["count"] == "2"
 
@@ -148,8 +143,8 @@ def test_accumulator_holds_rows_while_low(tmp_path):  # §PROFILES_AUTHORING_PRO
 def test_accumulator_flushes_when_usage_rises(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_GET
     p = tmp_path / "v.csv"
     acc = vram_log.Accumulator(p, threshold=128, low_mib=2048)
-    acc.add(_row(1700))                    # low, buffered
-    acc.add(_row(4300))                    # high → finalize+flush the low row
+    acc.add(_row(1700))
+    acc.add(_row(4300))
     assert p.exists()
     assert _read(p)[0]["used_mib"] == "1700"
     acc.close()

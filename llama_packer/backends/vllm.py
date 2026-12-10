@@ -114,7 +114,6 @@ _MAMBA_FLAG_MAP: dict[str, tuple[str, type]] = {
 
 
 def _mamba_flags(model: "Model") -> list[str]:
-    """Render the ``mamba:`` recipe (hybrid/Mamba models) into vLLM flags."""
     raw = model.frontmatter.get("mamba")
     if raw is None or raw is False or raw == "":
         return []
@@ -184,7 +183,6 @@ def _speculative_config(model: "Model") -> dict | None:
 
 
 def _spec_meta(model: "Model") -> dict:
-    """Backend metadata for the writer's mtp_* metadata keys."""
     if not model.serves_endpoint(eps.CHAT):
         return {"mtp_enabled": False}
     spec = _speculative_config(model)

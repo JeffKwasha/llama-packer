@@ -27,12 +27,10 @@ def test_resolve_spare_suffixed_megabytes():  # §SPEC_SPECIFICATION_MANAGEMENT
 
 
 def test_resolve_spare_bare_gb_hint():  # §SPEC_SPECIFICATION_MANAGEMENT
-    # bare number < 3 * VRAM(GB) -> treated as GB
     assert parse_mem_mb("2", 32768) == 2048
 
 
 def test_resolve_spare_bare_mb_hint():  # §SPEC_SPECIFICATION_MANAGEMENT
-    # bare number >= 3 * VRAM(GB) -> treated as MB
     assert parse_mem_mb("512", 32768) == 512
 
 
@@ -50,8 +48,6 @@ def test_parse_context_length_m():  # §SPEC_SPECIFICATION_MANAGEMENT
 
 def test_parse_context_length_bare():  # §SPEC_SPECIFICATION_MANAGEMENT
     assert parse_context_length("65536") == 65536
-
-
 
 
 def test_compute_env_prefixes_hf_grouping(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_HFHOME
@@ -76,7 +72,7 @@ def test_compute_env_prefixes_hf_home_override(tmp_path, monkeypatch):  # §SPEC
     from llama_packer.utils import compute_env_prefixes
     monkeypatch.delenv("HF_HOME", raising=False)
     monkeypatch.delenv("HUGGINGFACE_HUB_CACHE", raising=False)
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))  # no default cache dir
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     models = tmp_path / "models"
     hf = tmp_path / "custom_hf"
     models.mkdir(); hf.mkdir()
@@ -118,8 +114,6 @@ def test_hf_hub_cache_honours_huggingface_hub_cache(tmp_path, monkeypatch):  # �
     assert hf_hub_cache() == tmp_path / "custom-hub"
 
 
-
-
 def test_classify_gguf_text_architecture(tmp_path):  # §SPEC_SPECIFICATION_METADATA
     from llama_packer.utils import classify_file, gguf_header_probe
     p = write_gguf(tmp_path / "m.gguf", arch="qwen3vl",
@@ -150,7 +144,7 @@ def test_classify_ignores_filename_llm_named_like_media(tmp_path):  # §SPEC_SPE
 def test_classify_gguf_unknown(tmp_path):  # §SPEC_SPECIFICATION_METADATA
     from llama_packer.utils import classify_file
     p = tmp_path / "x.gguf"
-    p.write_bytes(b"x")  # not GGUF at all
+    p.write_bytes(b"x")
     assert classify_file(p) == "unknown"
 
 
@@ -193,8 +187,6 @@ def test_sniff_safetensors_unknown(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT
 
 
 def test_hf_readme_kind_from_cached_card(tmp_path, monkeypatch):  # §SPEC_SPECIFICATION_METADATA
-    # Offline signal: pipeline_tag in the snapshot README.md frontmatter.
-    # card's pipeline_tag is the offline fallback signal.
     from llama_packer.utils import hf_readme_kind
     hub = tmp_path / "hub"
     snap = hub / "models--org--repo" / "snapshots" / "abc123"
@@ -218,21 +210,15 @@ def test_hf_readme_kind_text_tag_returns_none(tmp_path):  # §SPEC_SPECIFICATION
 def test_make_fast_storage_predicate(tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     from llama_packer.utils import make_fast_storage_predicate
 
-    # a merged view (/ai) over two branches; mergerfs keeps directory
-    # structure identical across branches, so a merged path classifies by
-    # whether the same relative path exists under the fast branch
     ai = tmp_path / "ai"
     fast = tmp_path / "ssd_ai"
     slow = tmp_path / "r1_ai"
     for d in (ai, fast, slow):
         d.mkdir()
-    # a file that exists under the fast branch at the same relative spot
     (fast / "hub" / "blobs").mkdir(parents=True)
     (fast / "hub" / "blobs" / "dirk.gguf").write_bytes(b"x")
-    # a symlink in the merged view pointing at the fast-branch blob
     (ai / "hub").mkdir()
     (ai / "hub" / "dirk-link.gguf").symlink_to(fast / "hub" / "blobs" / "dirk.gguf")
-    # a file only on the slow branch
     (slow / "hub" / "blobs").mkdir(parents=True)
     (slow / "hub" / "blobs" / "big.gguf").write_bytes(b"x")
     (ai / "hub" / "big-link.gguf").symlink_to(slow / "hub" / "blobs" / "big.gguf")
@@ -244,22 +230,16 @@ def test_make_fast_storage_predicate(tmp_path):  # §SPEC_SPECIFICATION_MANAGEME
         return str(p).replace(str(tmp_path) + "/", "/")
 
     is_fast = make_fast_storage_predicate(str(fast), exists=exists)
-    # merged view + symlink: classifies by the blob's physical location
     assert is_fast(str(ai / "hub" / "dirk-link.gguf"))
     assert not is_fast(str(ai / "hub" / "big-link.gguf"))
-    # direct branch paths are trivially their own tier
     assert is_fast(str(fast / "hub" / "blobs" / "dirk.gguf"))
     assert not is_fast(str(slow / "hub" / "blobs" / "big.gguf"))
     assert not is_fast(str(tmp_path / "ai" / "nothing.gguf"))
 
-    # None/empty roots: no tier knowledge
     assert not make_fast_storage_predicate(None, exists=exists)(
         norm(fast / "hub" / "blobs" / "dirk.gguf"))
-    # multiple roots
     both = make_fast_storage_predicate([str(fast), str(slow)], exists=exists)
     assert both(str(ai / "hub" / "big-link.gguf"))
-
-
 
 
 def _safetensors_file(tmp_path, dtype: str):
@@ -284,7 +264,7 @@ def test_estimate_safetensors_fp8_dtype_names(tmp_path):  # §SPEC_SPECIFICATION
 
     p = _safetensors_file(tmp_path, "F8_E4M3")
     model_mib, kv_per_token = estimate_safetensors(str(p), "q8_0")
-    assert model_mib == 1  # 2 x 512x1024 @ 1 B = 1 MiB
+    assert model_mib == 1
     assert kv_per_token == 2 * 512 * 1.0625 / (1024 * 1024)
 
     p = _safetensors_file(tmp_path, "F8_E5M2")
@@ -297,4 +277,4 @@ def test_estimate_safetensors_bf16_control(tmp_path):  # §SPEC_SPECIFICATION_MA
 
     p = _safetensors_file(tmp_path, "BF16")
     model_mib, _ = estimate_safetensors(str(p), "q8_0")
-    assert model_mib == 2  # 2 x 512x1024 @ 2 B = 2 MiB
+    assert model_mib == 2

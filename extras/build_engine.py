@@ -61,7 +61,7 @@ class SourceEngine:  # §BUILD_ENGINE_SOURCE
     label: str
     repo: str
     script: str
-    primary: str                 # the binary this installs (stable symlink)
+    primary: str
     artifact_root: str
     backends: tuple[str, ...]
     default_backend: str

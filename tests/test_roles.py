@@ -8,7 +8,6 @@ from llama_packer.roles import Share
 
 
 def test_share_is_a_request_weight():  # §PROFILES_AUTHORING_PROFILES_YAML
-    # weight, a percentage is a claim, and fill carries no baked-in weight.
     table, problems = roles.parse_roles({"roles": {
         "chat": {"share": "fill"},
         "dog": {"share": "40%"},
@@ -21,7 +20,6 @@ def test_share_is_a_request_weight():  # §PROFILES_AUTHORING_PROFILES_YAML
 
 
 def test_share_values_are_uncapped():  # §PROFILES_AUTHORING_PROFILES_YAML
-    # and may exceed 100; only percentage claims are checked.
     table, problems = roles.parse_roles({"roles": {
         "a": {"share": 80},
         "b": {"share": 40},
@@ -37,7 +35,6 @@ def test_share_values_are_uncapped():  # §PROFILES_AUTHORING_PROFILES_YAML
 
 
 def test_percentage_claims_above_one_hundred_warn():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
-    # in a 100-point space; claims that cannot all be met are warned about.
     _table, problems = roles.parse_roles({"roles": {
         "a": {"share": "80%"},
         "b": {"share": "40%"},
@@ -139,7 +136,6 @@ def test_persistent_is_retired():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENC
 
 
 def test_role_device_uses_the_sidecar_vocabulary():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
-    # sidecar; there is no gpu/any spelling.
     table, problems = roles.parse_roles({"roles": {
         "a": {"dir": "x", "device": "cpu"},
         "b": {"dir": "y", "device": 1},
@@ -155,21 +151,18 @@ def test_role_device_uses_the_sidecar_vocabulary():  # §SPEC_SPECIFICATION_ALLO
 
 
 def test_reserved_pool_names_are_rejected():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
-    # A role pool is named after the role; ram/default/gpuN are pool ids.
     _table, problems = roles.parse_roles({"roles": {
         "ram": {"dir": "a"}, "default": {"dir": "b"}, "gpu0": {"dir": "c"}}})
     assert sum("reserved pool name" in p for p in problems) == 3
 
 
 def test_one_role_may_list_overlapping_trees():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_ROLES
-    # A role listing x and x/y is redundant, not two roles owning a tree.
     _table, problems = roles.parse_roles({"roles": {
         "a": {"dir": ["x", "x/y"]}}})
     assert problems == []
 
 
 def test_share_forms():  # §PROFILES_AUTHORING_PROFILES_YAML
-    # `fill` is 100, `min` is 0 with no accept, and `0` accepts leftovers.
     def share(value):
         table, problems = roles.parse_roles(
             {"roles": {"a": {"share": value}}})
@@ -185,7 +178,6 @@ def test_share_forms():  # §PROFILES_AUTHORING_PROFILES_YAML
 
 
 def test_fill_is_not_a_role_key():  # §PROFILES_AUTHORING_PROFILES_YAML
-    # request; there is no fill or per-role count key.
     _table, problems = roles.parse_roles({"roles": {
         "a": {"fill": True},
     }})

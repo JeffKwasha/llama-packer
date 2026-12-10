@@ -10,9 +10,6 @@ from __future__ import annotations
 
 import re
 
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-# Context defaults
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 _DEFAULT_CONTEXT_LENGTH = 32768
 _CTX_ROUND_TO = 4096
@@ -26,12 +23,8 @@ _MIN_CTX_SIZE = 4096
 # it for OCR/transcription, which need far more.
 _DEFAULT_IMAGE_OUTPUT_RESERVE = 1024
 
-# Pixels per megapixel, for converting an operator's resolution budget
-# (``min_image_megapixels``) into the image token floor.
 _PIXELS_PER_MEGAPIXEL = 1_000_000
 
-# Minimum context for a chat model to be useful for agentic work
-# (tool-call loops, long sessions). 128k.
 _MIN_AGENTIC_CTX = 131072
 
 # llama-server's own builtins (`llama-server --help`): the effective values
@@ -55,9 +48,6 @@ ESTIMATE_ERROR_REASON = (
     "useful context with no extra VRAM reserve"
 )
 
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-# VRAM reservation (MB)
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 # Non-model VRAM buckets (MiB), used when nothing is measured or declared:
 # driver/kernel fixed allocations (ring buffers, doorbells, carveout,
@@ -95,17 +85,11 @@ _KV_SPILL_TOLERANCE_MIB = 8.0
 # the tolerance must exceed that placement.
 _WEIGHT_CPU_MAP_TOLERANCE_MIB = 2048.0
 
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-# MTP defaults
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 _MTP_SPEC_TYPE = "draft-mtp"
 _MTP_DRAFT_N_MAX = 2
 _MTP_DRAFT_P_MIN = 0.75
 
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-# vLLM backend defaults
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 VLLM_DEFAULT_IMAGE = "vllm/vllm-openai:latest"
 VLLM_DEFAULT_BIN = "vllm"
@@ -130,9 +114,6 @@ _KV_CACHE_BYTES = {
     "nvfp4": 0.5625,
 }
 
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-# Safetensors dtype bytes
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 _SAFETENSORS_DTYPE_BYTES = {
     "F64": 8, "F32": 4, "F16": 2, "BF16": 2,
@@ -145,19 +126,12 @@ _SAFETENSORS_DTYPE_BYTES = {
     "F6_E2M3": 0.75, "F6_E3M2": 0.75, "F4_E2M1": 0.5, "F4_BNN": 0.125,
 }
 
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-# Drive read speeds (MB/s, conservative real-world estimates)
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 _NVME_READ_MBPS = 1500
 _SSD_READ_MBPS = 300
 _HDD_READ_MBPS = 100
 _UNKNOWN_READ_MBPS = 100
 
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-# VRAM compute constants (MB)
-# Backend-specific fixed compute overheads used by VramBudget.
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 _MMPROJ_COMPUTE_MB = 150
 _DRAFT_COMPUTE_MB = 64
@@ -202,10 +176,6 @@ _DIFFUSION_ARCH_RES = tuple(
 
 _WEIGHT_SUFFIXES = frozenset({".gguf", ".safetensors", ".bin", ".onnx"})
 
-
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-# Capability shedding
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 #: The capabilities a category can protect or give up.  Explicit so a typo is
 #: a warning rather than a silently inert demand.

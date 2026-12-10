@@ -30,14 +30,13 @@ def _no_live_swap(monkeypatch):
     monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: None)
 
 
-
-_MEMINFO = ("MemTotal:       65536000 kB\n"   # 64000 MiB
+_MEMINFO = ("MemTotal:       65536000 kB\n"
             "MemFree:       10485760 kB\n"
-            "MemAvailable:  41943040 kB\n")  # 40960 MiB
+            "MemAvailable:  41943040 kB\n")
 _ZONEINFO = ("  DMA:\n"
              "      high  100\n"
              "  Normal:\n"
-             "      high  200\n")             # 300 kB total, below the floor
+             "      high  200\n")
 
 
 def _proc_fixture(monkeypatch, tmp_path, *, zoneinfo=_ZONEINFO,
@@ -58,15 +57,13 @@ def _proc_fixture(monkeypatch, tmp_path, *, zoneinfo=_ZONEINFO,
 def test_pressure_zone_from_zoneinfo(monkeypatch, tmp_path, caplog):  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """The zone `high` sum feeds the sysctl arm, raised to the
     min_free_kbytes floor when the watermark sum is lower."""
-    # 300 kB of high-watermarks < the 1024 kB floor → the floor wins.
     _proc_fixture(monkeypatch, tmp_path)
     hp = HostProfile.detect(stable=False)
     assert hp.provenance["pressure"] == "sysctl"
-    assert hp.pressure_zone_mb == 1                 # 1024 kB Floored
+    assert hp.pressure_zone_mb == 1
     assert hp.sys_free_mb == 40960 - 1
     assert hp.pool_mb == 40960 - 1
 
-    # Zone sum above the floor: the watermark sum is the arm.
     _proc_fixture(monkeypatch, tmp_path, zoneinfo="  Normal:\n    high 4000000\n",
                   min_free="1024")
     hp = HostProfile.detect(stable=False)
@@ -107,7 +104,6 @@ def test_host_pool_mixed_terms(monkeypatch, tmp_path):  # §SPEC_SPECIFICATION_A
     monkeypatch.setattr(hardware, "_find_llama_swap_pid", lambda: 77)
     monkeypatch.setattr(hardware, "_service_cgroup_path", lambda pid: cgroup)
     hp = HostProfile.detect(stable=False)
-    # cgroup free: min(32G−4G, 40G−4G) = 28G < sys_free 40959 → binding term
     assert hp.cgroup_free_mb == 28 * 1024
     assert hp.pool_mb == 28 * 1024
     assert hp.provenance["cgroup"] == "detected"
@@ -137,7 +133,7 @@ def test_host_pool_overrides_arm(monkeypatch, tmp_path):  # §SPEC_SPECIFICATION
     assert hp.pool_mb == 16 * 1024
     assert hp.provenance["pool"] == "declared"
     hp = HostProfile.detect(yaml_hw={"host_pool": "50%"})
-    assert hp.pool_mb == 32000           # frac of the detected total
+    assert hp.pool_mb == 32000
     hp = HostProfile.detect(yaml_hw={})
     assert hp.provenance["pool"] == "sys_free"
 
@@ -160,7 +156,7 @@ def test_host_pool_clamps_to_zero(monkeypatch, tmp_path):  # §SPEC_SPECIFICATIO
                                                 "MemAvailable: 100 kB\n")
     monkeypatch.setattr(hardware, "_find_llama_swap_pid", lambda: None)
     hp = HostProfile.detect(yaml_hw={"host_pressure": "4G"}, stable=False)
-    assert hp.sys_free_mb == 100 // 1024 - 4096        # negative is fine
+    assert hp.sys_free_mb == 100 // 1024 - 4096
     assert hp.pool_mb == 0
     assert hp.provenance["pool"] == "sys_free"
 
@@ -190,7 +186,6 @@ def tool_dispatch(amd=None, rocm=None, nvidia=None, free=None):
 
 def boom(*_a, **_k):
     raise AssertionError("auto-detection must not run when vram is explicit")
-
 
 
 def test_vendor_prefers_amd_smi(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
@@ -227,7 +222,6 @@ def test_vendor_nothing_available_is_cpu(monkeypatch):  # §SPEC_SPECIFICATION_D
     assert hardware.detect_gpu_vendor() == "cpu"
 
 
-
 def test_env_var_amd(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(0, "{}"))))
@@ -250,7 +244,7 @@ def test_env_var_inconclusive_defaults_to_rocm(monkeypatch):  # §SPEC_SPECIFICA
     ("8192", 8192),
     ("N/A", None),
     ("[N/A]", None),
-    ("Not Supported", None),   # unified-memory host: caller falls back to RAM
+    ("Not Supported", None),
     ("", None),
 ])
 def test_nvidia_vram_sentinels(monkeypatch, out, expected):  # §SPEC_SPECIFICATION_DETECTION
@@ -259,13 +253,11 @@ def test_nvidia_vram_sentinels(monkeypatch, out, expected):  # §SPEC_SPECIFICAT
     assert hardware._detect_vram_nvidia() == expected
 
 
-
 def test_amd_vram_from_amd_smi_json(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     payload = '{"gpu_data":[{"mem_usage":{"total_vram":{"value":24576}}}]}'
     monkeypatch.setattr(hardware.subprocess, "run",
                         stub_run(tool_dispatch(amd=Completed(0, payload))))
     assert hardware._detect_vram_amd() == 24576
-
 
 
 def test_baseline_from_amd_smi(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION
@@ -348,7 +340,6 @@ def test_other_use_precedence():  # §SPEC_SPECIFICATION_DETECTION
     assert hardware.other_use_mib(400, 1000) == (0, "measured")
 
 
-
 def test_system_ram_parsed_from_free(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     out = ("              total        used        free\n"
            "Mem:          131072       1000       90000\n")
@@ -401,7 +392,6 @@ def test_detect_vram_mb_returns_pool_total(monkeypatch):  # §SPEC_SPECIFICATION
     assert hardware.detect_vram_mb() == 12345
 
 
-
 def test_from_args_explicit_vram_skips_detection(monkeypatch):  # §SPEC_SPECIFICATION_DETECTION
     monkeypatch.setattr(hardware, "_detect_pool_mb", boom)
     assert GpuProfile.from_args(vram="32G").vram_mb == 32 * 1024
@@ -436,7 +426,6 @@ def test_from_args_yaml_baseline_when_no_cli():  # §SPEC_SPECIFICATION_ALLOCATI
 
 
 def test_from_args_cli_baseline_beats_yaml():  # §SPEC_SPECIFICATION_ALLOCATION
-    # Documented contract: explicit args > YAML > auto-detect.
     p = GpuProfile.from_args(vram="1G", baseline="2G",
                              yaml_hw={"baseline": "4G"})
     assert p.other_use_mib == 2 * 1024
@@ -463,7 +452,6 @@ def test_from_args_explicit_baseline_beats_unified(monkeypatch):  # §SPEC_SPECI
     p = GpuProfile.from_args(baseline="2G")
     assert p.other_use_mib == 2 * 1024
     assert p.other_use_source == "explicit"
-
 
 
 def test_detect_discrete_reports_measured_other_use(monkeypatch):  # §SPEC_SPECIFICATION_ALLOCATION

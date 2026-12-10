@@ -31,11 +31,9 @@ class Dummy:
 
 
 def test_registry_pairs_are_engine_by_transport():  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_ARE
-    # host keeps the bare engine name; every other transport suffixes it.
     assert BACKENDS["vllm"].transport.name == "host"
     assert BACKENDS["vllm-podman"].engine.name == "vllm"
     assert BACKENDS["vllm-docker"].engine.name == "vllm"
-    # llama.cpp is host-only: no container pairs are registered.
     assert "llama-server-podman" not in BACKENDS
     assert "llama-server-docker" not in BACKENDS
     assert BACKENDS["llama-server"].transport.container is False
@@ -80,7 +78,7 @@ def test_bind_name_suffixes_non_host():  # §PODMAN_TRANSPORT
 
 def test_container_runtime_gating():  # §DOCKER_TRANSPORT
     t = ContainerTransport("podman")
-    assert t.is_available({}) is True            # not probed -> do not gate
+    assert t.is_available({}) is True
     assert t.is_available({"podman": True}) is True
     assert t.is_available({"podman": False}) is False
     assert ContainerTransport("docker").is_available({"docker": False}) is False
@@ -133,7 +131,6 @@ def test_container_wrap_shape():  # §DOCKER_TRANSPORT
     assert "-e HF_HUB_OFFLINE=1" in cmd
     assert "-p ${PORT}:8000" in cmd
     assert cmd.endswith(" img:1 vllm serve --port 8000")
-
 
 
 def test_validate_backend_names_accepts_registered_pairs():  # §ARCHITECTURE_ARCHITECTURE_ENDPOINTS_ARE

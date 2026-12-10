@@ -23,7 +23,6 @@ from llama_packer.vram import (FitParams, parse_device_buffers,
                                parse_spill_mib)
 
 
-
 def test_parse_device_buffers_sums_device_only():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """Real Dirk (-text) numbers: weights max, both contexts' KV/RS/compute,
     host-visible buffers excluded."""
@@ -40,17 +39,16 @@ def test_parse_device_buffers_sums_device_only():  # §SPEC_SPECIFICATION_MANAGE
 0.00.440 I llama_context: Vulkan_Host  output buffer size =     0.95 MiB
 """
     b = parse_device_buffers(text)
-    assert b["weights"] == pytest.approx(18904.68)  # max, not sum; host/CPU out
-    assert b["kv"] == pytest.approx(8704.00 + 1024.00)  # main + draft contexts
+    assert b["weights"] == pytest.approx(18904.68)
+    assert b["kv"] == pytest.approx(8704.00 + 1024.00)
     assert b["rs"] == pytest.approx(448.88)
-    assert b["compute"] == pytest.approx(1552.33 + 1312.06)  # host excluded
-    assert b["output"] == 0.0  # host-visible → excluded
+    assert b["compute"] == pytest.approx(1552.33 + 1312.06)
+    assert b["output"] == 0.0
 
 
 def test_parse_device_buffers_empty_log():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     assert parse_device_buffers("garbage") == {
         "weights": 0.0, "kv": 0.0, "rs": 0.0, "compute": 0.0, "output": 0.0}
-
 
 
 #: Real Qwen3-Reranker-0.6B CPU-shaped serve log (2026-10-23 probe): the
@@ -80,7 +78,7 @@ def test_parse_host_buffers_reads_final_pass():  # §SPEC_SPECIFICATION_ALLOCATI
     assert host["weights"] == pytest.approx(121.50 + 344.78)
     assert host["kv"] == pytest.approx(476.00)
     assert host["rs"] == 0.0
-    assert host["compute"] == pytest.approx(36.10)  # final pass, not 2x
+    assert host["compute"] == pytest.approx(36.10)
     assert host["output"] == pytest.approx(0.58)
 
 
@@ -122,7 +120,7 @@ def test_run_measure_server_cpu_shape_returns_host_buffers(  # §SPEC_SPECIFICAT
     assert buffers["kv"] == pytest.approx(476.00)
     assert buffers["weights"] == pytest.approx(466.28)
     args = (tmp_path / "stub-measure-server.sh.args").read_text().splitlines()
-    assert args.count("--n-gpu-layers") == 1  # the shape adds nothing
+    assert args.count("--n-gpu-layers") == 1
     assert args[args.index("--n-gpu-layers") + 1] == "0"
     entry = json.loads((guard_env / "measure-journal.jsonl")
                        .read_text().splitlines()[-1])
@@ -223,7 +221,6 @@ def test_measure_affine_trio_cpu_shape_persists_host_quad(  # §SPEC_SPECIFICATI
     assert params.compute_mib == 316
     assert params.source == "fit-estimate"
     assert params.shape == "--n-gpu-layers 0"
-    # persisted under the same shape → a later call reuses it unchanged
     again = model.vram.fit_params_static(stub, cache_type="q8_0",
                                          llama_args="--n-gpu-layers 0",
                                          allow_cpu=True)
@@ -296,10 +293,6 @@ def _stub_fit_run(tmp_path):
     return str(stub)
 
 
-
-
-
-
 def test_parse_spill_mib_host_kv_is_spill():  # §SPEC_SPECIFICATION_ALLOCATION_CPU
     """Host KV = the capacity-spill signature; structural CPU-mapped
     weights (<= 2 GiB) and host compute/output staging are not spill."""
@@ -346,7 +339,6 @@ def test_parse_spill_mib_clean_log_is_zero():  # §SPEC_SPECIFICATION_ALLOCATION
     assert parse_spill_mib(text) == 0.0
 
 
-
 def _stub_server(tmp_path, body: str) -> str:
     path = tmp_path / "stub-measure-server.sh"
     path.write_text("#!/bin/sh\n" + body)
@@ -382,7 +374,7 @@ def test_run_measure_server_ok_and_child_dead(make_model, tmp_path, guard_env): 
                        .read_text().splitlines()[-1])
     assert entry["outcome"] == "ok" and entry["pid"]
     with pytest.raises(ProcessLookupError):
-        os.killpg(entry["pid"], 0)  # our child died with its measurement
+        os.killpg(entry["pid"], 0)
 
 
 def test_run_measure_server_rejects_spill(make_model, tmp_path, guard_env):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
@@ -402,7 +394,6 @@ def test_run_measure_server_refused_beside_processes(make_model, tmp_path,  # §
                         lambda: ["123 jk /x/llama-server -m y"])
     monkeypatch.setenv("LLAMA_PACKER_CACHE_DIR", str(tmp_path / "cache"))
     model = make_model("a")
-    # A nonexistent binary proves the refusal happened before any spawn.
     assert model.vram._run_measure_server(
         str(tmp_path / "never-spawned"), "q8_0", 8192, 1, "") is None
     entry = json.loads((tmp_path / "cache" / "measure-journal.jsonl")
@@ -415,7 +406,7 @@ def test_run_measure_server_stall_abandons_quickly(make_model, tmp_path,  # §SP
     model = make_model("a")
     stub = _stub_server(tmp_path, "echo starting\nexec sleep 60\n")
     buffers = model.vram._run_measure_server(stub, "q8_0", 8192, 1, "")
-    assert buffers is None  # well under _MEASURE_TIMEOUT_S
+    assert buffers is None
     entry = json.loads((guard_env / "measure-journal.jsonl")
                        .read_text().splitlines()[-1])
     assert entry["outcome"] == "stall"
@@ -432,13 +423,9 @@ def test_run_measure_server_exit_detected(make_model, tmp_path, guard_env):  # �
     assert entry["outcome"] == "exited"
 
 
-
-
 def test_solve_context_fits_design(make_model, fit_params_block):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     model = make_model("a", **{"derived": fit_params_block})
     ctx = model.vram.solve_context(32768, fit_bin="unused")
-    # available = 32768 - 2048 = 30720; remaining = 30720 - 10000 - 1000 = 19720
-    # design cost = (0.5*32768 + 0) * 1 = 16384 <= 19720 -> design context
     assert ctx == 32768
 
 
@@ -447,20 +434,15 @@ def test_solve_context_scales_down_and_rounds(make_model):  # §SPEC_SPECIFICATI
           "compute_mib": 1000, "cache_type": "q8_0", "source": "llama-server", "shape": ""}
     model = make_model("b", **{"derived": fm})
     ctx = model.vram.solve_context(32768, fit_bin="unused")
-    # remaining = 30720 - 26000 = 4720; X = 4720/(0.5*1) = 9440 -> rounded 8192
     assert ctx == 8192
 
 
 def test_solve_context_slot_mib_charged_per_slot(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_FORMULA
-    # A nonzero D is charged once per slot: at p=2 the KV pool doubles AND
-    # the slot cost doubles, so the affordable per-slot context shrinks.
     fm = {"model_mib": 25000, "kv_per_token_mib": 0.5, "slot_mib": 300.0,
           "compute_mib": 1000, "cache_type": "q8_0", "source": "llama-server", "shape": ""}
     model = make_model("b2", **{"derived": fm})
     p1 = model.vram.solve_context(32768, fit_bin="unused", parallel=1)
     p2 = model.vram.solve_context(32768, fit_bin="unused", parallel=2)
-    # p=1: X = (4720 - 300)/0.5 = 8840 -> 8192
-    # p=2: X = (4720 - 600)/(0.5*2) = 4120 -> 4096
     assert p1 == 8192
     assert p2 == 4096
 
@@ -478,10 +460,9 @@ def test_solve_context_floors_at_min(make_model, caplog):  # §SPEC_SPECIFICATIO
     # the verdict (the model cannot load — the planner disables it).
     msg = next(r.message for r in caplog.records
                if "need" in r.message and "budget" in r.message)
-    assert "32000" in msg         # needs MiB
-    assert "30656" in msg         # budgeted MiB (32768 - 1088 - 1024)
+    assert "32000" in msg
+    assert "30656" in msg
     assert "cannot load" in msg
-    # The budget verdict is recorded for the planner's gating check.
     assert model.vram.over_budget_reason is not None
     assert "32000" in model.vram.over_budget_reason
     assert model.vram.vram_squeezed is False
@@ -507,7 +488,6 @@ def test_solve_context_never_reports_a_context_it_cannot_afford(make_model,  # �
           "cache_type": "q8_0", "shape": ""}
     model = make_model("tight", **{"derived": fm})
 
-    # 24576 - reserve(2048) - weights(20471) - compute(1174) leaves ~883 MiB.
     with caplog.at_level(logging.WARNING):
         ctx = model.vram.solve_context(24576, fit_bin="unused", spare_mb=0,
                                   parallel=4, design_ctx=202752)
@@ -532,11 +512,7 @@ def test_solve_context_serves_normally_when_the_minimum_is_reachable(make_model)
 def test_solve_context_applies_spare(make_model, fit_params_block):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
     model = make_model("d", **{"derived": fit_params_block})
     ctx = model.vram.solve_context(32768, fit_bin="unused", spare_mb=3072)
-    # available = 32768 - 2048 - 3072 = 27648; remaining = 27648-11000 = 16648
-    # design cost = 16384 <= 16648 -> design still fits
     assert ctx == 32768
-
-
 
 
 def test_solve_context_over_budget_when_available_nonpositive(make_model, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
@@ -555,15 +531,11 @@ def test_solve_context_over_budget_when_available_nonpositive(make_model, caplog
 
 
 def test_solve_context_squeezed_flag_when_design_does_not_fit(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
-    # Weights fit but the full 32768 design context does not: the solve
-    # falls back smaller and flags the squeeze for the description note.
     fm = {"model_mib": 32000, "kv_per_token_mib": 0.5, "slot_mib": 0.0,
           "compute_mib": 100, "cache_type": "q8_0",
           "source": "llama-server", "shape": ""}
     model = make_model("sq", **{"derived": fm})
     ctx = model.vram.solve_context(49152, fit_bin="unused", spare_mb=0)
-    # available = 47104; remaining = 47104 - 32100 = 15004
-    # design cost = 16384 > 15004 -> squeezed; not over budget.
     assert ctx < 32768
     assert model.vram.over_budget_reason is None
     assert model.vram.vram_squeezed is True
@@ -620,10 +592,7 @@ def test_solve_context_takes_the_resolved_reserve(make_model):  # §SPEC_SPECIFI
     assert margined == 24576
 
 
-
-
 def test_shape_key_strips_only_known_logging_flags():  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
-    # is the single decision point for what counts as a VRAM shape change.
     assert vram.shape_key("--flash-attn on -lv 5") == "--flash-attn on"
     assert vram.shape_key("-lv 5 --log-file x.log --flash-attn on") == \
         "--flash-attn on"
@@ -632,7 +601,6 @@ def test_shape_key_strips_only_known_logging_flags():  # §SPEC_SPECIFICATION_MA
     # Unknown flags are kept: a new memory-relevant flag is never ignored.
     assert vram.shape_key("--new-memory-flag on -lv 5") == \
         "--new-memory-flag on"
-    # Quoted values survive the stamp round trip.
     quoted = vram.shape_key('--foo "a b" --flash-attn on')
     assert shlex.split(quoted) == ['--foo', 'a b', '--flash-attn', 'on']
 
@@ -656,13 +624,10 @@ def test_derived_block_reused_when_only_logging_flag_changes(  # §SPEC_SPECIFIC
     assert plain is verbose
     assert plain.shape == "--flash-attn on"
     assert len(seen) == 1
-    # A real memory flag still re-measures.
     changed = vb.fit_params_static("unused",
                                    llama_args="--flash-attn off -lv 5")
     assert changed is not plain
     assert len(seen) == 2
-
-
 
 
 def test_solve_context_unestimable_falls_back_to_design(make_model, caplog):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
@@ -678,14 +643,12 @@ def test_solve_context_unestimable_falls_back_to_design(make_model, caplog):  # 
     assert ctx == 32768
     assert model.vram.unestimated_reason is not None
     failed = [r.message for r in caplog.records if "probe failed" in r.message]
-    # device, the model, the probe's exit code, the guess, and how to diagnose.
     assert len(failed) == 1
     assert failed[0] == (
         "GPU0 probe failed for ue: fit-params -> 1: CUDA error: OOM; "
         "serving at 32k context (no VRAM estimate). Check fit-params logs in "
         "~/.cache/llama-packer/fit-params-failures/ or run "
         "`llama-packer --check -V`")
-    # The warning is deduped: a repeat solve logs it once.
     model.vram.solve_context(32768, fit_bin="unused")
     assert sum("probe failed" in r.message for r in caplog.records) == 1
 
@@ -709,13 +672,10 @@ def test_fit_params_undecodable_output_returns_none(make_model, monkeypatch,  # 
 
 
 def test_solve_context_vllm_no_estimate_returns_design(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_SOLVE
-    # vLLM model with no estimator and no local safetensors: graceful fallback.
     model = make_model("f", backend="vllm", hf_repo="org/model",
                        context_length=65536)
     ctx = model.vram.solve_context(32768, fit_bin="unused")
     assert ctx == 65536
-
-
 
 
 def test_fit_params_static_derives_affine_pair(make_model, monkeypatch):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
@@ -730,7 +690,6 @@ def test_fit_params_static_derives_affine_pair(make_model, monkeypatch):  # §SP
     fp = model.vram.fit_params_static("/bin/fit", cache_type="q8_0")
     assert fp is not None
     assert fp.source == "fit-estimate"
-    # v3 block persisted with the calibrated estimate
     block = model.measured_block()
     assert block["kv_per_token_mib"] == 0.0332
     assert block["slot_mib"] == 448.25
@@ -745,8 +704,6 @@ def test_fit_params_static_measure_failure_uses_transient_fit_params(  # §SPEC_
 
     def fake_fit_params(*, fit_bin, fit_ctx, cache_type, parallel,
                         model_path=None, label=None, llama_args=""):
-        # The KV pool line carries the per-slot cost (SWA ring / RS cells)
-        # exactly as the real -lv 5 log does.
         return {"model": 18114, "context": 500, "compute": 505,
                 "kv": c_true * fit_ctx + d_true * parallel,
                 "rs": 0.0, "rs_cells": 0}
@@ -767,7 +724,6 @@ def test_fit_params_static_vram_mib_prediction(make_model, fit_params_block):  #
     """The persisted constants predict memory for any (context, slots)."""
     model = make_model("pred", **{"derived": fit_params_block})
     fp = model.vram.fit_params_static("unused")
-    # model + compute + c*pool + p*D
     assert fp.vram_mib(ctx_per_slot=8192, parallel=4) == int(
         10000 + 1000 + 0.5 * (8192 * 4) + 0.0 * 4)
 
@@ -776,8 +732,6 @@ def test_fit_params_static_pair_failure_falls_back(make_model, monkeypatch):  # 
     model = make_model("pf", **{"derived": None})
     monkeypatch.setattr(model.vram, "fit_params", lambda *a, **k: None)
     assert model.vram.fit_params_static("/bin/fit") is None
-
-
 
 
 def test_legacy_block_stale_and_rewritten(make_model, fit_params_block):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
@@ -789,16 +743,14 @@ def test_legacy_block_stale_and_rewritten(make_model, fit_params_block):  # §SP
     model = make_model("lg", **{"fit-params": legacy})
     # The pre-affine block cannot be decomposed into (c, D): stale.
     assert model.vram.saved_for("q8_0") is None
-    assert model.vram.fit_params_static("unused") is None  # binary unusable
+    assert model.vram.fit_params_static("unused") is None
 
 
 def test_fit_params_static_cache_type_mismatch_remeasures(  # §SPEC_SPECIFICATION_CACHETYPE
         make_model, fit_params_block):
     model = make_model("s", **{"derived": fit_params_block})
     assert model.vram.fit_params_static("unused", cache_type="q8_0") is not None
-    # A different cache type has no readable block and no binary: None.
     assert model.vram.fit_params_static("unused", cache_type="f16") is None
-
 
 
 def _vision(make_model, tmp_path, stem, fit, **extra):
@@ -824,8 +776,6 @@ def test_solve_context_image_floor_raises_ctx(make_model, tmp_path):  # §SPEC_S
     model = _vision(make_model, tmp_path, "i", fit, image_max_tokens=7500)
     ctx = model.view_for(True).vram.solve_context(
         32768, fit_bin="unused", include_mmproj=True)
-    # remaining = 30720 - 26000 - mmproj(0 + 150) = 4570; affordable 9140
-    # tokens; rounded ctx 8192 -> raised to 7500 + 1024 reserve = 8524
     assert ctx == 8524
 
 
@@ -839,7 +789,6 @@ def test_solve_context_image_floor_unaffordable_warns(make_model, tmp_path, capl
     with caplog.at_level(logging.WARNING):
         ctx = model.view_for(True).vram.solve_context(
             32768, fit_bin="unused", include_mmproj=True)
-    # floor 16384 > affordable 11060: ctx raised to what fits, warning
     assert ctx == 11060
     assert any("large images may still not fit" in r.message
                for r in caplog.records)
@@ -937,7 +886,7 @@ def test_min_image_megapixels_too_large_warns(make_model, tmp_path, caplog):  # 
     import logging
     model = _vision_geom(make_model, tmp_path, "i", _FIT,
                          min_image_megapixels=20, image_max_tokens=16384)
-    assert model.min_image_tokens == 19531          # 20 MP at 1024 px/token
+    assert model.min_image_tokens == 19531
     with caplog.at_level(logging.WARNING):
         model.image_budget_warnings()
     assert any("above image_max_tokens" in r.message for r in caplog.records)
@@ -957,11 +906,9 @@ def test_min_image_megapixels_zero_allows_shedding(make_model, tmp_path, caplog)
     assert any("vision is not required" in r.message for r in caplog.records)
 
 
-
-
 def test_measure_affine_trio_small_design_exact(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     model = make_model("t", context_length=6144)
-    pools = {6144: 400.0, 3072: 220.0}  # 180 MiB linear over 3072 tokens
+    pools = {6144: 400.0, 3072: 220.0}
 
     def fake_fit_params(*, fit_bin="", fit_ctx=0, cache_type="q8_0",
                         parallel=1, llama_args="", **kw):
@@ -981,7 +928,7 @@ def test_measure_affine_trio_sub4k_design_still_measures(make_model):  # §SPEC_
     """Even a sub-4k design (an error or a testcase for text models) now
     measures exactly instead of returning None — no per-run retry tax."""
     model = make_model("t", context_length=4096)
-    pools = {4096: 300.0, 2048: 200.0}  # 100 MiB over 2048 tokens
+    pools = {4096: 300.0, 2048: 200.0}
 
     def fake_fit_params(*, fit_bin="", fit_ctx=0, cache_type="q8_0",
                         parallel=1, llama_args="", **kw):
@@ -1032,10 +979,9 @@ def test_design_context_sub4k_text_warns(make_model, caplog):  # §SPEC_SPECIFIC
     m = make_model("tiny", context_length=2048)
     with caplog.at_level(logging.WARNING):
         assert m.design_context == 2048
-        assert m.design_context == 2048  # second read: no repeat
+        assert m.design_context == 2048
     notes = [r for r in caplog.records if "sub-4k" in r.message]
     assert len(notes) == 1
-    # embed/rerank models are legitimate at small contexts: no note
     e = make_model("emb", role="embeddings", context_length=2048)
     with caplog.at_level(logging.WARNING):
         assert e.design_context == 2048
@@ -1043,12 +989,9 @@ def test_design_context_sub4k_text_warns(make_model, caplog):  # §SPEC_SPECIFIC
                 and "emb" in r.message]
 
 
-
-
 def test_vram_mb_pin_is_authoritative(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT
     model = make_model("s", backend="whisper-server", vram_mb=1280,
                        context_length=8192)
-    # Pinned: the pin IS the sizing — weights, zero KV terms, zero compute.
     assert model.vram.effective_static("unused") == (1280, 0.0, 0.0, 0)
 
 
@@ -1056,15 +999,12 @@ def test_vram_mb_pin_invalid_ignored(make_model):  # §SPEC_SPECIFICATION_MANAGE
     model = make_model("s", backend="whisper-server", vram_mb="big",
                        context_length=8192)
     quad = model.vram.effective_static("unused")
-    # Falls back to file size (dummy bytes -> 0 MB) + whisper compute buffer.
     assert quad[0] == 0 and quad[1] == 0.0 and quad[2] == 0.0
-    assert quad[3] == 100  # _WHISPER_COMPUTE_MB
+    assert quad[3] == 100
 
 
 def test_whisper_fixed_compute_is_small(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT
     model = make_model("s", backend="whisper-server", context_length=8192)
-    # Measured on Vulkan (nemo-speech): footprint ~= sum of files, so the
-    # per-model buffer is small — not the 512 MB sd-server constant.
     quad = model.vram.effective_static("unused")
     assert quad[3] == 100
 
@@ -1112,7 +1052,6 @@ def test_sidecar_ceiling_is_a_min_not_a_fixed_cap(make_model):  # §SPEC_SPECIFI
 
 
 def test_serve_measurement_mirrors_draft_at_any_parallel(make_model):  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
-    # probe keeps a dflash/dspark draft at every slot count, as emitted.
     model = make_model("m", mtp=True, mtp_spec_type="draft-dspark")
     assert "--spec-type" in model.vram._mtp_measure_flags()
 

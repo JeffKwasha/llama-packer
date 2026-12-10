@@ -24,12 +24,9 @@ def _stub_vram(m):
     return m
 
 
-
 @pytest.mark.parametrize("role", ["t2s", "s2t", "image"])
 def test_filter_supported_rejects_audio_image_roles_on_llama_server(  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
         make_model, caplog, role):
-    # Non-chat roles are rejected before they can reach llama-server (via the
-    # engine's role set).  The audible contract is rejection + an error log.
     m = make_model("m", role=role, backend="llama-server")
     with caplog.at_level("ERROR"):
         out = writer._filter_supported([m], "q8_0")
@@ -40,7 +37,6 @@ def test_filter_supported_rejects_audio_image_roles_on_llama_server(  # §ARCHIT
 def test_filter_supported_allows_role_on_matching_backend(make_model):  # §ARCHITECTURE_ARCHITECTURE_OWNERSHIP
     m = _stub_vram(make_model("m", role="t2s", backend="audio-cpp"))
     assert writer._filter_supported([m], "q8_0") != []
-
 
 
 def test_audio_cpp_invalid_backend_falls_back_to_cpu(make_model, caplog):  # §AUDIO_CPP_BACKEND
@@ -58,9 +54,8 @@ def test_audio_cpp_non_mapping_block_is_ignored(make_model, caplog):  # §AUDIO_
     with caplog.at_level("WARNING"):
         cmd, _ = get_backend("audio-cpp").build_cmd(
             m, 0, 1, "q8_0", {"audio_cpp_bin": "x"})
-    assert '"task":"tts"' in cmd          # defaults still applied
+    assert '"task":"tts"' in cmd
     assert caplog.text
-
 
 
 def test_vllm_explicit_container_args_replace_default_device_flags(make_model):  # §VLLM_BACKEND_DOCKER_PODMAN
@@ -70,8 +65,7 @@ def test_vllm_explicit_container_args_replace_default_device_flags(make_model): 
         {"vllm_image": "img", "vllm_bin": "vllm",
          "container_args": "--device /dev/custom"})
     assert "--device /dev/custom" in cmd
-    assert "--shm-size" not in cmd        # default args fully replaced
-
+    assert "--shm-size" not in cmd
 
 
 def test_macros_root_models_yaml_named_after_root(tmp_path):  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MACROS
@@ -95,4 +89,4 @@ def test_macros_apply_whitespace_only_is_identity():  # §PROFILES_AUTHORING_PRO
 def test_parse_mem_mb_kilobyte_unit():  # §SPEC_SPECIFICATION_MANAGEMENT
     from llama_packer import utils
     assert utils.parse_mem_mb("2048k") == 2
-    assert utils.parse_mem_mb("64k") == 1          # floor at 1 MiB
+    assert utils.parse_mem_mb("64k") == 1

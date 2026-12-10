@@ -56,7 +56,7 @@ _PROFILE_KEYS = utils.SAMPLING_KEYS | {
 _TASK_KEYS = {
     "endpoint", "intent", "device", "min_context", "max_context",
     "min_parallel", "parallel_power", "ttl", "require", "keep", "sacrifice",
-    "role",  # retired; accepted with a warning for old files
+    "role",
     "short",
 }
 _MATRIX_KEYS = {
@@ -367,7 +367,6 @@ class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
             return _MEMORY_MARGIN_MIB
         return utils.parse_mem_mb(str(raw), 0, require_unit=True)
 
-    # ── fleet-wide defaults ──
 
     @property
     def default_cache_type(self) -> str:
@@ -437,7 +436,6 @@ class Profiles:  # §PROFILES_AUTHORING_PROFILES_YAML
         raw = self._cfg.get("llama_server")
         return dict(raw) if isinstance(raw, dict) else {}
 
-    # ── per-model selection ──
 
     def matched_for(self, model) -> list[tuple[str, dict]]:
         """(name, resolved-profile) pairs this model allows.

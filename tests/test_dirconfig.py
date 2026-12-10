@@ -39,10 +39,7 @@ def _discover(root, profiles_cfg=None):
     return Model.from_dir(root, generate_stubs=False, stack=stack)
 
 
-
 def test_defaults_inherit_inner_beats_outer_beats_sidecar(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
-    # directory's defaults are inherited inner > outer, and the sidecar's
-    # own key wins over both.
     root = tmp_path / "models"
     sub = root / "chat" / "qwen3"
     sub.mkdir(parents=True)
@@ -50,10 +47,9 @@ def test_defaults_inherit_inner_beats_outer_beats_sidecar(tmp_path):  # §SPEC_S
         "defaults:\n  context_length: 8192\n  backend: llama-server\n")
     (sub / "models.yaml").write_text(
         "defaults:\n  context_length: 16384\n")
-    # Sidecar wins over both; the other key is inherited from chat/ level.
     (sub / "m.gguf").write_bytes(b"x")
     (sub / "m.md").write_text(_sidecar("M", "context_length: 32768\n"))
-    (root / "chat" / "plain.gguf").write_bytes(b"x")  # stub gets defaults too
+    (root / "chat" / "plain.gguf").write_bytes(b"x")
 
     models = Model.from_dir(root, generate_stubs=True)
     by_stem = {m.stem: m for m in models}
@@ -68,7 +64,6 @@ def test_forbidden_default_keys_rejected(tmp_path):  # §SPEC_SPECIFICATION_RULE
     (d / "models.yaml").write_text("defaults:\n  name: evil\n")
     with pytest.raises(SystemExit, match="per-model"):
         load_dir_config(d)
-
 
 
 def _pair_in(tmp_path, rel: str):
@@ -109,7 +104,6 @@ def test_inner_scope_and_global_precedence(tmp_path):  # §SPEC_SPECIFICATION_RU
     _pair_in(qwen, "chat/qwen3/a.md")
 
     m = next(m for m in _discover(root, global_profiles) if m.stem == "a")
-    # Inner scope beats global; untouched global keys still land.
     assert m.frontmatter["chat_template"] == "inner.jinja"
     assert m.frontmatter["cli_args"] == "--seed 7"
 
@@ -136,14 +130,12 @@ def test_malformed_scoped_rule_names_models_yaml(tmp_path):  # §SPEC_SPECIFICAT
     d = tmp_path / "chat"
     d.mkdir()
     (d / "models.yaml").write_text(
-        "overrides:\n  - chat_template: a.jinja\n")  # missing 'when'
+        "overrides:\n  - chat_template: a.jinja\n")
     with pytest.raises(SystemExit, match="models.yaml"):
         _discover(tmp_path)
 
 
 def test_defaults_and_rules_both_support_mmproj_false(tmp_path):  # §SPEC_SPECIFICATION_RULES_MODELS_YAML
-    # The same key works at both precedence levels via the same engine:
-    # directory defaults and pattern rules both disable the vision companion.
     root = tmp_path / "models"
     for sub in ("d", "r"):
         (root / "vision" / sub).mkdir(parents=True)
@@ -160,21 +152,15 @@ def test_defaults_and_rules_both_support_mmproj_false(tmp_path):  # §SPEC_SPECI
     assert by_stem["r"].mmproj is None
 
 
-
 def test_emit_config_duplicate_id_raises(make_model):  # §SPEC_SPECIFICATION_FORMAT
-    # sidecars that slug to the same id are a duplicate, and the run
-    # stops.
     from llama_packer.writer import emit_config
 
-    # template_id is slug of sidecar stem (not name). Two different stems that
-    # slug to the same id are "my model" and "my-model" -> both "my-model".
     a = make_model("my model", name="My Model")
-    b = make_model("my-model", name="my-model!")  # same slug as "my model"
+    b = make_model("my-model", name="my-model!")
 
     class P:
         pass
 
-    # Build entries directly through emit_config with one variant each.
     from llama_packer.writer import Variant
     v = Variant(parallel=1, cache_type="q8_0", spare_mb=0,
                 profiles_group=[("default", {})], ctx_size=4096,

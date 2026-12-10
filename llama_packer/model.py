@@ -482,7 +482,7 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
         property access, so one physical read serves every claimant.
         Returns None when the file does not exist.
         """
-        _ = finder  # reserved: finder-scoped registries if ever needed
+        _ = finder
         p = utils.smart_resolve(Path(path))
         try:
             st = os.stat(p)
@@ -520,8 +520,8 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
         inst._view_on = None
         inst._is_view = False
         inst._override_error = None
-        inst._file = inst  # canonical: a file model is its own delegate
-        inst._header = None  # lazy parsed header (subclass fills on demand)
+        inst._file = inst
+        inst._header = None
         return inst
 
     @classmethod
@@ -594,7 +594,6 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
         "usage", "allow_mtp_shed",
         "image_min_tokens", "image_max_tokens",
         "min_image_megapixels", "image_output_reserve",
-        # vLLM recipe keys (rendered by the vllm / vllm-docker backends)
         "vllm_quantization", "moe_backend", "mamba", "tool_call_parser",
         "reasoning_parser",
         # Fixed-overhead VRAM pin (consumed by vram.py / writer.py)
@@ -622,7 +621,6 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
         # optional client-facing generation ceiling (writer clamps it to the
         # served window; absent = the window itself)
         "max_output_tokens",
-        # per-model calibration / quality metrics (kept for now, low signal)
         "quant_layout", "calibration_tokens", "top1_agreement_vs_bf16", "kld_vs_bf16",
     })
 
@@ -635,10 +633,10 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
         #: authored-key check must not treat the derived value as alien.
         self.sidecar_keys: frozenset[str] = frozenset(frontmatter)
         self.stem = md_path.stem
-        self._hf_home = hf_home  # HF cache root override for hub snapshot resolution
+        self._hf_home = hf_home
         self._finder = finder or default_finder()
-        self._vram: VramBudget | None = None  # lazy VRAM budget calculator
-        self._file: Model | None = None  # canonical file delegate (bound below)
+        self._vram: VramBudget | None = None
+        self._file: Model | None = None
         #: True for a model served without an authored sidecar (discovery
         #: materializes a stub).  Only these fall back to engine inference.
         self.stub = False
@@ -695,8 +693,8 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
         # Overlay keys from an mmproj mapping block (everything but `file`),
         # merged over the frontmatter when the companion is served.
         self.mmproj_overlay: dict = {}
-        self._view_on: Model | None = None  # cached companion-on view
-        self._is_view: bool = False  # True on copies returned by view_for
+        self._view_on: Model | None = None
+        self._is_view: bool = False
         # Register this sidecar↔weight claim globally so orphan detection can
         # ask Model.is_claimed(path) after the walk is complete.
         self.__class__._register(self)
@@ -725,10 +723,8 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
         # _resolve_ref/_resolve_hub_ref (parent, parent.parent, hub).
         search_dirs = [self.gguf_path.parent]
 
-        # --- mmproj ---
         mmproj_val = self.frontmatter.get("mmproj")
         if mmproj_val is False:
-            # Explicit disable
             self.mmproj = None
         elif isinstance(mmproj_val, dict):
             # Mapping block: `file` locates the companion; every other key
@@ -803,7 +799,6 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
             if self.hf_repo and not self.serves_endpoint(CHAT):
                 snap, _ = self._finder.snapshot_files(
                     self.hf_repo, self._hf_home)
-                # Auto only when model is inside its snapshot directory
                 if snap is not None and self.gguf_path.parent == snap:
                     def _strip_mmproj(stem: str) -> str:
                         base = re.split(r"[-_.]?mmproj.*", stem, flags=re.I)[0]
@@ -832,12 +827,9 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
                         logger.debug("mmproj: no snapshot mmproj prefix for %s in %s",
                                      self.stem, snap)
 
-        # --- MTP (speculative) ---
-        # Check frontmatter flags
         has_mtp = self.frontmatter.get("mtp")
         speculative = self.frontmatter.get("speculative")
         if has_mtp or (speculative and "mtp" in Path(_ref_name(speculative)).stem.lower()):
-            # Baked-in MTP or companion MTP
             if speculative:
                 companion = Model.from_ref(
                     speculative, anchors=search_dirs,
@@ -848,8 +840,7 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
                 else:
                     logger.warning("mtp: companion %s missing for %s", speculative, self.stem)
             else:
-                # Baked-in MTP (no separate file)
-                self.mtp = None  # baked-in, no separate file
+                self.mtp = None
 
         logger.info("model: %s (gguf=%s, mmproj=%s, mtp=%s)",
                     self.stem, self.gguf_path.name if self.gguf_path else self.hf_repo,
@@ -868,11 +859,10 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
         non-mmproj model file, it is used; if several, the sidecar must
         disambiguate with ``model: <filename>``.
         """
-        assert self.md_path is not None  # sidecar-bound resolution only
+        assert self.md_path is not None
         parent = self.md_path.parent
         anchors = [parent, parent.parent]
 
-        # 1. Check frontmatter `model` field
         file_ref = self.frontmatter.get("model")
         if file_ref:
             hit = Model.from_ref(file_ref, anchors=anchors,
@@ -902,7 +892,6 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
             snap, rels = self._finder.snapshot_files(
                 self.hf_repo, self._hf_home)
             if snap is not None:
-                # Collect non-mmproj candidates (mmproj/mtp are companions, not
                 # main models).
                 def _is_candidate(r: str) -> bool:
                     p = Path(r)
@@ -924,9 +913,7 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
                         f"(exact file in the snapshot, or a `Subdir/file` "
                         f"relative path, e.g. `ls {snap}`)"
                     )
-                # zero candidates – fall through to __init__ error (no file)
 
-        # 4. No model file found by any method
         return None
 
     def _resolve_ref(self, ref) -> Path | None:
@@ -935,7 +922,7 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
         Thin wrapper over :meth:`from_ref` (kept for compatibility).
         Returns an absolute path or None.
         """
-        assert self.md_path is not None  # sidecar-bound resolution only
+        assert self.md_path is not None
         parent = self.md_path.parent
         hit = Model.from_ref(ref, anchors=[parent, parent.parent],
                              hf_repo=self.hf_repo, hf_home=self._hf_home)
@@ -1116,7 +1103,6 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
         except OSError:
             return 0
 
-    # ── measured block: the single dynamically generated sidecar branch ──
 
     def measured_block(self) -> dict | None:
         """Machine-written ``derived:`` block (legacy names fall back).
@@ -1544,7 +1530,6 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
         v = self.frontmatter.get("vllm_image")
         return str(v) if v else None
 
-    # ── vLLM recipe keys (opt-in, verbatim; absent = let vLLM auto-detect) ──
 
     @property
     def vllm_quantization(self) -> str | None:
@@ -1899,7 +1884,6 @@ class Model:  # §SPEC_SPECIFICATION_SIDECARS
             if v is None or v == "" or (isinstance(v, (list, dict)) and len(v) == 0):
                 continue
             if k not in self.KNOWN_METADATA:
-                # difflib hint for likely typo
                 import difflib
                 close = difflib.get_close_matches(k, sorted(self.FIELDS | self.KNOWN_METADATA), n=1, cutoff=0.7)
                 hint = f" (did you mean {close[0]!r}?)" if close else ""

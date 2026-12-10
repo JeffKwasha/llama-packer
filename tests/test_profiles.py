@@ -12,7 +12,6 @@ from llama_packer.profiles import check_profiles, validate_profiles_keys
 
 
 def test_unknown_profiles_key_warns_with_a_hint(caplog):  # §PROFILES_AUTHORING_PROFILES_YAML
-    # nothing reads warns (with a near-miss hint) instead of doing nothing.
     log = logging.getLogger("t")
     with caplog.at_level(logging.WARNING):
         validate_profiles_keys({"override": [], "taks": {}}, log)
@@ -44,7 +43,6 @@ def test_check_profiles_names_every_nested_error():  # §PROFILES_AUTHORING_PROF
 
 
 def test_check_profiles_accepts_llama_server_bin():  # §LLAMA_SERVER_BACKEND_PROFILES_YAML
-    # llama_server.bin is the first tier for the llama.cpp binary.
     problems = check_profiles({
         "profiles": {"default": {}},
         "llama_server": {"bin": "/opt/llama/tools/llama-server"},
@@ -104,7 +102,6 @@ def test_check_mode_exits_before_discovery(tmp_path):  # §PROFILES_AUTHORING_PR
 
 
 def test_retired_set_placeholders_error():  # §PROFILES_AUTHORING_PROFILES_YAML_REFERENCE_MATRIX
-    # __CHAT_VARS__/__COLOAD_VARS__ placeholders are retired.
     problems = check_profiles({
         "profiles": {"default": {}},
         "matrix": {"sets": {"rag": "__CHAT_VARS__ & emb",

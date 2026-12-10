@@ -217,7 +217,6 @@ def _gguf_family(stem: str) -> str:
 
 @functools.lru_cache(maxsize=128)
 def get_model_size_mb(model_path: str) -> int:  # §SPEC_SPECIFICATION_SIDECARS
-    """Get model file size in MB."""
     return Path(model_path).stat().st_size // (1024 ** 2)
 
 
@@ -391,11 +390,11 @@ def find_bin_dir(version: str, base_dir: Path) -> str:  # §SPEC_SPECIFICATION_R
         env_path = Path(env)
         versions = get_available_versions(env_path)
         if not versions:
-            return env  # a flat binary directory
+            return env
         for directory in binary_search_dirs(env_path):
             build = directory / f"llama-b{versions[-1]}"
             if build.is_dir():
-                return str(build)  # a deployment root: its newest build
+                return str(build)
         return env
     if version == "latest":
         versions = get_available_versions(base_dir)
@@ -457,7 +456,6 @@ def write_stub_md(md_path: Path) -> None:  # §SPEC_SPECIFICATION_SIDECARS
 
 
 def _is_mtp_companion(stem: str) -> bool:
-    """Check if a GGUF file is an MTP companion (not a main model)."""
     s = stem.lower()
     return bool(re.search(r"(?:^mtp-|\.mtp$|-mtp$)", s))
 
@@ -556,7 +554,6 @@ _ST_DIFFUSION_MARKERS = (
     "cond_stage_model.", ".up_blocks.", ".down_blocks.", ".mid_block.",
 )
 
-# Safetensors tensor-name fragments of autoregressive / pooling text models.
 _ST_TEXT_MARKERS = (
     ".layers.", "self_attn", ".attention.", "k_proj", "embed_tokens",
     "lm_head", "encoder.layer", "transformer.h.", ".h.0.",

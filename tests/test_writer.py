@@ -23,7 +23,6 @@ def _entry(make_model, stem="m", backend="llama-server", **frontmatter):
 
 
 def test_cli_args_emitted_once(make_model):  # §LLAMA_SERVER_BACKEND_SHAPE
-    # plus the trailing frontmatter append).
     _, entry = _entry(make_model, cli_args="--seed 42")
     assert entry["cmd"].count("--seed 42") == 1
 
@@ -32,8 +31,6 @@ def test_chat_cmd_shape(make_model):  # §LLAMA_SERVER_BACKEND_SHAPE
     _, entry = _entry(make_model)
     cmd = entry["cmd"]
     assert cmd.startswith("/opt/llama-server --port ${PORT} -m ")
-    # GPU-served models rely on llama-server's "auto" default; only
-    # CPU-served models pin --n-gpu-layers 0.
     assert "--n-gpu-layers" not in cmd
     assert "--cache-type-k q8_0 --cache-type-v q8_0" in cmd
 
@@ -59,7 +56,6 @@ def test_capabilities_context_is_served_window(make_model):  # §SPEC_SPECIFICAT
 
 
 def test_sidecar_lowers_max_output_tokens(make_model):  # §SPEC_SPECIFICATION_METADATA
-    # generation ceiling below the served window.
     model = make_model("m", backend="llama-server", max_output_tokens=32768)
     _, entry = _build_entry(
         model, parallel=1, cache_type="q8_0",
@@ -71,7 +67,6 @@ def test_sidecar_lowers_max_output_tokens(make_model):  # §SPEC_SPECIFICATION_M
 
 
 def test_max_output_tokens_never_exceeds_the_served_window(make_model):  # §SPEC_SPECIFICATION_METADATA
-    # to the served window even when the sidecar asks for more.
     model = make_model("m", backend="llama-server", max_output_tokens=262144)
     _, entry = _build_entry(
         model, parallel=1, cache_type="q8_0",
@@ -83,8 +78,6 @@ def test_max_output_tokens_never_exceeds_the_served_window(make_model):  # §SPE
 
 
 def test_no_context_max_or_token_limits_when_nothing_is_folded(make_model):  # §SPEC_SPECIFICATION_METADATA
-    # At full design context there is no fold to report, and non-chat roles
-    # have no token-generation limits to advertise.
     model = make_model("m", backend="llama-server", role="embeddings")
     _, entry = _build_entry(
         model, parallel=1, cache_type="q8_0",
@@ -119,16 +112,10 @@ def test_vllm_docker_cmd(make_model):  # §VLLM_BACKEND_DOCKER_PODMAN
 
 
 def test_vllm_docker_lifecycle_fields(make_model):  # §VLLM_BACKEND_DOCKER_PODMAN
-    # Container backends get llama-swap's docker orchestration fields: cmdStop
-    # stops the container itself (a swap/unload would otherwise kill only the
-    # docker run client), unloadTimeout exceeds the stop grace, and the
-    # explicit proxy field (upstream: "the single most common configuration
-    # error" for containers).
     _, entry = _entry(make_model, "d", backend="vllm-docker", hf_repo="org/model")
     assert entry["cmdStop"] == "docker stop ${MODEL_ID}"
     assert entry["unloadTimeout"] == 30
     assert entry["proxy"] == "http://127.0.0.1:${PORT}"
-    # Managed (non-container, non-proxied) entries carry none of these.
     _, llama_entry = _entry(make_model, "l")
     assert "cmdStop" not in llama_entry
     assert "unloadTimeout" not in llama_entry
@@ -141,8 +128,6 @@ def test_embeddings_role_flags(make_model):  # §LLAMA_SERVER_BACKEND_FLAGS
 
 
 def test_embeddings_capability_is_advertised(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
-    # capabilities.embeddings, which llama-swap uses to class it; a chat entry
-    # does not claim it.
     _, entry = _entry(make_model, "e", role="embeddings")
     assert entry["capabilities"]["embeddings"] is True
     _, chat = _entry(make_model, "c", role="chat")
@@ -185,7 +170,6 @@ def test_chat_template_kwargs_exposed(make_model, tmp_path):  # §SPEC_SPECIFICA
 
 
 def test_image_token_metadata_exposed(make_model, tmp_path):  # §SPEC_SPECIFICATION_MANAGEMENT_SIDECARS
-    # Declared image token bounds flow to metadata (client-facing) and cmd.
     (tmp_path / "v-mmproj.gguf").write_bytes(b"mm")
     _, entry = _entry(make_model, "v",
                       mmproj={"file": "v-mmproj.gguf",
@@ -202,7 +186,6 @@ def test_build_config_skips_unsupported_and_emits(make_model, monkeypatch):  # �
 
     llama = make_model("chat", backend="llama-server", context_length=8192,
                        base_model="llama3")
-    # A vLLM backend with a local .gguf only is an unsupported format -> skipped.
     bad_vllm = make_model("bad", backend="vllm", context_length=8192)
 
     for m in (llama, bad_vllm):
@@ -218,8 +201,6 @@ def test_build_config_skips_unsupported_and_emits(make_model, monkeypatch):  # �
         fit_bin="unused", vram_total=48 * 1024, spare=None, max_context=None,
     )
     ids = list(config["models"])
-    # ids are <stem>[.<category>][.<flags>]; with no usage: tag and no
-    # served flags an entry is just the stem.
     assert "chat" in ids, ids
     assert not any(i.startswith("bad") for i in ids), ids
 
@@ -232,7 +213,7 @@ def test_build_config_filters_before_vram_passes(make_model, monkeypatch):  # §
 
     bad_vllm = make_model("bad", backend="vllm", mmproj="bad-mmproj.gguf")
     (bad_vllm.md_path.parent / "bad-mmproj.gguf").write_bytes(b"x")
-    bad_vllm.mmproj = bad_vllm  # companion present -> pre-pass engages
+    bad_vllm.mmproj = bad_vllm
     monkeypatch.setattr(
         bad_vllm.vram, "solve_context",
         lambda *a, **k: (_ for _ in ()).throw(AssertionError("filtered model reached solve_context")),
@@ -257,7 +238,6 @@ def test_build_config_disables_over_budget_model(make_model, monkeypatch):  # §
 
     huge = make_model("huge", backend="llama-server", context_length=8192,
                       base_model="llama3")
-    # 50G weights on a 48G card: remaining < 0 in solve_context.
     monkeypatch.setattr(
         huge.vram, "effective_static",
         lambda *a, **k: (50000, 0.5, 0.0, 100),
@@ -275,8 +255,6 @@ def test_build_config_disables_over_budget_model(make_model, monkeypatch):  # §
 
 
 def test_sidecar_cache_type_drives_cmd(make_model, monkeypatch):  # §SPEC_SPECIFICATION_CACHETYPE
-    # A sidecar cache_type overrides the profile default for both the emitted
-    # flags and the VRAM calc (which the grouped cache_type threads through).
     from llama_packer.writer import build_config
 
     m = make_model("chat", backend="llama-server", context_length=8192,
@@ -321,7 +299,6 @@ def _entry_of(model):
 
 
 def test_image_is_input_only(make_model, tmp_path):  # §LLAMA_SWAP_THEM_CAPABILITIES
-    # showed llama-swap's "Image Gen" and "Img→Img" badges.
     (tmp_path / "v-mmproj.gguf").write_bytes(b"x")
     model = make_model("v", mmproj="v-mmproj.gguf", capabilities=["image"])
     caps = _entry_of(model)["capabilities"]
@@ -330,7 +307,6 @@ def test_image_is_input_only(make_model, tmp_path):  # §LLAMA_SWAP_THEM_CAPABIL
 
 
 def test_vision_capability_removed(make_model, caplog):  # §LLAMA_SWAP_THEM_CAPABILITIES
-    # `vision` is not a llama-swap modality: it errors and adds no badge.
     model = make_model("v", capabilities=["vision"])
     with caplog.at_level(logging.ERROR, logger="llama_packer.writer"):
         _filter_supported([model], "q8_0")
@@ -354,13 +330,11 @@ def test_mmproj_capability_check_is_role_agnostic(make_model, tmp_path, caplog):
         warnings[role] = [r.message for r in caplog.records
                           if "mmproj companion present" in r.message]
     assert len(warnings["embeddings"]) == len(warnings["my_custom_role"]) == 1
-    # The only difference is the model stem in the message.
     strip = lambda m: m.split(": ", 1)[1]
     assert strip(warnings["embeddings"][0]) == strip(warnings["my_custom_role"][0])
 
 
 def test_video_is_input_only(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
-    # video input without a video-generating arch stays input-only.
     caps = _entry_of(make_model("d", capabilities=["video"]))["capabilities"]
     assert caps["in"] == ["text", "video"]
     assert caps["out"] == ["text"]
@@ -415,7 +389,6 @@ def test_image_without_mmproj_no_warning(make_model, caplog):  # §ARCHITECTURE_
 
 
 def test_audio_capability_is_input_only(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
-    # audio → Transcription badge only; Speech requires an explicit output.
     caps = _entry_of(make_model("a", capabilities=["audio"]))["capabilities"]
     assert caps["in"] == ["text", "audio"]
     assert caps["out"] == ["text"]
@@ -447,8 +420,6 @@ def test_dropped_mmproj_removes_image_input_not_output(make_model, tmp_path):  #
     assert caps["out"] == ["text"]
 
 
-
-
 def test_s2t_role_is_audio_in_text_out(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
     model = make_model("w", role="s2t")
     caps = _entry_of(model)["capabilities"]
@@ -471,7 +442,6 @@ def test_chat_models_still_have_no_proxy_fields(make_model):  # §LLAMA_SWAP_THE
     assert "checkEndpoint" not in entry
 
 
-
 def test_t2s_role_is_text_in_audio_out(make_model):  # §LLAMA_SWAP_THEM_CAPABILITIES
     model = make_model("k", role="t2s")
     caps = _entry_of(model)["capabilities"]
@@ -480,8 +450,6 @@ def test_t2s_role_is_text_in_audio_out(make_model):  # §LLAMA_SWAP_THEM_CAPABIL
 
 
 def test_audio_cpp_entry_proxy_and_health(make_model):  # §AUDIO_CPP_BACKEND_ENTRY
-    # audio.cpp is a proxied HTTP service: llama-swap needs proxy + its own
-    # health path (/health), unlike sd-server/whisper-server which answer "/".
     model = make_model("a", role="t2s", backend="audio-cpp")
     _, entry = _build_entry(
         model, parallel=1, cache_type="q8_0",
@@ -494,8 +462,7 @@ def test_audio_cpp_entry_proxy_and_health(make_model):  # §AUDIO_CPP_BACKEND_EN
     assert entry["capabilities"]["in"] == ["text"]
     assert entry["capabilities"]["out"] == ["audio"]
     assert entry["cmd"].startswith("sh -c ")
-    assert "\n" in entry["cmd"]  # heredoc newlines survive emit (_strip_repeat_ws)
-
+    assert "\n" in entry["cmd"]
 
 
 def test_emitted_config_plain_is_a_plain_dict():  # §ARCHITECTURE_ARCHITECTURE_OWNS
@@ -506,7 +473,6 @@ def test_emitted_config_plain_is_a_plain_dict():  # §ARCHITECTURE_ARCHITECTURE_
     plain = ec.plain()
     assert type(plain) is dict
     assert plain == {"models": {"m": {"cmd": "x"}}}
-    # Build-time metadata is not part of the serialized document.
     assert ec.entry_ids_by_stem == {"m": ["m"]}
 
 
@@ -537,7 +503,6 @@ def test_write_yaml_accepts_plain_dict(tmp_path):  # §SPEC_SPECIFICATION_FORMAT
 
 
 def test_write_yaml_preserves_heredoc_newlines(tmp_path, make_model):  # §SPEC_SPECIFICATION_FORMAT_WRITEYAML
-    # newlines intact — PyYAML's default folded style collapses them.
     import yaml
 
     from llama_packer.backends import get_backend
@@ -602,8 +567,6 @@ def test_overallocation_guard_is_quiet_when_the_plan_is_sane(make_model,  # §SP
         )
     assert "invariant violated" not in caplog.text
     assert config["models"], "a sane model was dropped"
-
-
 
 
 def test_audio_entry_id_matches_the_id_the_engine_validates(make_model):  # §AUDIO_CPP_BACKEND_ENTRY

@@ -11,7 +11,6 @@ from llama_packer import utils
 from llama_packer.writer import _build_mode_params
 
 
-
 def test_merge_scalars_upper_wins():  # §SPEC_SPECIFICATION_RULES_RULE
     assert utils.merge_layer({"a": 1, "b": 2}, {"b": 3}) == {"a": 1, "b": 3}
 
@@ -33,7 +32,6 @@ def test_merge_list_removal_syntax():  # §SPEC_SPECIFICATION_RULES_RULE
     assert utils.merge_layer({"capabilities": ["tools", "image"]},
                              {"capabilities": ["-image"]}) == {
         "capabilities": ["tools"]}
-    # Removing an absent item is a no-op.
     assert utils.merge_layer({"capabilities": ["tools"]},
                              {"capabilities": ["-image"]}) == {
         "capabilities": ["tools"]}
@@ -42,7 +40,6 @@ def test_merge_list_removal_syntax():  # §SPEC_SPECIFICATION_RULES_RULE
 def test_merge_none_deletes():  # §SPEC_SPECIFICATION_RULES_RULE
     assert utils.merge_layer({"top_p": 0.9, "temperature": 0.5},
                              {"top_p": None}) == {"temperature": 0.5}
-    # Deleting a missing key is a no-op.
     assert utils.merge_layer({"a": 1}, {"b": None}) == {"a": 1}
 
 
@@ -86,11 +83,9 @@ def test_merge_does_not_alias_inputs():  # §SPEC_SPECIFICATION_RULES_RULE
 
 
 def test_resolve_params_none_deletes():  # §SPEC_SPECIFICATION_RULES_RULE
-    # profiles: coding: {top_p: None} drops the inherited top_p outright.
     assert utils.resolve_params({"top_p": None, "temperature": 0.2},
                                 {"top_p": 0.9, "temperature": 0.5}) == {
         "temperature": 0.2}
-
 
 
 def test_scope_defaults_lists_append():  # §SPEC_SPECIFICATION_RULES_RULE
@@ -119,7 +114,6 @@ def test_scope_rules_append_and_delete(make_model):  # §SPEC_SPECIFICATION_RULE
     stack.pop()
 
 
-
 def test_sidecar_mode_inherits_profile_keys(make_model):  # §SPEC_SPECIFICATION_MODES
     """A single declared mode is the default, keyed by the bare model id."""
     m = make_model("m", modes={"coding": {"temperature": 0.2}})
@@ -131,7 +125,6 @@ def test_sidecar_mode_inherits_profile_keys(make_model):  # §SPEC_SPECIFICATION
 
 
 def test_sidecar_mode_falls_back_to_defaults(make_model):  # §SPEC_SPECIFICATION_MODES
-    # No same-named profile: layer over the fleet defaults.
     m = make_model("m", modes={"custom": {"temperature": 0.3},
                                "other": {"temperature": 0.4}})
     group = [("other", {"temperature": 0.7})]
@@ -148,7 +141,6 @@ def test_sidecar_mode_none_deletes_profile_key(make_model):  # §SPEC_SPECIFICAT
     params = _build_mode_params(m, group, {})
     assert params["${MODEL_ID}"]["temperature"] == 0.5
     assert "min_p" not in params["${MODEL_ID}"]
-
 
 
 def test_scope_defaults_intrinsic_warns(caplog):  # §SPEC_SPECIFICATION_RULES_RULE
@@ -177,7 +169,6 @@ def test_sidecar_capability_removal_warns(tmp_path, caplog):  # §SPEC_SPECIFICA
                          "role": "chat"},
                         None, ScopeStack(), None, out, problems)
     assert any("add capabilities" in r.message for r in caplog.records)
-
 
 
 def test_block_resolves_and_views_split(make_model, tmp_path):  # §SPEC_SPECIFICATION_METADATA_OPTIONS

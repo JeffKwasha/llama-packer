@@ -29,7 +29,7 @@ try:
     import rich.progress as _rp
 
     _RICH_AVAILABLE = True
-except ImportError:  # rich is optional; every method below no-ops then
+except ImportError:
     _rp = None  # type: ignore[assignment]
     _rc = None  # type: ignore[assignment]
     _RICH_AVAILABLE = False
@@ -127,7 +127,6 @@ class PackerProgress:  # §ARCHITECTURE_ARCHITECTURE_HOMES
         root.addHandler(self._log_handler)
 
     def advance(self, description: str = "") -> None:
-        """Tick one completed item, optionally updating the action label."""
         self._done += 1
         if self._progress is None or self._task is None:
             return
@@ -149,7 +148,6 @@ class PackerProgress:  # §ARCHITECTURE_ARCHITECTURE_HOMES
         finally:
             self._progress = None
             self._task = None
-        # Restore the handlers that were active before the bar started.
         root = logging.getLogger()
         if self._log_handler is not None:
             root.removeHandler(self._log_handler)

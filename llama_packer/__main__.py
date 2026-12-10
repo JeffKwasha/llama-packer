@@ -45,7 +45,6 @@ from llama_packer.backends.audio_cpp import (AUDIO_CPP_DEFAULT_BIN,
                                              AUDIO_CPP_SERVER_KNOBS)
 
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -621,11 +620,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
         "llama_bin": llama_bin,
         "models_dir": str(models_dirs[0]),
         "models_dirs": [str(d) for d in models_dirs],
-        # Fleet-wide flag strings, assigned in main() below:
-        # llama_args  — profiles.yaml llama_server.args
-        # vllm_args   — profiles.yaml vllm.args
-        # sd_args     — profiles.yaml sd.args
-        # whisper_args — profiles.yaml whisper.args
     }
 
     max_ctx = None
@@ -698,10 +692,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
             logger.debug("audio-cpp: backend probe failed for %s: %s",
                          audio_cpp_bin, exc)
 
-    # Discover models via a depth-first walk.  The scope stack carries the
-    # global override rules (bottom scope); each directory's models.yaml is
-    # pushed/popped around its level.  Defaults, rules, companion resolution
-    # and backend finalization all happen inside discover().
     stack = ScopeStack(
         avail={
             "llama_bin": llama_bin,
@@ -752,7 +742,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
             profiles=Profiles(profiles_cfg)))
         return
 
-    # Auto-calculated healthCheckTimeout: max(120, 1.2 * largest_model_mb / drive_speed_mb)
     if args.health_check_timeout is None:
         hct = _health_check_timeout(models, args)
     else:
@@ -803,8 +792,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
     if whisper_bin:
         template_vars["whisper_bin"] = sub(whisper_bin)
 
-    # vLLM backend defaults: already resolved above (CLI > profiles.yaml >
-    # built-in constants) for backend inference.
     template_vars["vllm_image"] = vllm_image
     template_vars["vllm_bin"] = vllm_bin
     template_vars.setdefault("sd_bin", "sd-server")
@@ -891,8 +878,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
               gpu.other_use_source, profiles_view.memory_margin_mib,
               spare_budget, int(available_check))
 
-    # Build config (progress bar appears only once the denominator is
-    # known — total=len(models); without rich / non-TTY it is a no-op).
     cap_cfg = Profiles(profiles_cfg).capacity_cfg
     drive_mbps = int(cap_cfg.get("drive_mbps") or _drive_speed(models, args))
     try:
@@ -934,8 +919,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
         Macro.clear()
         Macros(profiles_cfg, Profiles(profiles_cfg), models_dirs, sub,
                hf_home=hf_home)
-        # Apply env substitution to flag macro definitions as well (they were
-        # built with placeholder-aware sub, but ensure consistency)
         flag_macros = Macro.definitions()
         logger.info("flag macros: %d registered (%s)", len(flag_macros), ", ".join(sorted(flag_macros)) if flag_macros else "none")
     config = _apply_env_subst(config, sub, raw_paths)
@@ -994,7 +977,6 @@ def main(argv: list[str] | None = None) -> None:  # §SPEC_SPECIFICATION_OVERVIE
             },
         }
 
-    # Top-level llama-swap settings
     config["healthCheckTimeout"] = hct
     config["globalTTL"] = int(profiles_cfg.get("ttl", 3600))
 

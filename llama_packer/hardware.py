@@ -312,15 +312,6 @@ def detect_gpu_vendor() -> str:  # §SPEC_SPECIFICATION_DETECTION
     return "cpu"
 
 
-# ── GpuProfile ────────────────────────────────────────────────────────────
-#
-# Per-library memory rules (cuda11/cuda12/rocm6/rocm7, flash-attention/FP8
-# support, unified vs dedicated VRAM, server) are not implemented yet: today no
-# formula actually diverges by library.  When one does, reintroduce a small
-# handler hierarchy keyed by `family` (see docs/plans/vllm-gb10.md) instead of
-# scattering conditionals through the budget math.
-
-
 def classify_host_pool(  # §SPEC_SPECIFICATION_DETECTION
         raw: object) -> tuple[str, int | float | None]:
     """Classify ``hardware.host_pool``: auto, percent, memory, or invalid.
@@ -571,7 +562,7 @@ def _service_cgroup_path(pid: int) -> Path | None:
         if len(fields) != 3:
             continue
         _, controllers, name = fields
-        if controllers == "":           # cgroup v2 root entry
+        if controllers == "":
             return _CGROUP_ROOT / name.lstrip("/")
         if "memory" in controllers.split(","):
             return _CGROUP_ROOT / name.lstrip("/")
@@ -629,7 +620,6 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
                                "totals unknown; declare hardware.system_ram")
                 total_mb = 0
 
-        # Pressure zone: sysctl arm first (requirement 7).
         zone_kb: int | None = None
         min_free_kb = 0
         try:
@@ -656,7 +646,6 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
                         "(fallback-25pct of total: zoneinfo unreadable)",
                         pressure_mb)
 
-        # Declared pressure arm wins over both.
         hp = hw.get("host_pressure")
         if hp is not None:
             s = str(hp).strip().lower()
@@ -700,7 +689,6 @@ class HostProfile:  # §SPEC_SPECIFICATION_ALLOCATION_CPU
                 sys_free_mb = mem_available_mb - pressure_mb
                 prov["sys_free"] = "detected"
 
-        # Service cgroup cap (requirement 9).
         cgroup_free_mb: int | None = None
         cgroup_dir = hw.get("cgroup_dir")
         if cgroup_dir:

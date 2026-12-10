@@ -53,8 +53,6 @@ def _lines_at(stderr: str, level: str) -> list[str]:
 
 def test_pack_run_is_quiet_by_default(tmp_path):  # §SPEC_SPECIFICATION_LEVELS
     proc = _run(tmp_path)
-    # Silence is what a *finished* run sounds like, not what a run that died
-    # on entry sounds like.
     assert proc.returncode == 0, proc.stderr
     assert _lines_at(proc.stderr, "I") == [], proc.stderr
 
