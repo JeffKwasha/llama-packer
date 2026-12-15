@@ -1957,7 +1957,7 @@ else flows into the per-model `metadata` dict (→ `meta.llamaswap` in `/v1/mode
 `speculative`, `speculative_config`, `mmproj`, `mtp`, `mtp_spec_type`, `mtp_draft_n_max`,
 `mtp_draft_p_min`, `role`, `allow_profiles`, `capabilities`,
 `ignore`, `device`, `concurrency`, `fit-params`, `vllm_image`, `modes`, `default_mode`,
-`reasoning-format`, `reasoning-preserve`, `cache_type`, `parallel`,
+`reasoning-format`, `reasoning-preserve`, `cache_type`, `parallel`, `batch`, `ubatch`,
 `image_min_tokens`, `image_max_tokens`.
 
 ### options: Per-model config options
