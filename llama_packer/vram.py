@@ -917,8 +917,11 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
         Flags mirror what the emitted command will run with (cache types,
         all layers on the device pin the serve uses, MTP draft, the
         profiles global args — flash attention and the resolved batch keys —
-        plus the role flags), because compute and recurrent-state
-        allocations depend on them.  A ``device: cpu``
+        plus the role flags and the sidecar's ``cli_args``), because compute
+        and recurrent-state allocations depend on them.  Sidecar flags are
+        placed first so measurement-owned flags below win on conflict; this
+        keeps off-device placement (Qwen4's engram via
+        ``-ot per_layer_token_embd=CPU``) out of the device sum.  A ``device: cpu``
         model measures its host shape: ``--n-gpu-layers 0`` and the
         host-side buffers as the returned truth — the device-spill check
         below would reject every such run as host-KV spill.
@@ -948,8 +951,10 @@ class VramBudget:  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS  # §SPEC_
                                "outcome": "refused-processes"})
             return None
 
-        cmd = [
-            str(server_bin), "-m", str(self.model.gguf_path),
+        cmd = [str(server_bin)]
+        cmd += shlex.split(self.model.cli_args or "")
+        cmd += [
+            "-m", str(self.model.gguf_path),
             "-c", str(ctx), "--parallel", str(parallel),
             "--cache-type-k", cache_type, "--cache-type-v", cache_type,
             "--port", str(_free_port()), "-lv", "5",
