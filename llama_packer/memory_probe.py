@@ -9,8 +9,12 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from llama_packer import gpu_state
-from llama_packer.consts import _MEASURE_CTX_CAP, _MIN_CTX_SIZE
+from llama_packer import allocation, gpu_state, hardware
+from llama_packer.consts import (
+    _CTX_ROUND_TO,
+    _MEASURE_CTX_CAP,
+    _MIN_CTX_SIZE,
+)
 from llama_packer.endpoints import EMBEDDINGS, RERANK
 from llama_packer.profiles import Profiles
 from llama_packer.vram import (
@@ -89,24 +93,60 @@ def pick_family_representatives(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PA
     return dict(sorted(best.items()))
 
 
-def _probe_grid(design: int) -> tuple[tuple[int, int], ...]:
+#: Smallest top point that still yields four distinct grid cells.
+_MIN_PROBE_CTX = 4 * _MIN_CTX_SIZE
+
+
+def _device_ceiling(est: FitParams | None, design: int) -> int:
+    """Largest context the cheap estimate says fits the device budget.
+
+    The architectural max is a capability ceiling, not an affordable probe
+    cell: Qwen4 declares 1M tokens but its KV alone is ~16 GiB there.  Never
+    launch a serve at a context the uncorrected estimate cannot pay for.
+    Weights the sidecar pins off-device are absent from the estimate because
+    the serve measurement carries the same ``cli_args`` offload flags. When
+    no budget can be detected, keep the old cap rather than refuse every
+    probe on a box whose memory tools are unavailable.
+    """
+    if est is None or est.kv_per_token_mib <= 0:
+        return min(design, _MEASURE_CTX_CAP)
+    try:
+        vram = hardware.detect_vram_mb()
+    except SystemExit:
+        return min(design, _MEASURE_CTX_CAP)
+    if vram <= 0:
+        return min(design, _MEASURE_CTX_CAP)
+    reserve = allocation.vram_reserve_mib(allocation.bucket_other_use_mib())
+    fixed = (est.model_mib + est.compute_mib
+             + getattr(est, "allocator_mib", 0) + est.slot_mib)
+    available = vram - reserve - fixed
+    if available <= 0:
+        return _MIN_CTX_SIZE
+    ctx = int(available / est.kv_per_token_mib)
+    ctx = (max(ctx, _MIN_CTX_SIZE) // _CTX_ROUND_TO) * _CTX_ROUND_TO
+    return min(design, max(_MIN_CTX_SIZE, ctx))
+
+
+def _probe_grid(design: int, ceiling: int | None = None) -> tuple[tuple[int, int], ...]:
     """The (pool ctx, parallel) validation points for a model.
 
-    The top p=1 point is the **design** context: the correction must be
+    The top p=1 point is the **affordable** context: the correction must be
     fitted where the model is actually served, not extrapolated from a small
-    cap (a 64k fit applied at 262k mis-prices any C-dependent term).  The
-    p=2 point stays at ``_MEASURE_CTX_CAP`` because ``D`` is
-    context-independent and ``(design, 2)`` does not fit at long context
-    (Dirk needs ~39 GB at p=2).
+    cap (a 64k fit applied at 262k mis-prices any C-dependent term).  It is
+    the design context clamped by :func:`_device_ceiling`, so a 1M-token
+    model on a 24 GB card is never launched at 1M.  The p=2 point stays at
+    ``_MEASURE_CTX_CAP`` because ``D`` is context-independent and
+    ``(ceiling, 2)`` does not fit at long context (Dirk needs ~39 GB at p=2).
 
-    Two p=1 C points at design (and its half) pin ``c`` at the target; the
-    small-context p pair pins ``D``; the extra small p=1 point leaves
+    Two p=1 C points at the ceiling (and its half) pin ``c`` at the target;
+    the small-context p pair pins ``D``; the extra small p=1 point leaves
     residual degrees of freedom for the falsifiability check.
     """
-    c1 = design
-    c2 = max(design // 2, _MIN_CTX_SIZE)
-    c3 = max(design // 4, _MIN_CTX_SIZE)
-    c_small = min(design, _MEASURE_CTX_CAP)
+    c1 = min(design, ceiling) if ceiling is not None else design
+    c1 = max(c1, _MIN_CTX_SIZE)
+    c2 = max(c1 // 2, _MIN_CTX_SIZE)
+    c3 = max(c1 // 4, _MIN_CTX_SIZE)
+    c_small = min(c1, _MEASURE_CTX_CAP)
     c_small2 = max(c_small // 2, _MIN_CTX_SIZE)
     return tuple(dict.fromkeys(
         (c, p)
@@ -201,8 +241,19 @@ def affine_report(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
     """
     est = model.vram._fit_params_serve(fit_bin, cache_type, llama_args,
                                        apply_corrections=False)
+    ceiling = _device_ceiling(est, model.design_context)
+    selected = grid
+    if selected is None:
+        if ceiling < _MIN_PROBE_CTX:
+            gpu_state.journal({"mode": "probe", "model": model.stem,
+                               "outcome": "unaffordable", "ceiling": ceiling})
+            logger.warning("probe: %s cannot afford a calibration grid "
+                           "(ceiling %d tokens) — skipping", model.stem,
+                           ceiling)
+            return None
+        selected = _probe_grid(model.design_context, ceiling)
     bufs: dict[tuple[int, int], dict] = {}
-    for ctx, parallel in (grid or _probe_grid(model.design_context)):
+    for ctx, parallel in selected:
         buf = model.vram._run_measure_server(
             server_bin, cache_type, ctx, parallel, llama_args)
         if buf is not None:
@@ -396,8 +447,8 @@ def run_probe(  # §SPEC_SPECIFICATION_MANAGEMENT_LLAMA_FIT_PARAMS
         for arch, model in reps.items():
             shape_args = (measurement_args(profiles, model, llama_args)
                           if profiles is not None else llama_args)
-            logger.info("probe: %s (arch %s) grid %s", model.stem, arch,
-                        _probe_grid(model.design_context))
+            logger.info("probe: %s (arch %s) design %d", model.stem, arch,
+                        model.design_context)
             reports.append(affine_report(model, fit_bin, server_bin,
                                          cache_type, shape_args))
         return format_reports(reports)

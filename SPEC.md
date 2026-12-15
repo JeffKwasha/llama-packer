@@ -253,14 +253,24 @@ names both the artifact and the last log line that carries the cause. A
 crash therefore costs a re-measure, never the evidence of why it happened.
 
 **Validation probe.** `llama-packer --probe-memory [ARCH...]` sweeps one
-representative per GGUF arch family over up to six points `(design,1)`,
-`(design/2,1)`, `(design/4,1)`, `(small,2)`, `(small/2,2)`, `(small,1)`,
+representative per GGUF arch family over up to six points `(ceiling,1)`,
+`(ceiling/2,1)`, `(ceiling/4,1)`, `(small,2)`, `(small/2,2)`, `(small,1)`,
 deduped, with the sub-points clamped to `_MIN_CTX_SIZE` and
-`small = min(design, _MEASURE_CTX_CAP)`, derives `(c, D)`, and reports the max
-residual against the law. A report passes when the max relative residual is
-≤ 0.5% or the max absolute residual is ≤ 16 MiB; a zero-KV witness fits as
-zero terms rather than failing. This is the fast sanity check when a new
-architecture family appears; the underlying helpers
+`small = min(ceiling, _MEASURE_CTX_CAP)`. `ceiling` is the largest context the
+uncorrected `llama-fit-params` estimate says fits the detected device budget
+(VRAM minus the standard reserve); without an estimate it falls back to
+`min(design, _MEASURE_CTX_CAP)`. An architectural maximum is a capability
+ceiling, not an affordable probe cell — a 1M-token model on a 24 GB card is
+never launched at 1M. Cells the estimate cannot afford are skipped and
+journaled as `outcome: skipped-unaffordable`, and a witness whose ceiling
+cannot yield four points is reported as `FAIL` rather than loaded. The
+serve-shaped measurement includes the sidecar's `cli_args`, so off-device
+weight placement (Qwen4's engram via `-ot per_layer_token_embd=CPU`) is
+measured as served rather than charged to VRAM. The probe derives `(c, D)`
+and reports the max residual against the law. A report passes when the max
+relative residual is ≤ 0.5% or the max absolute residual is ≤ 16 MiB; a
+zero-KV witness fits as zero terms rather than failing. This is the fast
+sanity check when a new architecture family appears; the underlying helpers
 (`llama_packer.memory_probe`) are importable by other tools. Corrections filed
 by a passing probe are described under **Serve corrections**.
 
