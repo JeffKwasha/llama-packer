@@ -40,6 +40,7 @@ from __future__ import annotations
 import argparse
 import glob
 import grp
+import http.client
 import json
 import logging
 import os
@@ -50,8 +51,6 @@ import subprocess
 import sys
 import sysconfig
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 logger = logging.getLogger("install")
@@ -753,16 +752,25 @@ def probe(r: Runner, listen: str, timeout_s: float = _PROBE_TIMEOUT_S) -> None: 
     url = f"http://{host or '127.0.0.1'}:{port}/v1/models"
     deadline = time.monotonic() + timeout_s
     while True:
+        conn = None
         try:
-            with urllib.request.urlopen(url, timeout=5) as res:
-                data = json.load(res)
+            conn = http.client.HTTPConnection(host or "127.0.0.1", port, timeout=5)
+            conn.request("GET", "/v1/models")
+            resp = conn.getresponse()
+            body = resp.read()
+            if resp.status >= 400:
+                raise OSError(f"HTTP {resp.status}")
+            data = json.loads(body)
             break
-        except (urllib.error.URLError, OSError, ValueError) as exc:
+        except (OSError, http.client.HTTPException, ValueError) as exc:
             if time.monotonic() >= deadline:
                 raise InstallError(
                     f"service did not answer on {url} within {timeout_s:g}s: "
                     f"{exc}\n  journalctl -u llama-swap -n 50")
             time.sleep(_PROBE_INTERVAL_S)
+        finally:
+            if conn is not None:
+                conn.close()
     models = data.get("data", [])
     print(f"  {url}: {len(models)} models")
     for m in models[:5]:

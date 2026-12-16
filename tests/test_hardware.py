@@ -22,12 +22,75 @@ from llama_packer.hardware import (
 
 
 _real_detect_used = hardware.detect_vram_baseline_mb
+_real_fetch = hardware._fetch_models_payload
 
 
 @pytest.fixture(autouse=True)
 def _no_live_swap(monkeypatch):
     monkeypatch.setattr(hardware, "_fetch_models_payload", lambda *a, **k: None)
     monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: None)
+
+
+def test_fetch_models_payload_resolves_proxies_like_urllib(  # §SPEC_SPECIFICATION_DETECTION
+        monkeypatch):
+    import requests
+
+    seen = {}
+
+    class _Resp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"data": []}
+
+    def fake_get(url, timeout=None, proxies=None):
+        seen["proxies"] = proxies
+        return _Resp()
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    for var in ("http_proxy", "https_proxy", "all_proxy", "no_proxy",
+                "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"):
+        monkeypatch.delenv(var, raising=False)
+
+    monkeypatch.setenv("ALL_PROXY", "socks5://127.0.0.1:1")
+    assert _real_fetch() == {"data": []}
+    assert not any(seen["proxies"].values())
+
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    assert _real_fetch() == {"data": []}
+    assert seen["proxies"]["http"] == "http://127.0.0.1:9"
+
+    monkeypatch.setenv("no_proxy", "127.0.0.1/8")
+    assert _real_fetch() == {"data": []}
+    assert not any(seen["proxies"].values())
+
+
+def test_fetch_models_payload_returns_none_on_failure(  # §SPEC_SPECIFICATION_DETECTION
+        monkeypatch):
+    import requests
+
+    class _Resp:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            if isinstance(self.payload, Exception):
+                raise self.payload
+            return self.payload
+
+    def unreachable(*a, **k):
+        raise requests.ConnectionError("refused")
+
+    monkeypatch.setattr(requests, "get", unreachable)
+    assert _real_fetch() is None
+
+    for payload in (["not", "a", "dict"], ValueError("not json")):
+        monkeypatch.setattr(requests, "get", lambda *a, **k: _Resp(payload))
+        assert _real_fetch() is None
 
 
 _MEMINFO = ("MemTotal:       65536000 kB\n"

@@ -227,14 +227,26 @@ def loaded_model_mib(payload: object) -> int:  # §SPEC_SPECIFICATION_DETECTION
 def _fetch_models_payload(url: str = LLAMA_SWAP_URL_DEFAULT,
                           timeout: float = _MODELS_FETCH_TIMEOUT_S
                           ) -> dict | None:
-    """GET ``<url>/v1/models``; None on any failure (caller assumes 0 loaded)."""
-    import urllib.request
+    """GET ``<url>/v1/models``; None on any failure (caller assumes 0 loaded).
 
+    requests matches CIDR entries in ``no_proxy`` for IPv4-literal hosts,
+    which urllib never did (hostnames and IPv6 still need suffix form).
+    Proxies are resolved here rather than left to requests so that
+    ``ALL_PROXY`` is ignored, as urllib always ignored it: a SOCKS
+    ``ALL_PROXY`` cannot carry this request and used to be harmless.
+    """
+    import requests
+
+    target = f"{url.rstrip('/')}/v1/models"
+    proxies = requests.utils.get_environ_proxies(target)
+    proxies.pop("all", None)
+    for scheme in ("http", "https", "all"):
+        proxies.setdefault(scheme, None)
     try:
-        with urllib.request.urlopen(f"{url.rstrip('/')}/v1/models",
-                                    timeout=timeout) as resp:
-            payload = json.loads(resp.read().decode())
-    except Exception:
+        resp = requests.get(target, timeout=timeout, proxies=proxies)
+        resp.raise_for_status()
+        payload = resp.json()
+    except (requests.RequestException, ValueError):
         return None
     return payload if isinstance(payload, dict) else None
 
