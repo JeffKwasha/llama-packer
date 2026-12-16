@@ -49,6 +49,8 @@ def test_split_target_parses_path_and_first_query_value():  # §MEMORY_AND_EVICT
 def test_split_target_decodes_query_components():  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     assert mon.split_target("/history?from=1%2E5&to=a+b") == (
         "/history", {"from": "1.5", "to": "a b"})
+    assert mon.split_target("/history?x=%E2%9C%93") == (
+        "/history", {"x": "✓"})
 
 
 def _do_get(monkeypatch, path, monitor):

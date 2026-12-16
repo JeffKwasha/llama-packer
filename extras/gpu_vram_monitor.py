@@ -271,9 +271,20 @@ _UNQUOTE = re.compile(r"%([0-9A-Fa-f]{2})")
 
 
 def _decode(text: str) -> str:
-    """Percent-decode a query component, ``+`` as space (parse_qs parity)."""
-    return _UNQUOTE.sub(lambda m: chr(int(m.group(1), 16)),
-                        text.replace("+", " "))
+    """Percent-decode a query component, ``+`` as space (parse_qs parity).
+
+    Escapes are collected as bytes and decoded as UTF-8, so a multi-byte
+    escape decodes like ``urllib.parse.unquote`` rather than bytewise.
+    """
+    text = text.replace("+", " ")
+    raw = bytearray()
+    pos = 0
+    for match in _UNQUOTE.finditer(text):
+        raw += text[pos:match.start()].encode()
+        raw.append(int(match.group(1), 16))
+        pos = match.end()
+    raw += text[pos:].encode()
+    return raw.decode("utf-8", "replace")
 
 
 def split_target(target: str) -> tuple[str, dict[str, str]]:

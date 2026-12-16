@@ -66,6 +66,33 @@ def test_fetch_models_payload_resolves_proxies_like_urllib(  # §SPEC_SPECIFICAT
     assert not any(seen["proxies"].values())
 
 
+def test_fetch_models_payload_returns_none_on_failure(  # §SPEC_SPECIFICATION_DETECTION
+        monkeypatch):
+    import requests
+
+    class _Resp:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            if isinstance(self.payload, Exception):
+                raise self.payload
+            return self.payload
+
+    def unreachable(*a, **k):
+        raise requests.ConnectionError("refused")
+
+    monkeypatch.setattr(requests, "get", unreachable)
+    assert _real_fetch() is None
+
+    for payload in (["not", "a", "dict"], ValueError("not json")):
+        monkeypatch.setattr(requests, "get", lambda *a, **k: _Resp(payload))
+        assert _real_fetch() is None
+
+
 _MEMINFO = ("MemTotal:       65536000 kB\n"
             "MemFree:       10485760 kB\n"
             "MemAvailable:  41943040 kB\n")
