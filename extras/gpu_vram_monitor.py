@@ -278,8 +278,8 @@ class Handler(BaseHTTPRequestHandler):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBU
             s = self.monitor.current()
             self._respond(200, s or {"status": "no samples yet"})
         elif path == "/history":
-            from_ts = float(params["from"]) if "from" in params else None
-            to_ts = float(params["to"]) if "to" in params else None
+            from_ts = float(params["from"]) if params.get("from") else None
+            to_ts = float(params["to"]) if params.get("to") else None
             samples = self.monitor.history(from_ts, to_ts)
             self._respond(200, {"count": len(samples), "samples": samples})
         else:
