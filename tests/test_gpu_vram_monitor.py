@@ -35,7 +35,7 @@ def _proc(tmp_path, pid, *, client="100", vram="711892 KiB",
     return root
 
 
-def test_split_target_parses_path_and_first_query_value():
+def test_split_target_parses_path_and_first_query_value():  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     assert mon.split_target("/history?from=1.5&to=2.5") == (
         "/history", {"from": "1.5", "to": "2.5"})
     assert mon.split_target("/history?from&to=") == (
