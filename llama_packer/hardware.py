@@ -228,12 +228,12 @@ def _fetch_models_payload(url: str = LLAMA_SWAP_URL_DEFAULT,
                           timeout: float = _MODELS_FETCH_TIMEOUT_S
                           ) -> dict | None:
     """GET ``<url>/v1/models``; None on any failure (caller assumes 0 loaded)."""
-    import urllib.request
+    import requests
 
     try:
-        with urllib.request.urlopen(f"{url.rstrip('/')}/v1/models",
-                                    timeout=timeout) as resp:
-            payload = json.loads(resp.read().decode())
+        resp = requests.get(f"{url.rstrip('/')}/v1/models", timeout=timeout)
+        resp.raise_for_status()
+        payload = resp.json()
     except Exception:
         return None
     return payload if isinstance(payload, dict) else None

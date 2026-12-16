@@ -8,6 +8,7 @@ dependencies = [
     "pyyaml",
     "ruamel-yaml>=0.19.1",
     "gguf>=0.17",
+    "requests",
 ]
 
 [project.optional-dependencies]
