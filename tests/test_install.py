@@ -551,27 +551,30 @@ def test_probe_waits_for_a_slow_start(monkeypatch, capsys):  # §INSTALL_SYSTEMD
     up fine, which is what it did on the first successful install.
 
     """
-    import urllib.error
-
     calls = {"n": 0}
 
     class _Resp:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            return False
+        status = 200
 
         def read(self):
             return b'{"data": [{"id": "m", "name": "M"}]}'
 
-    def fake_urlopen(url, timeout=None):
-        calls["n"] += 1
-        if calls["n"] < 3:
-            raise urllib.error.URLError("Connection refused")
-        return _Resp()
+    class _Conn:
+        def __init__(self, host, port, timeout=None):
+            pass
 
-    monkeypatch.setattr(ins.urllib.request, "urlopen", fake_urlopen)
+        def request(self, method, path):
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise OSError("Connection refused")
+
+        def getresponse(self):
+            return _Resp()
+
+        def close(self):
+            return None
+
+    monkeypatch.setattr(ins.http.client, "HTTPConnection", _Conn)
     monkeypatch.setattr(ins.time, "sleep", lambda s: None)
     ins.probe(ins.Runner(dry_run=False), "127.0.0.1:8123")
     assert calls["n"] == 3
@@ -579,14 +582,22 @@ def test_probe_waits_for_a_slow_start(monkeypatch, capsys):  # §INSTALL_SYSTEMD
 
 
 def test_probe_gives_up_after_the_deadline(monkeypatch):  # §INSTALL_SYSTEMD
-    import urllib.error
-
     clock = {"t": 0.0}
 
-    def fake_urlopen(url, timeout=None):
-        raise urllib.error.URLError("Connection refused")
+    class _Conn:
+        def __init__(self, host, port, timeout=None):
+            pass
 
-    monkeypatch.setattr(ins.urllib.request, "urlopen", fake_urlopen)
+        def request(self, method, path):
+            raise OSError("Connection refused")
+
+        def getresponse(self):
+            raise AssertionError("unreachable")
+
+        def close(self):
+            return None
+
+    monkeypatch.setattr(ins.http.client, "HTTPConnection", _Conn)
     monkeypatch.setattr(ins.time, "monotonic", lambda: clock["t"])
     monkeypatch.setattr(ins.time, "sleep",
                         lambda s: clock.__setitem__("t", clock["t"] + 10))
