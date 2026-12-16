@@ -2032,6 +2032,7 @@ source = { editable = "." }
 dependencies = [
     { name = "gguf" },
     { name = "pyyaml" },
+    { name = "requests" },
     { name = "ruamel-yaml" },
 ]
 
@@ -2053,6 +2054,7 @@ dev = [
 requires-dist = [
     { name = "gguf", specifier = ">=0.17" },
     { name = "pyyaml" },
+    { name = "requests" },
     { name = "rich", marker = "extra == 'progress'" },
     { name = "ruamel-yaml", specifier = ">=0.19.1" },
     { name = "vllm-memory-estimator", marker = "extra == 'vllm'", git = "https://github.com/ashishkamra/vllm-memory-estimator.git" },
