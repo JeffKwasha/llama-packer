@@ -551,7 +551,7 @@ def test_probe_waits_for_a_slow_start(monkeypatch, capsys):  # §INSTALL_SYSTEMD
     up fine, which is what it did on the first successful install.
 
     """
-    calls = {"n": 0}
+    calls = {"n": 0, "closed": 0, "requests": []}
 
     class _Resp:
         status = 200
@@ -564,6 +564,7 @@ def test_probe_waits_for_a_slow_start(monkeypatch, capsys):  # §INSTALL_SYSTEMD
             pass
 
         def request(self, method, path):
+            calls["requests"].append((method, path))
             calls["n"] += 1
             if calls["n"] < 3:
                 raise OSError("Connection refused")
@@ -572,12 +573,14 @@ def test_probe_waits_for_a_slow_start(monkeypatch, capsys):  # §INSTALL_SYSTEMD
             return _Resp()
 
         def close(self):
-            return None
+            calls["closed"] += 1
 
     monkeypatch.setattr(ins.http.client, "HTTPConnection", _Conn)
     monkeypatch.setattr(ins.time, "sleep", lambda s: None)
     ins.probe(ins.Runner(dry_run=False), "127.0.0.1:8123")
     assert calls["n"] == 3
+    assert calls["requests"] == [("GET", "/v1/models")] * 3
+    assert calls["closed"] == 3
     assert "1 models" in capsys.readouterr().out
 
 

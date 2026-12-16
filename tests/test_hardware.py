@@ -22,12 +22,48 @@ from llama_packer.hardware import (
 
 
 _real_detect_used = hardware.detect_vram_baseline_mb
+_real_fetch = hardware._fetch_models_payload
 
 
 @pytest.fixture(autouse=True)
 def _no_live_swap(monkeypatch):
     monkeypatch.setattr(hardware, "_fetch_models_payload", lambda *a, **k: None)
     monkeypatch.setattr(hardware, "detect_vram_baseline_mb", lambda: None)
+
+
+def test_fetch_models_payload_resolves_proxies_like_urllib(  # §SPEC_SPECIFICATION_DETECTION
+        monkeypatch):
+    import requests
+
+    seen = {}
+
+    class _Resp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"data": []}
+
+    def fake_get(url, timeout=None, proxies=None):
+        seen["proxies"] = proxies
+        return _Resp()
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    for var in ("http_proxy", "https_proxy", "all_proxy", "no_proxy",
+                "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"):
+        monkeypatch.delenv(var, raising=False)
+
+    monkeypatch.setenv("ALL_PROXY", "socks5://127.0.0.1:1")
+    assert _real_fetch() == {"data": []}
+    assert not any(seen["proxies"].values())
+
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    assert _real_fetch() == {"data": []}
+    assert seen["proxies"]["http"] == "http://127.0.0.1:9"
+
+    monkeypatch.setenv("no_proxy", "127.0.0.1/8")
+    assert _real_fetch() == {"data": []}
+    assert not any(seen["proxies"].values())
 
 
 _MEMINFO = ("MemTotal:       65536000 kB\n"

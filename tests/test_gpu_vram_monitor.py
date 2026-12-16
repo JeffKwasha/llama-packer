@@ -35,6 +35,16 @@ def _proc(tmp_path, pid, *, client="100", vram="711892 KiB",
     return root
 
 
+def test_split_target_parses_path_and_first_query_value():
+    assert mon.split_target("/history?from=1.5&to=2.5") == (
+        "/history", {"from": "1.5", "to": "2.5"})
+    assert mon.split_target("/history?from&to=") == (
+        "/history", {"from": "", "to": ""})
+    assert mon.split_target("/history?a=1&a=2") == ("/history", {"a": "1"})
+    assert mon.split_target("/health") == ("/health", {})
+    assert mon.split_target("http://h:1/history?x=1") == ("/history", {"x": "1"})
+
+
 def test_fdinfo_reports_per_process_vram(tmp_path):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     _proc(tmp_path, 4242)
     procs = mon.sample_gpu_processes_fdinfo(tmp_path)

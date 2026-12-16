@@ -229,8 +229,9 @@ def _fetch_models_payload(url: str = LLAMA_SWAP_URL_DEFAULT,
                           ) -> dict | None:
     """GET ``<url>/v1/models``; None on any failure (caller assumes 0 loaded).
 
-    requests matches IPv4 CIDR entries in ``no_proxy``, which urllib never
-    did. Proxies are resolved here rather than left to requests so that
+    requests matches CIDR entries in ``no_proxy`` for IPv4-literal hosts,
+    which urllib never did (hostnames and IPv6 still need suffix form).
+    Proxies are resolved here rather than left to requests so that
     ``ALL_PROXY`` is ignored, as urllib always ignored it: a SOCKS
     ``ALL_PROXY`` cannot carry this request and used to be harmless.
     """

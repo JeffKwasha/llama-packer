@@ -266,20 +266,41 @@ class Monitor:  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
         return out
 
 
+def split_target(target: str) -> tuple[str, dict[str, str]]:
+    """Path and query params (first value wins) from a request target.
+
+    Accepts origin-form (``/history?from=1``) and absolute-form
+    (``http://host/history?from=1``); blank values are kept, so a caller
+    can tell ``?from`` from an absent key.
+    """
+    head, _, query = target.partition("?")
+    if "://" in head:
+        head = "/" + head.split("://", 1)[1].partition("/")[2]
+    params: dict[str, str] = {}
+    for part in query.split("&"):
+        if part:
+            key, _, value = part.partition("=")
+            params.setdefault(key, value)
+    return head, params
+
+
 class Handler(BaseHTTPRequestHandler):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
     monitor = None
 
     def do_GET(self):
-        path, _, query = self.path.partition("?")
-        params = dict(p.partition("=")[::2] for p in query.split("&") if p)
+        path, params = split_target(self.path)
         if path == "/health":
             self._respond(200, {"status": "ok"})
         elif path == "/current":
             s = self.monitor.current()
             self._respond(200, s or {"status": "no samples yet"})
         elif path == "/history":
-            from_ts = float(params["from"]) if params.get("from") else None
-            to_ts = float(params["to"]) if params.get("to") else None
+            try:
+                from_ts = float(params["from"]) if params.get("from") else None
+                to_ts = float(params["to"]) if params.get("to") else None
+            except ValueError:
+                self._respond(400, {"error": "from/to must be numbers"})
+                return
             samples = self.monitor.history(from_ts, to_ts)
             self._respond(200, {"count": len(samples), "samples": samples})
         else:
