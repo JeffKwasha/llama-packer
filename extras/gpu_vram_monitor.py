@@ -270,17 +270,16 @@ class Handler(BaseHTTPRequestHandler):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBU
     monitor = None
 
     def do_GET(self):
-        from urllib.parse import urlparse, parse_qs
-        parsed = urlparse(self.path)
-        if parsed.path == "/health":
+        path, _, query = self.path.partition("?")
+        params = dict(p.partition("=")[::2] for p in query.split("&") if p)
+        if path == "/health":
             self._respond(200, {"status": "ok"})
-        elif parsed.path == "/current":
+        elif path == "/current":
             s = self.monitor.current()
             self._respond(200, s or {"status": "no samples yet"})
-        elif parsed.path == "/history":
-            qs = parse_qs(parsed.query)
-            from_ts = float(qs["from"][0]) if "from" in qs else None
-            to_ts = float(qs["to"][0]) if "to" in qs else None
+        elif path == "/history":
+            from_ts = float(params["from"]) if "from" in params else None
+            to_ts = float(params["to"]) if "to" in params else None
             samples = self.monitor.history(from_ts, to_ts)
             self._respond(200, {"count": len(samples), "samples": samples})
         else:
