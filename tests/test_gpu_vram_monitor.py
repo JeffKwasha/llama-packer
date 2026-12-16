@@ -6,6 +6,7 @@ import importlib.util
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 EXTRAS = Path(__file__).resolve().parents[1] / "extras"
 _spec = importlib.util.spec_from_file_location(
@@ -43,6 +44,37 @@ def test_split_target_parses_path_and_first_query_value():  # §MEMORY_AND_EVICT
     assert mon.split_target("/history?a=1&a=2") == ("/history", {"a": "1"})
     assert mon.split_target("/health") == ("/health", {})
     assert mon.split_target("http://h:1/history?x=1") == ("/history", {"x": "1"})
+
+
+def test_split_target_decodes_query_components():  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
+    assert mon.split_target("/history?from=1%2E5&to=a+b") == (
+        "/history", {"from": "1.5", "to": "a b"})
+
+
+def _do_get(monkeypatch, path, monitor):
+    handler = object.__new__(mon.Handler)
+    handler.path = path
+    handler.monitor = monitor
+    out = []
+    monkeypatch.setattr(mon.Handler, "_respond",
+                        lambda self, code, body: out.append((code, body)))
+    handler.do_GET()
+    return out
+
+
+def test_do_get_routes_and_rejects_bad_bounds(  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
+        monkeypatch):
+    seen = {}
+    monitor = SimpleNamespace(
+        current=lambda: {"vram_mib": 1},
+        history=lambda f, t: seen.update(from_=f, to=t) or [])
+    assert _do_get(monkeypatch, "/health", monitor) == [(200, {"status": "ok"})]
+    assert _do_get(monkeypatch, "/nope", monitor) == [
+        (404, {"error": "not found"})]
+    code, body = _do_get(monkeypatch, "/history?from=1&to=2", monitor)[0]
+    assert code == 200 and body["count"] == 0
+    assert (seen["from_"], seen["to"]) == (1.0, 2.0)
+    assert _do_get(monkeypatch, "/history?from=x", monitor)[0][0] == 400
 
 
 def test_fdinfo_reports_per_process_vram(tmp_path):  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION

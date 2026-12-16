@@ -7,6 +7,7 @@ Taxonomy: §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -266,6 +267,15 @@ class Monitor:  # §MEMORY_AND_EVICTION_EVICTION_ATTRIBUTION
         return out
 
 
+_UNQUOTE = re.compile(r"%([0-9A-Fa-f]{2})")
+
+
+def _decode(text: str) -> str:
+    """Percent-decode a query component, ``+`` as space (parse_qs parity)."""
+    return _UNQUOTE.sub(lambda m: chr(int(m.group(1), 16)),
+                        text.replace("+", " "))
+
+
 def split_target(target: str) -> tuple[str, dict[str, str]]:
     """Path and query params (first value wins) from a request target.
 
@@ -280,7 +290,7 @@ def split_target(target: str) -> tuple[str, dict[str, str]]:
     for part in query.split("&"):
         if part:
             key, _, value = part.partition("=")
-            params.setdefault(key, value)
+            params.setdefault(_decode(key), _decode(value))
     return head, params
 
 

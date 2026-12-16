@@ -608,6 +608,36 @@ def test_probe_gives_up_after_the_deadline(monkeypatch):  # §INSTALL_SYSTEMD
         ins.probe(ins.Runner(dry_run=False), "127.0.0.1:8123", timeout_s=5)
 
 
+def test_probe_retries_an_error_status(monkeypatch):  # §INSTALL_SYSTEMD
+    clock = {"t": 0.0}
+
+    class _Resp:
+        status = 503
+
+        def read(self):
+            return b""
+
+    class _Conn:
+        def __init__(self, host, port, timeout=None):
+            pass
+
+        def request(self, method, path):
+            return None
+
+        def getresponse(self):
+            return _Resp()
+
+        def close(self):
+            return None
+
+    monkeypatch.setattr(ins.http.client, "HTTPConnection", _Conn)
+    monkeypatch.setattr(ins.time, "monotonic", lambda: clock["t"])
+    monkeypatch.setattr(ins.time, "sleep",
+                        lambda s: clock.__setitem__("t", clock["t"] + 10))
+    with pytest.raises(ins.InstallError, match="did not answer"):
+        ins.probe(ins.Runner(dry_run=False), "127.0.0.1:8123", timeout_s=5)
+
+
 def test_repack_does_not_repoint_home(tmp_path, monkeypatch):  # §INSTALL_SYSTEMD_HOME
     """HOME=dir_ made the HF cache fallback resolve under the run dir.
 
